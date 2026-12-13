@@ -18,6 +18,7 @@ import { AccountModal } from "@/components/AccountModal";
 import { BudgetModal } from "@/components/BudgetModal";
 import { LendingHistoryModal } from "@/components/LendingHistoryModal";
 import { ProfileModal } from "@/components/ProfileModal";
+import { ClearDataModal } from "@/components/ClearDataModal";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 import { ModeToggle } from "@/components/ModeToggle";
 import { format } from "date-fns";
@@ -91,6 +92,7 @@ export default function Dashboard() {
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [isLendingHistoryOpen, setIsLendingHistoryOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isClearDataModalOpen, setIsClearDataModalOpen] = useState(false);
   const [transactionToEdit, setTransactionToEdit] = useState<Transaction | undefined>(undefined);
   const [transactionToView, setTransactionToView] = useState<Transaction | undefined>(undefined);
   const [accountToEdit, setAccountToEdit] = useState<Account | undefined>(undefined);
@@ -789,6 +791,10 @@ export default function Dashboard() {
                   <span>ส่งออกข้อมูล (CSV)</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setIsClearDataModalOpen(true)} className="text-destructive focus:text-destructive rounded-lg cursor-pointer py-2.5">
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  <span>ล้างข้อมูลทั้งหมด</span>
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive rounded-lg cursor-pointer py-2.5">
                   <LogOut className="w-4 h-4 mr-2" />
                   <span>ออกจากระบบ</span>
@@ -1646,6 +1652,11 @@ export default function Dashboard() {
       <ProfileModal 
         isOpen={isProfileModalOpen} 
         onClose={() => setIsProfileModalOpen(false)} 
+      />
+
+      <ClearDataModal
+        isOpen={isClearDataModalOpen}
+        onClose={() => setIsClearDataModalOpen(false)}
       />
     </div>
   );
