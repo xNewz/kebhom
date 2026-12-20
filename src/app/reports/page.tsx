@@ -11,7 +11,8 @@ import { getLendingIncomeExcessMap } from "@/lib/lendingIncome";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, TrendingUp, TrendingDown, Wallet, Calendar, PieChart as PieChartIcon, Target, Users, Clock } from "lucide-react";
-import { ModeToggle } from "@/components/ModeToggle";
+import { AppHeader } from "@/components/AppHeader";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -194,82 +195,69 @@ export default function Reports() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950 pb-24 md:pb-8 p-3 sm:p-4 md:p-8 transition-colors font-sans">
-      <div className="max-w-5xl mx-auto space-y-4 md:space-y-8">
+    <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 p-3 sm:p-4 md:p-8 transition-colors font-sans">
+      <div className="max-w-5xl mx-auto space-y-5 md:space-y-6">
         
-        {/* Header */}
-        <header className="flex justify-between items-center bg-background/80 backdrop-blur-md sticky top-0 z-40 py-3 -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 md:py-4 md:relative md:bg-transparent md:backdrop-blur-none border-b md:border-none">
-          <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
-            <Button variant="ghost" size="icon" onClick={() => router.push("/")} className="rounded-full w-8 h-8 sm:w-9 sm:h-9 shrink-0">
-              <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-            </Button>
-            <div className="flex flex-col min-w-0">
-              <h1 className="text-base sm:text-2xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent truncate">
-                รายงานเชิงลึก
-              </h1>
-              <p className="text-muted-foreground text-[10px] sm:text-sm font-medium truncate">ภาพรวมรายปีและการวิเคราะห์</p>
-            </div>
-          </div>
-          <div className="flex gap-1 sm:gap-2 items-center flex-wrap justify-end shrink-0 pl-2">
-            <div className="hidden sm:flex bg-muted/50 p-1 rounded-xl mr-1">
-              <Button size="sm" variant={viewMode === 'monthly' ? 'default' : 'ghost'} onClick={() => setViewMode('monthly')} className="rounded-lg h-8 text-xs font-medium">รายเดือน</Button>
-              <Button size="sm" variant={viewMode === 'yearly' ? 'default' : 'ghost'} onClick={() => setViewMode('yearly')} className="rounded-lg h-8 text-xs font-medium">รายปี</Button>
-            </div>
-            {/* Mobile view mode toggle */}
-            <div className="flex sm:hidden bg-muted/50 p-0.5 rounded-lg">
-              <Button size="sm" variant={viewMode === 'monthly' ? 'default' : 'ghost'} onClick={() => setViewMode('monthly')} className="rounded-md h-7 text-[10px] px-2 font-medium">เดือน</Button>
-              <Button size="sm" variant={viewMode === 'yearly' ? 'default' : 'ghost'} onClick={() => setViewMode('yearly')} className="rounded-md h-7 text-[10px] px-2 font-medium">ปี</Button>
-            </div>
-            
-            {viewMode === 'monthly' && (
-              <Select value={selectedMonth.toString()} onValueChange={(val) => setSelectedMonth(parseInt(val))}>
-                <SelectTrigger className="w-[80px] sm:w-[90px] border shadow-sm bg-card hover:bg-muted/50 rounded-lg sm:rounded-xl font-medium text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3">
-                  <SelectValue placeholder="เดือน" />
+        <AppHeader
+          title="รายงานเชิงลึก"
+          subtitle="ภาพรวมรายปีและการวิเคราะห์"
+          icon={<PieChartIcon className="w-4 h-4" />}
+          actions={
+            <div className="flex gap-1.5 items-center flex-wrap justify-end">
+              <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as 'monthly' | 'yearly')}>
+                <TabsList className="h-9">
+                  <TabsTrigger value="monthly" className="text-xs px-2.5">รายเดือน</TabsTrigger>
+                  <TabsTrigger value="yearly" className="text-xs px-2.5">รายปี</TabsTrigger>
+                </TabsList>
+              </Tabs>
+              {viewMode === 'monthly' && (
+                <Select value={selectedMonth.toString()} onValueChange={(val) => setSelectedMonth(parseInt(val))}>
+                  <SelectTrigger className="w-[85px] sm:w-[100px] h-9 bg-background text-xs sm:text-sm">
+                    <SelectValue placeholder="เดือน" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MONTHS.map((m, i) => (
+                      <SelectItem key={i} value={i.toString()}>{m}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              <Select value={selectedYear.toString()} onValueChange={(val) => setSelectedYear(parseInt(val))}>
+                <SelectTrigger className="w-[75px] sm:w-[90px] h-9 bg-background text-xs sm:text-sm">
+                  <SelectValue placeholder="ปี" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl">
-                  {MONTHS.map((m, i) => (
-                    <SelectItem key={i} value={i.toString()} className="rounded-lg">{m}</SelectItem>
+                <SelectContent>
+                  {YEARS.map(y => (
+                    <SelectItem key={y} value={y.toString()}>{y}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            )}
-
-            <Select value={selectedYear.toString()} onValueChange={(val) => setSelectedYear(parseInt(val))}>
-              <SelectTrigger className="w-[75px] sm:w-[90px] border shadow-sm bg-card hover:bg-muted/50 rounded-lg sm:rounded-xl font-medium text-xs sm:text-sm h-8 sm:h-9 px-2 sm:px-3">
-                <SelectValue placeholder="ปี" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl">
-                {YEARS.map(y => (
-                  <SelectItem key={y} value={y.toString()} className="rounded-lg">{y}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <ModeToggle />
-          </div>
-        </header>
+            </div>
+          }
+        />
 
         {/* Summary Cards */}
-        <section className="grid grid-cols-3 gap-2 sm:gap-4">
-          <Card className="bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border-emerald-500/20 shadow-sm rounded-xl sm:rounded-2xl">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2 p-3 sm:p-6">
-              <CardTitle className="text-[10px] sm:text-sm font-medium text-emerald-600 dark:text-emerald-500 leading-tight">รายรับ</CardTitle>
-              <TrendingUp className="w-3 h-3 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-500" />
+        <section className="grid grid-cols-3 gap-2.5 sm:gap-4">
+          <Card className="shadow-none">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 p-3.5 sm:p-5">
+              <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">รายรับ</CardTitle>
+              <TrendingUp className="w-4 h-4 text-primary" />
             </CardHeader>
-            <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
+            <CardContent className="p-3.5 sm:p-5 pt-0 sm:pt-0">
               {loadingData ? <Skeleton className="h-6 sm:h-8 w-2/3" /> : (
-                <div className="text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-500">
+                <div className="text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight text-primary">
                   +฿{totalYearIncome.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                 </div>
               )}
             </CardContent>
           </Card>
 
-          <Card className="bg-gradient-to-br from-destructive/10 via-destructive/5 to-transparent border-destructive/20 shadow-sm rounded-xl sm:rounded-2xl">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2 p-3 sm:p-6">
-              <CardTitle className="text-[10px] sm:text-sm font-medium text-destructive leading-tight">รายจ่าย</CardTitle>
-              <TrendingDown className="w-3 h-3 sm:w-4 sm:h-4 text-destructive" />
+          <Card className="shadow-none">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 p-3.5 sm:p-5">
+              <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">รายจ่าย</CardTitle>
+              <TrendingDown className="w-4 h-4 text-destructive" />
             </CardHeader>
-            <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
+            <CardContent className="p-3.5 sm:p-5 pt-0 sm:pt-0">
               {loadingData ? <Skeleton className="h-6 sm:h-8 w-2/3" /> : (
                 <div className="text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight text-destructive">
                   -฿{totalYearExpense.toLocaleString(undefined, { maximumFractionDigits: 0 })}
@@ -278,12 +266,12 @@ export default function Reports() {
             </CardContent>
           </Card>
           
-          <Card className="bg-gradient-to-br from-primary/10 via-primary/5 to-transparent border-primary/20 shadow-sm rounded-xl sm:rounded-2xl">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2 p-3 sm:p-6">
-              <CardTitle className="text-[10px] sm:text-sm font-medium text-primary leading-tight">สุทธิ</CardTitle>
-              <Wallet className="w-3 h-3 sm:w-4 sm:h-4 text-primary" />
+          <Card className="shadow-none">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 p-3.5 sm:p-5">
+              <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">สุทธิ</CardTitle>
+              <Wallet className="w-4 h-4 text-primary" />
             </CardHeader>
-            <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
+            <CardContent className="p-3.5 sm:p-5 pt-0 sm:pt-0">
               {loadingData ? <Skeleton className="h-6 sm:h-8 w-2/3" /> : (
                 <div className={`text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight ${totalYearIncome - totalYearExpense >= 0 ? 'text-foreground' : 'text-destructive'}`}>
                   ฿{(totalYearIncome - totalYearExpense).toLocaleString(undefined, { maximumFractionDigits: 0 })}

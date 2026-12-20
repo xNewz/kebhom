@@ -482,15 +482,15 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
           </div>
 
           {type === "expense" && category === "ให้ยืม" && (
-            <div className="space-y-2 p-3 bg-violet-500/5 border border-violet-500/20 rounded-lg">
+            <div className="space-y-2 p-3 bg-secondary/50 border border-primary/20 rounded-lg">
               <div className="flex items-center justify-between">
-                <Label className="text-violet-600 dark:text-violet-400 font-medium flex items-center gap-1.5">
+                <Label className="text-primary font-medium flex items-center gap-1.5">
                   <BellRing className="w-3.5 h-3.5" /> วันนัดคืน (ไม่บังคับ)
                 </Label>
                 {repayDueDate && (
-                  <button type="button" onClick={() => setRepayDueDate("")} className="text-[11px] text-muted-foreground hover:text-foreground">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setRepayDueDate("")} className="h-6 px-2 text-[11px] text-muted-foreground">
                     ล้าง
-                  </button>
+                  </Button>
                 )}
               </div>
               <Input
@@ -506,14 +506,16 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                   { label: "2 สัปดาห์", days: 14 },
                   { label: "1 เดือน", days: 30 },
                 ].map(({ label, days }) => (
-                  <button
+                  <Button
                     key={days}
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => setRepayDueDate(format(addDays(date ? new Date(date) : new Date(), days), "yyyy-MM-dd"))}
-                    className="text-[11px] px-2.5 py-1 rounded-full border border-violet-500/30 text-violet-600 dark:text-violet-300 hover:bg-violet-500/10 transition-colors"
+                    className="h-7 px-2.5 rounded-full text-[11px]"
                   >
                     +{label}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <p className="text-[11px] text-muted-foreground">
@@ -523,8 +525,8 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
           )}
 
           {type === "income" && category === "ได้รับคืน" && outstandingLends.length > 0 ? (
-            <div className="space-y-2 p-3 bg-violet-500/5 border border-violet-500/20 rounded-lg">
-              <Label className="text-violet-600 dark:text-violet-500 font-medium">ได้รับคืนจากใคร?</Label>
+            <div className="space-y-2 p-3 bg-secondary/50 border border-primary/20 rounded-lg">
+              <Label className="text-primary font-medium">ได้รับคืนจากใคร?</Label>
               <Select 
                 value={outstandingLends.some(l => l.note === note) ? note : "new"} 
                 onValueChange={(val) => {

@@ -10,7 +10,7 @@ import { isLendingExpense } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Sparkles, AlertTriangle, TrendingUp, TrendingDown, Lightbulb, Brain, CheckCircle2, Target } from "lucide-react";
-import { ModeToggle } from "@/components/ModeToggle";
+import { AppHeader } from "@/components/AppHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { isSameMonth, subMonths } from "date-fns";
@@ -284,46 +284,38 @@ export default function Insights() {
 }
 
   return (
-    <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950 pb-24 md:pb-8 p-3 sm:p-4 md:p-8 transition-colors font-sans">
-      <div className="max-w-5xl mx-auto space-y-4 md:space-y-8">
+    <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 p-3 sm:p-4 md:p-8 transition-colors font-sans">
+      <div className="max-w-5xl mx-auto space-y-5 md:space-y-6">
         
-        {/* Header */}
-        <header className="flex justify-between items-center bg-background/80 backdrop-blur-md sticky top-0 z-40 py-3 -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 md:py-4 md:relative md:bg-transparent md:backdrop-blur-none border-b md:border-none">
-          <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
-            <Button variant="ghost" size="icon" onClick={() => router.push("/")} className="rounded-full w-8 h-8 sm:w-9 sm:h-9 shrink-0">
-              <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-            </Button>
-            <div className="flex flex-col min-w-0">
-              <h1 className="text-base sm:text-2xl font-bold tracking-tight bg-gradient-to-r from-violet-500 to-fuchsia-500 bg-clip-text text-transparent flex items-center gap-1.5 sm:gap-2 truncate">
-                ผู้ช่วยวิเคราะห์ <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-fuchsia-500 shrink-0" />
-              </h1>
-              <p className="text-muted-foreground text-[10px] sm:text-sm font-medium truncate">AI Insights & Analytics</p>
+        <AppHeader
+          title="ผู้ช่วยวิเคราะห์"
+          subtitle="AI Insights & Analytics"
+          icon={<Sparkles className="w-4 h-4" />}
+          actions={
+            <div className="flex items-center gap-1.5">
+              <Select value={selectedMonth.toString()} onValueChange={(val) => setSelectedMonth(parseInt(val))}>
+                <SelectTrigger className="w-[85px] sm:w-[115px] h-9 bg-background text-xs sm:text-sm">
+                  <SelectValue placeholder="เดือน" />
+                </SelectTrigger>
+                <SelectContent>
+                  {MONTHS.map((m, i) => (
+                    <SelectItem key={i} value={i.toString()}>{m}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={selectedYear.toString()} onValueChange={(val) => setSelectedYear(parseInt(val))}>
+                <SelectTrigger className="w-[75px] sm:w-[85px] h-9 bg-background text-xs sm:text-sm">
+                  <SelectValue placeholder="ปี" />
+                </SelectTrigger>
+                <SelectContent>
+                  {YEARS.map(y => (
+                    <SelectItem key={y} value={y.toString()}>{y}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          </div>
-          <div className="flex gap-1 sm:gap-2 items-center flex-wrap justify-end shrink-0 pl-2">
-            <Select value={selectedMonth.toString()} onValueChange={(val) => setSelectedMonth(parseInt(val))}>
-              <SelectTrigger className="w-[80px] sm:w-[110px] h-8 sm:h-9 border shadow-sm bg-background hover:bg-muted/50 rounded-lg sm:rounded-xl font-medium text-xs sm:text-sm px-2 sm:px-3">
-                <SelectValue placeholder="เดือน" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl">
-                {MONTHS.map((m, i) => (
-                  <SelectItem key={i} value={i.toString()} className="rounded-lg">{m}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={selectedYear.toString()} onValueChange={(val) => setSelectedYear(parseInt(val))}>
-              <SelectTrigger className="w-[75px] sm:w-[85px] h-8 sm:h-9 border shadow-sm bg-background hover:bg-muted/50 rounded-lg sm:rounded-xl font-medium text-xs sm:text-sm px-2 sm:px-3">
-                <SelectValue placeholder="ปี" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl">
-                {YEARS.map(y => (
-                  <SelectItem key={y} value={y.toString()} className="rounded-lg">{y}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <ModeToggle />
-          </div>
-        </header>
+          }
+        />
 
         {/* AI Alerts Section */}
         <section className="space-y-3 sm:space-y-4">

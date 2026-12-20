@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ChevronLeft, Calculator, AlertCircle, CheckCircle2 } from "lucide-react";
-import { ModeToggle } from "@/components/ModeToggle";
+import { AppHeader } from "@/components/AppHeader";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
@@ -117,51 +118,32 @@ export default function TaxCalculator() {
   }, [netIncome]);
 
   return (
-    <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950 pb-24 md:pb-8 p-3 sm:p-4 md:p-8 transition-colors font-sans">
-      <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6">
+    <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 p-3 sm:p-4 md:p-8 transition-colors font-sans">
+      <div className="max-w-4xl mx-auto space-y-5 sm:space-y-6">
         
-        {/* Header */}
-        <header className="flex justify-between items-center bg-background/80 backdrop-blur-md sticky top-0 z-40 py-3 -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 md:py-4 md:relative md:bg-transparent md:backdrop-blur-none border-b md:border-none">
-          <div className="flex items-center gap-2 sm:gap-4">
-            <Button variant="ghost" size="icon" onClick={() => router.push("/")} className="rounded-full w-8 h-8 sm:w-9 sm:h-9">
-              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-            </Button>
-            <div className="flex flex-col">
-              <h1 className="text-base sm:text-xl md:text-2xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent flex items-center gap-1.5 sm:gap-2">
-                <Calculator className="w-4 h-4 sm:w-6 sm:h-6 text-primary" />
-                คำนวณภาษี
-              </h1>
-              <p className="text-muted-foreground text-[10px] sm:text-xs md:text-sm font-medium">ประเมินภาษีเงินได้เบื้องต้น</p>
-            </div>
-          </div>
-          <ModeToggle />
-        </header>
+        <AppHeader
+          title="คำนวณภาษี"
+          subtitle="ประเมินภาษีเงินได้เบื้องต้น"
+          icon={<Calculator className="w-4 h-4" />}
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
           {/* Inputs Section */}
           <div className="lg:col-span-5 space-y-4 sm:space-y-6">
-            <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50">
-              <CardHeader className="pb-4 border-b border-muted/20">
+            <Card className="shadow-none">
+              <CardHeader className="pb-4 border-b border-border">
                 <CardTitle className="text-lg">ข้อมูลรายได้และลดหย่อน</CardTitle>
                 <CardDescription>กรอกข้อมูลตลอดทั้งปีเพื่อการคำนวณที่แม่นยำ</CardDescription>
               </CardHeader>
               <CardContent className="space-y-5 pt-6">
                 
                 {/* Data Source Toggle */}
-                <div className="flex bg-muted/50 p-1 rounded-xl">
-                  <button 
-                    onClick={() => setDataSource("manual")}
-                    className={`flex-1 text-xs sm:text-sm font-medium py-1.5 sm:py-2 rounded-lg transition-colors ${dataSource === 'manual' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                  >
-                    กรอกข้อมูลเอง
-                  </button>
-                  <button 
-                    onClick={() => setDataSource("auto")}
-                    className={`flex-1 text-xs sm:text-sm font-medium py-1.5 sm:py-2 rounded-lg transition-colors ${dataSource === 'auto' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                  >
-                    ดึงจากระบบปีนี้ ({currentYear})
-                  </button>
-                </div>
+                <Tabs value={dataSource} onValueChange={(v) => setDataSource(v as "manual" | "auto")}>
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="manual" className="text-xs sm:text-sm">กรอกข้อมูลเอง</TabsTrigger>
+                    <TabsTrigger value="auto" className="text-xs sm:text-sm">ดึงจากระบบปีนี้ ({currentYear})</TabsTrigger>
+                  </TabsList>
+                </Tabs>
 
                 {/* Salary */}
                 <div className={`space-y-2 sm:space-y-3 transition-opacity ${dataSource === 'auto' ? 'opacity-50 pointer-events-none' : ''}`}>

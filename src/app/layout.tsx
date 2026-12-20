@@ -1,9 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Prompt } from "next/font/google";
+import { Inter, Outfit, Prompt } from "next/font/google";
 import "@/index.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { Toaster } from "@/components/ui/sonner";
+
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-inter",
+});
+
+const outfit = Outfit({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-outfit",
+});
 
 const prompt = Prompt({ 
   weight: ['300', '400', '500', '600', '700'],
@@ -13,7 +25,8 @@ const prompt = Prompt({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#10b981",
+  themeColor: "#71e1ac",
+  colorScheme: "light dark",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -42,7 +55,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="th" suppressHydrationWarning>
-      <body className={`${prompt.variable} font-sans`}>
+      <body className={`${inter.variable} ${outfit.variable} ${prompt.variable} font-sans`}>
         <ThemeProvider defaultTheme="system" storageKey="money-saving-theme">
           <AuthProvider>
             {children}

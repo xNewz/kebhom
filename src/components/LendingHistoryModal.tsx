@@ -6,6 +6,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format } from "date-fns";
 import { formatThaiDate } from "@/lib/utils";
 import type { Transaction, Account } from "@/types";
@@ -234,71 +235,51 @@ export const LendingHistoryModal: React.FC<LendingHistoryModalProps> = ({
             </div>
           </div>
 
-          {/* Tab Navigation - Segmented Control (Full width on mobile) */}
+          {/* Tab Navigation */}
           <div className="space-y-2 mt-3 pt-2 border-t">
-            <div className="grid grid-cols-2 gap-1 p-1 bg-muted rounded-xl">
-              <button
-                type="button"
-                onClick={() => setActiveTab("byPerson")}
-                className={`py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                  activeTab === "byPerson"
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>รายบุคคล ({peopleSummary.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("timeline")}
-                className={`py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                  activeTab === "timeline"
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span>ไทม์ไลน์ ({lendingTxs.length})</span>
-              </button>
-            </div>
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "byPerson" | "timeline")}>
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="byPerson" className="gap-1.5 text-xs">
+                  <Users className="w-3.5 h-3.5" />
+                  <span>รายบุคคล ({peopleSummary.length})</span>
+                </TabsTrigger>
+                <TabsTrigger value="timeline" className="gap-1.5 text-xs">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>ไทม์ไลน์ ({lendingTxs.length})</span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
 
-            {/* Filter pills under Tab (Horizontal Scroll on Mobile) */}
+            {/* Filter pills under Tab */}
             {activeTab === "byPerson" && peopleSummary.length > 0 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar text-xs">
-                <button
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                <Button
                   type="button"
+                  size="sm"
+                  variant={filterStatus === "all" ? "default" : "secondary"}
                   onClick={() => setFilterStatus("all")}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 transition-all ${
-                    filterStatus === "all"
-                      ? "bg-foreground text-background"
-                      : "bg-muted/70 text-muted-foreground hover:text-foreground"
-                  }`}
+                  className="h-7 rounded-full px-3 text-[11px] shrink-0"
                 >
                   ทั้งหมด ({peopleSummary.length})
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  size="sm"
+                  variant={filterStatus === "unpaid" ? "default" : "outline"}
                   onClick={() => setFilterStatus("unpaid")}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 transition-all ${
-                    filterStatus === "unpaid"
-                      ? "bg-amber-600 text-white dark:bg-amber-500 dark:text-black font-semibold"
-                      : "bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20"
-                  }`}
+                  className="h-7 rounded-full px-3 text-[11px] shrink-0"
                 >
                   ยังค้าง ({totals.activeCount})
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  size="sm"
+                  variant={filterStatus === "settled" ? "default" : "outline"}
                   onClick={() => setFilterStatus("settled")}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 transition-all ${
-                    filterStatus === "settled"
-                      ? "bg-emerald-600 text-white font-semibold"
-                      : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20"
-                  }`}
+                  className="h-7 rounded-full px-3 text-[11px] shrink-0"
                 >
                   คืนครบแล้ว ({totals.settledCount})
-                </button>
+                </Button>
               </div>
             )}
           </div>

@@ -9,7 +9,7 @@ import type { Transaction, Account, UserSettings, Debt, Subscription } from "@/t
 import { EXPENSE_CATEGORY_GROUPS, EXTENDED_BANK_LISTS, isLendingExpense, isLendingIncome, isLendingTransaction } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, PlusCircle, LogOut, TrendingUp, TrendingDown, Wallet, MoreVertical, Edit2, Trash2, Download, CreditCard, Filter, ArrowRightLeft, Target, Calculator, Menu, BarChart2, Sparkles, MonitorPlay, Users, Clock, Eye, EyeOff, History, HeartHandshake, UserCircle } from "lucide-react";
+import { Plus, PlusCircle, LogOut, TrendingUp, TrendingDown, Wallet, MoreVertical, Edit2, Trash2, Download, CreditCard, Filter, ArrowRightLeft, Target, Calculator, Menu, BarChart2, Sparkles, MonitorPlay, Users, Clock, Eye, EyeOff, History, HeartHandshake, UserCircle, ChevronDown } from "lucide-react";
 import { TransactionModal } from "@/components/TransactionModal";
 import { TransactionDetailsModal } from "@/components/TransactionDetailsModal";
 import { TransactionIcon } from "@/components/TransactionIcon";
@@ -35,11 +35,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Separator } from "@/components/ui/separator";
 import { LendReminderBell, LendReminderBanner } from "@/components/LendReminders";
 import { computeLendReminders, describeReminder, DEFAULT_LEND_REMINDER_DAYS } from "@/lib/lendReminders";
 import { getLendingIncomeExcessMap } from "@/lib/lendingIncome";
 
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#ffc658', '#ef5350'];
+const COLORS = ['#71e1ac', '#3981f6', '#8c5df8', '#f49f1e', '#10ba82', '#717171', '#c83316'];
 
 type MobileChartTab = 'pie' | 'bar';
 type ViewMode = 'calendar' | 'cycle';
@@ -696,32 +700,42 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950 pb-24 md:pb-8 p-3 sm:p-4 md:p-8 transition-colors font-sans">
-      <div className="max-w-5xl mx-auto space-y-4 md:space-y-8">
+    <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 p-3 sm:p-4 md:p-8 transition-colors font-sans">
+      <div className="max-w-5xl mx-auto space-y-5 md:space-y-6">
         
         {/* Header */}
-        <header className="flex justify-between items-center bg-background/80 backdrop-blur-md sticky top-0 z-40 py-3 -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 md:py-4 md:relative md:bg-transparent md:backdrop-blur-none border-b md:border-none">
-          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 pr-2">
-            <button onClick={() => setIsProfileModalOpen(true)} className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-muted border overflow-hidden hover:opacity-80 transition-opacity flex-shrink-0 shadow-sm">
-              {user?.photoURL ? (
-                <img src={user.photoURL} alt="Profile" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
-              ) : (
-                <UserCircle className="w-4 h-4 sm:w-6 sm:h-6 text-muted-foreground" />
-              )}
-            </button>
+        <header className="flex justify-between items-center bg-card border border-border rounded-xl sticky top-2 z-40 px-3 py-2.5 sm:px-4 sm:py-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0 pr-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsProfileModalOpen(true)}
+              className="rounded-full w-9 h-9 sm:w-10 sm:h-10 p-0 shrink-0"
+              aria-label="โปรไฟล์"
+            >
+              <Avatar className="w-9 h-9 sm:w-10 sm:h-10 border border-border">
+                <AvatarImage src={user?.photoURL || undefined} alt="Profile" referrerPolicy="no-referrer" />
+                <AvatarFallback className="bg-secondary text-secondary-foreground text-xs font-semibold">
+                  {(user?.displayName || "U").slice(0, 1).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+            </Button>
             <div className="flex flex-col min-w-0 flex-1 justify-center">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <img src="/icon.svg" alt="Kebhom" className="w-5 h-5 sm:w-7 sm:h-7 drop-shadow-sm" />
-                <h1 className="text-lg sm:text-2xl font-bold tracking-tight bg-gradient-to-r from-emerald-500 to-teal-500 bg-clip-text text-transparent truncate pb-0.5">
+              <div className="flex items-center gap-2">
+                <img src="/icon.svg" alt="Kebhom" className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
+                <h1 className="text-base sm:text-xl font-semibold tracking-tight text-foreground truncate">
                   Kebhom
                 </h1>
               </div>
-              <p className="text-muted-foreground text-[11px] sm:text-sm font-medium truncate w-full">ยินดีต้อนรับ, <span className="text-foreground">{user?.displayName || "ผู้ใช้"}</span></p>
+              <p className="text-muted-foreground text-xs truncate w-full">
+                สวัสดี, <span className="text-foreground font-medium">{user?.displayName || "ผู้ใช้"}</span>
+              </p>
             </div>
           </div>
-          <div className="flex gap-1 items-center flex-shrink-0">
-            <Button variant="ghost" size="icon" onClick={toggleHideBalance} className="rounded-full w-8 h-8 sm:w-9 sm:h-9">
-              {hideBalance ? <EyeOff className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground" /> : <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground" />}
+          <div className="flex gap-1.5 items-center flex-shrink-0">
+            <Button variant="outline" size="icon" onClick={toggleHideBalance} className="w-9 h-9" aria-label="ซ่อนหรือแสดงยอดเงิน">
+              {hideBalance ? <EyeOff className="w-4 h-4 text-muted-foreground" /> : <Eye className="w-4 h-4 text-muted-foreground" />}
             </Button>
             <LendReminderBell
               reminders={lendReminders}
@@ -731,71 +745,71 @@ export default function Dashboard() {
             />
             <ModeToggle />
             
-            <Button onClick={() => { setAccountToEdit(undefined); setIsAccountModalOpen(true); }} variant="secondary" className="hidden sm:flex gap-2 rounded-full shadow-sm hover:shadow transition-all">
+            <Button onClick={() => { setAccountToEdit(undefined); setIsAccountModalOpen(true); }} variant="secondary" className="hidden sm:flex gap-2">
               <CreditCard className="w-4 h-4" />
               <span>เพิ่มบัญชี</span>
             </Button>
             
-            <Button onClick={() => { setTransactionToEdit(undefined); setIsModalOpen(true); }} className="hidden sm:flex gap-2 rounded-full shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all">
+            <Button onClick={() => { setTransactionToEdit(undefined); setIsModalOpen(true); }} className="hidden sm:flex gap-2">
               <PlusCircle className="w-4 h-4" />
               <span>เพิ่มรายการ</span>
             </Button>
             
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="rounded-full w-8 h-8 sm:w-9 sm:h-9 shadow-sm hover:shadow transition-all">
-                  <Menu className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <Button variant="outline" size="icon" className="w-9 h-9">
+                  <Menu className="w-4 h-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56 rounded-xl">
+              <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel className="font-semibold text-muted-foreground">เมนูเพิ่มเติม</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setIsProfileModalOpen(true)} className="rounded-lg cursor-pointer py-2.5">
-                  <UserCircle className="w-4 h-4 mr-2 text-blue-500" />
-                  <span className="font-medium text-blue-600 dark:text-blue-400">แก้ไขโปรไฟล์</span>
+                <DropdownMenuItem onClick={() => setIsProfileModalOpen(true)} className="cursor-pointer py-2">
+                  <UserCircle className="w-4 h-4 mr-2 text-primary" />
+                  <span className="font-medium">แก้ไขโปรไฟล์</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/insights")} className="rounded-lg cursor-pointer py-2.5">
-                  <Sparkles className="w-4 h-4 mr-2 text-violet-500" />
-                  <span className="text-violet-600 dark:text-violet-400 font-medium">ผู้ช่วยวิเคราะห์ (AI)</span>
+                <DropdownMenuItem onClick={() => router.push("/insights")} className="cursor-pointer py-2">
+                  <Sparkles className="w-4 h-4 mr-2 text-primary" />
+                  <span className="font-medium">ผู้ช่วยวิเคราะห์ (AI)</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/reports")} className="rounded-lg cursor-pointer py-2.5">
+                <DropdownMenuItem onClick={() => router.push("/reports")} className="cursor-pointer py-2">
                   <BarChart2 className="w-4 h-4 mr-2" />
                   <span>รายงานเชิงลึก</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/goals")} className="rounded-lg cursor-pointer py-2.5">
+                <DropdownMenuItem onClick={() => router.push("/goals")} className="cursor-pointer py-2">
                   <Target className="w-4 h-4 mr-2" />
                   <span>เป้าหมายการออม</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/subscriptions")} className="rounded-lg cursor-pointer py-2.5">
+                <DropdownMenuItem onClick={() => router.push("/subscriptions")} className="cursor-pointer py-2">
                   <MonitorPlay className="w-4 h-4 mr-2" />
                   <span>รายจ่ายประจำ</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/debts")} className="rounded-lg cursor-pointer py-2.5">
+                <DropdownMenuItem onClick={() => router.push("/debts")} className="cursor-pointer py-2">
                   <CreditCard className="w-4 h-4 mr-2" />
                   <span>จัดการหนี้สิน</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/tax")} className="rounded-lg cursor-pointer py-2.5">
+                <DropdownMenuItem onClick={() => router.push("/tax")} className="cursor-pointer py-2">
                   <Calculator className="w-4 h-4 mr-2" />
                   <span>คำนวณภาษี</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setIsBudgetModalOpen(true)} className="rounded-lg cursor-pointer py-2.5">
+                <DropdownMenuItem onClick={() => setIsBudgetModalOpen(true)} className="cursor-pointer py-2">
                   <Target className="w-4 h-4 mr-2" />
                   <span>ตั้งงบประมาณ</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setIsLendingHistoryOpen(true)} className="rounded-lg cursor-pointer py-2.5">
+                <DropdownMenuItem onClick={() => setIsLendingHistoryOpen(true)} className="cursor-pointer py-2">
                   <History className="w-4 h-4 mr-2" />
                   <span>ประวัติให้ยืม-คืนเงิน</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleExport} className="rounded-lg cursor-pointer py-2.5">
+                <DropdownMenuItem onClick={handleExport} className="cursor-pointer py-2">
                   <Download className="w-4 h-4 mr-2" />
                   <span>ส่งออกข้อมูล (CSV)</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setIsClearDataModalOpen(true)} className="text-destructive focus:text-destructive rounded-lg cursor-pointer py-2.5">
+                <DropdownMenuItem onClick={() => setIsClearDataModalOpen(true)} className="text-destructive focus:text-destructive cursor-pointer py-2">
                   <Trash2 className="w-4 h-4 mr-2" />
                   <span>ล้างข้อมูลทั้งหมด</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive rounded-lg cursor-pointer py-2.5">
+                <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive cursor-pointer py-2">
                   <LogOut className="w-4 h-4 mr-2" />
                   <span>ออกจากระบบ</span>
                 </DropdownMenuItem>
@@ -806,18 +820,25 @@ export default function Dashboard() {
 
         {/* Floating Action Buttons (Mobile) */}
         <div className="md:hidden fixed bottom-4 right-3 z-50 flex flex-col gap-2 items-end">
-          <button
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
             onClick={() => { setAccountToEdit(undefined); setIsAccountModalOpen(true); }}
-            className="w-10 h-10 bg-secondary text-secondary-foreground rounded-full shadow-lg flex items-center justify-center hover:scale-105 active:scale-95 transition-all border"
+            className="w-11 h-11 rounded-full border border-border shadow-sm"
+            aria-label="เพิ่มบัญชี"
           >
             <CreditCard className="w-4 h-4" />
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            size="icon"
             onClick={() => { setTransactionToEdit(undefined); setIsModalOpen(true); }}
-            className="w-14 h-14 bg-primary text-primary-foreground rounded-full shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all"
+            className="w-14 h-14 rounded-full shadow-md"
+            aria-label="เพิ่มรายการ"
           >
             <Plus className="w-6 h-6" />
-          </button>
+          </Button>
         </div>
 
         {/* Lend reminder banner */}
@@ -833,16 +854,16 @@ export default function Dashboard() {
           </div>
           
           {loadingAccs ? (
-            <div className="flex gap-3 overflow-x-auto pb-3 [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-muted-foreground/20 [&::-webkit-scrollbar-thumb]:rounded-full [scrollbar-width:thin]">
+            <div className="flex gap-3 overflow-x-auto pb-3 scroller">
               {[1, 2, 3].map(i => <Skeleton key={i} className="h-20 sm:h-28 w-48 sm:w-64 shrink-0 rounded-xl sm:rounded-2xl" />)}
             </div>
           ) : accounts.length > 0 ? (
-            <div className="flex gap-2.5 sm:gap-4 overflow-x-auto pb-3 sm:pb-4 pt-0.5 snap-x snap-mandatory [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-muted-foreground/20 [&::-webkit-scrollbar-thumb]:rounded-full [scrollbar-width:thin]">
+            <div className="flex gap-2.5 sm:gap-4 overflow-x-auto pb-3 sm:pb-4 pt-0.5 snap-x snap-mandatory scroller">
               {accounts.map(acc => {
                 const bal = getAccountBalance(acc.id);
                 return (
-                  <Card key={acc.id} className="w-44 sm:w-64 shrink-0 snap-start shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden group border-muted/50 rounded-xl sm:rounded-2xl cursor-pointer" onClick={() => handleEditAccount(acc)}>
-                    <div className="absolute top-0 left-0 w-1 sm:w-1.5 h-full transition-all group-hover:w-2" style={{ backgroundColor: acc.color }} />
+                  <Card key={acc.id} className="w-44 sm:w-64 shrink-0 snap-start shadow-none hover:border-primary/40 transition-colors relative overflow-hidden group cursor-pointer" onClick={() => handleEditAccount(acc)}>
+                    <div className="absolute top-0 left-0 w-1 h-full" style={{ backgroundColor: acc.color }} />
                     <CardHeader className="py-2.5 sm:py-4 px-3.5 sm:px-5 flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2">
                       <CardTitle className="text-xs sm:text-sm font-semibold truncate flex items-center gap-1.5 sm:gap-2 text-muted-foreground">
                         {acc.bankSymbol && EXTENDED_BANK_LISTS[acc.bankSymbol] ? (
@@ -892,153 +913,145 @@ export default function Dashboard() {
 
         {/* Filter Controls & Summary Cards */}
         <section className="space-y-3 sm:space-y-4">
-          <div className="flex items-center gap-2 bg-card p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border shadow-sm">
-            <div className="bg-primary/10 p-1.5 sm:p-2 rounded-full text-primary shrink-0">
+          <div className="flex items-center gap-2 bg-card p-1.5 sm:p-2 rounded-xl border border-border">
+            <div className="bg-secondary p-1.5 sm:p-2 rounded-lg text-secondary-foreground shrink-0">
               <Filter className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
             <Select value={selectedMonth.toString()} onValueChange={(val) => setSelectedMonth(parseInt(val))}>
-              <SelectTrigger className="w-[100px] sm:w-[130px] border-none shadow-none bg-transparent hover:bg-muted/50 rounded-full font-medium text-xs sm:text-sm h-8 sm:h-9">
+              <SelectTrigger className="w-[100px] sm:w-[130px] border-none shadow-none bg-transparent hover:bg-muted font-medium text-xs sm:text-sm h-8 sm:h-9">
                 <SelectValue placeholder="เดือน" />
               </SelectTrigger>
-              <SelectContent className="rounded-xl">
+              <SelectContent>
                 {MONTHS.map((m, i) => (
-                  <SelectItem key={i} value={i.toString()} className="rounded-lg">{m}</SelectItem>
+                  <SelectItem key={i} value={i.toString()}>{m}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
             
             <Select value={selectedYear.toString()} onValueChange={(val) => setSelectedYear(parseInt(val))}>
-              <SelectTrigger className="w-[75px] sm:w-[90px] border-none shadow-none bg-transparent hover:bg-muted/50 rounded-full font-medium text-xs sm:text-sm h-8 sm:h-9">
+              <SelectTrigger className="w-[75px] sm:w-[90px] border-none shadow-none bg-transparent hover:bg-muted font-medium text-xs sm:text-sm h-8 sm:h-9">
                 <SelectValue placeholder="ปี" />
               </SelectTrigger>
-              <SelectContent className="rounded-xl">
+              <SelectContent>
                 {YEARS.map(y => (
-                  <SelectItem key={y} value={y.toString()} className="rounded-lg">{y}</SelectItem>
+                  <SelectItem key={y} value={y.toString()}>{y}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
             
-            <div className="hidden sm:flex items-center text-xs font-medium text-muted-foreground ml-2 px-3 py-1.5 bg-muted/30 rounded-full border border-muted/50">
+            <Badge variant="secondary" className="hidden sm:inline-flex font-normal ml-1">
               {viewMode === 'calendar' ? 'ปฏิทิน' : 'รอบบิล'}: {formatThaiDate(cycleStartDate, "d MMM")} - {formatThaiDate(cycleEndDate, "d MMM")}
-            </div>
+            </Badge>
             
             <div className="flex-1" />
 
-            <div className="hidden sm:flex items-center gap-1 bg-muted/30 p-1 rounded-lg border border-muted/50">
-              <Button 
-                variant={viewMode === 'calendar' ? 'default' : 'ghost'} 
-                size="sm" 
-                onClick={() => { setViewMode('calendar'); localStorage.setItem('viewMode', 'calendar'); }}
-                className={`h-7 px-3 text-xs rounded-md ${viewMode === 'calendar' ? 'shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                ปฏิทิน
-              </Button>
-              <Button 
-                variant={viewMode === 'cycle' ? 'default' : 'ghost'} 
-                size="sm" 
-                onClick={() => { setViewMode('cycle'); localStorage.setItem('viewMode', 'cycle'); }}
-                className={`h-7 px-3 text-xs rounded-md ${viewMode === 'cycle' ? 'shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                รอบบิล
-              </Button>
-            </div>
+            <Tabs
+              value={viewMode}
+              onValueChange={(val) => {
+                const mode = val as ViewMode;
+                setViewMode(mode);
+                localStorage.setItem('viewMode', mode);
+              }}
+              className="hidden sm:block"
+            >
+              <TabsList className="h-8">
+                <TabsTrigger value="calendar" className="text-xs h-6 px-2.5">ปฏิทิน</TabsTrigger>
+                <TabsTrigger value="cycle" className="text-xs h-6 px-2.5">รอบบิล</TabsTrigger>
+              </TabsList>
+            </Tabs>
 
-            <Button onClick={handleExport} variant="ghost" size="icon" className="sm:hidden w-8 h-8 rounded-full text-muted-foreground hover:text-foreground shrink-0">
+            <Button onClick={handleExport} variant="ghost" size="icon" className="sm:hidden w-8 h-8 text-muted-foreground shrink-0" aria-label="ส่งออก CSV">
               <Download className="w-3.5 h-3.5" />
             </Button>
           </div>
-          <div className="sm:hidden flex items-center justify-between px-1 mt-2">
-            <div className="text-[10px] font-medium text-muted-foreground">
-              *{viewMode === 'calendar' ? 'ปฏิทิน' : 'รอบบิล'}: {formatThaiDate(cycleStartDate, "d MMM")} - {formatThaiDate(cycleEndDate, "d MMM yyyy")}
+          <div className="sm:hidden flex items-center justify-between px-1 mt-2 gap-2">
+            <div className="text-[11px] text-muted-foreground truncate">
+              {viewMode === 'calendar' ? 'ปฏิทิน' : 'รอบบิล'}: {formatThaiDate(cycleStartDate, "d MMM")} - {formatThaiDate(cycleEndDate, "d MMM yyyy")}
             </div>
-            <div className="flex items-center gap-1 bg-muted/30 p-0.5 rounded-lg border border-muted/50 shrink-0">
-              <Button 
-                variant={viewMode === 'calendar' ? 'default' : 'ghost'} 
-                size="sm" 
-                onClick={() => { setViewMode('calendar'); localStorage.setItem('viewMode', 'calendar'); }}
-                className={`h-6 px-2 text-[10px] rounded-md ${viewMode === 'calendar' ? 'shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                ปฏิทิน
-              </Button>
-              <Button 
-                variant={viewMode === 'cycle' ? 'default' : 'ghost'} 
-                size="sm" 
-                onClick={() => { setViewMode('cycle'); localStorage.setItem('viewMode', 'cycle'); }}
-                className={`h-6 px-2 text-[10px] rounded-md ${viewMode === 'cycle' ? 'shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                รอบบิล
-              </Button>
-            </div>
+            <Tabs
+              value={viewMode}
+              onValueChange={(val) => {
+                const mode = val as ViewMode;
+                setViewMode(mode);
+                localStorage.setItem('viewMode', mode);
+              }}
+              className="shrink-0"
+            >
+              <TabsList className="h-7">
+                <TabsTrigger value="calendar" className="text-[11px] h-5 px-2">ปฏิทิน</TabsTrigger>
+                <TabsTrigger value="cycle" className="text-[11px] h-5 px-2">รอบบิล</TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
 
           {/* Summary Cards - 2x2 on mobile, 4-col on desktop */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
-            <Card className="bg-gradient-to-br from-primary/10 via-primary/5 to-transparent border-primary/20 shadow-sm hover:shadow-md transition-all duration-300 rounded-xl sm:rounded-2xl">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2 p-3 sm:p-6">
-                <CardTitle className="text-[11px] sm:text-sm font-medium text-primary leading-tight">เงินคงเหลือ</CardTitle>
-                <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-primary/20 flex items-center justify-center">
-                  <Wallet className="w-3 h-3 sm:w-4 sm:h-4 text-primary" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+            <Card className="shadow-none">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 sm:pb-2 p-3.5 sm:p-5">
+                <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">เงินคงเหลือ</CardTitle>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-secondary text-secondary-foreground flex items-center justify-center">
+                  <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </CardHeader>
-              <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
+              <CardContent className="p-3.5 sm:p-5 pt-0 sm:pt-0">
                 {loadingTxs || loadingAccs ? (
                   <Skeleton className="h-6 sm:h-8 w-2/3" />
                 ) : (
-                  <div className={`text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight ${overallBalance >= 0 ? 'text-foreground' : 'text-destructive'}`}>
+                  <div className={`text-lg sm:text-2xl font-bold tracking-tight ${overallBalance >= 0 ? 'text-foreground' : 'text-destructive'}`}>
                     {hideBalance ? '฿***' : `฿${overallBalance.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
                   </div>
                 )}
               </CardContent>
             </Card>
 
-            <Card className="bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border-amber-500/20 shadow-sm hover:shadow-md transition-all duration-300 rounded-xl sm:rounded-2xl">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2 p-3 sm:p-6">
-                <CardTitle className="text-[11px] sm:text-sm font-medium text-amber-600 dark:text-amber-500 leading-tight">ยอดหนี้</CardTitle>
-                <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-amber-500/20 flex items-center justify-center">
-                  <CreditCard className="w-3 h-3 sm:w-4 sm:h-4 text-amber-600 dark:text-amber-500" />
+            <Card className="shadow-none">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 sm:pb-2 p-3.5 sm:p-5">
+                <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">ยอดหนี้</CardTitle>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-muted text-foreground flex items-center justify-center">
+                  <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </CardHeader>
-              <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
+              <CardContent className="p-3.5 sm:p-5 pt-0 sm:pt-0">
                 {loadingTxs ? (
                   <Skeleton className="h-6 sm:h-8 w-2/3" />
                 ) : (
-                  <div className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-amber-600 dark:text-amber-500">
+                  <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground">
                     {hideBalance ? '฿***' : `฿${totalOutstandingDebt.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
                   </div>
                 )}
               </CardContent>
             </Card>
 
-            <Card className="bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border-emerald-500/20 shadow-sm hover:shadow-md transition-all duration-300 rounded-xl sm:rounded-2xl">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2 p-3 sm:p-6">
-                <CardTitle className="text-[11px] sm:text-sm font-medium text-emerald-600 dark:text-emerald-500 leading-tight">รายรับ</CardTitle>
-                <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-emerald-500/20 flex items-center justify-center">
-                  <TrendingUp className="w-3 h-3 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-500" />
+            <Card className="shadow-none">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 sm:pb-2 p-3.5 sm:p-5">
+                <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">รายรับ</CardTitle>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-secondary text-primary flex items-center justify-center">
+                  <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </CardHeader>
-              <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
+              <CardContent className="p-3.5 sm:p-5 pt-0 sm:pt-0">
                 {loadingTxs ? (
                   <Skeleton className="h-6 sm:h-8 w-2/3" />
                 ) : (
-                  <div className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-500">
+                  <div className="text-lg sm:text-2xl font-bold tracking-tight text-primary">
                     {hideBalance ? '฿***' : `+฿${totalIncome.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
                   </div>
                 )}
               </CardContent>
             </Card>
 
-            <Card className="bg-gradient-to-br from-destructive/10 via-destructive/5 to-transparent border-destructive/20 shadow-sm hover:shadow-md transition-all duration-300 rounded-xl sm:rounded-2xl">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2 p-3 sm:p-6">
-                <CardTitle className="text-[11px] sm:text-sm font-medium text-destructive leading-tight">รายจ่าย</CardTitle>
-                <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-destructive/20 flex items-center justify-center">
-                  <TrendingDown className="w-3 h-3 sm:w-4 sm:h-4 text-destructive" />
+            <Card className="shadow-none">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 sm:pb-2 p-3.5 sm:p-5">
+                <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">รายจ่าย</CardTitle>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-destructive/10 text-destructive flex items-center justify-center">
+                  <TrendingDown className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </CardHeader>
-              <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
+              <CardContent className="p-3.5 sm:p-5 pt-0 sm:pt-0">
                 {loadingTxs ? (
                   <Skeleton className="h-6 sm:h-8 w-2/3" />
                 ) : (
-                  <div className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-destructive">
+                  <div className="text-lg sm:text-2xl font-bold tracking-tight text-destructive">
                     {hideBalance ? '฿***' : `-฿${totalExpense.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
                   </div>
                 )}
@@ -1047,69 +1060,70 @@ export default function Dashboard() {
           </div>
 
           {/* Net Balance Formula Breakdown */}
-          <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50 overflow-hidden bg-card/50">
-            <CardHeader className="pb-1 sm:pb-2 p-3 sm:p-6">
+          <Card className="shadow-none">
+            <CardHeader className="pb-2 p-3.5 sm:p-5">
               <CardTitle className="text-xs sm:text-sm font-semibold flex items-center gap-2">
-                <Target className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
+                <Target className="w-4 h-4 text-primary" />
                 สรุปสุทธิ (เดือนนี้)
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
+            <CardContent className="p-3.5 sm:p-5 pt-0 sm:pt-0">
               {/* Mobile: vertical list layout */}
               <div className="flex flex-col gap-1.5 sm:hidden">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">รายรับ</span>
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">+฿{totalIncome.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  <span className="text-primary font-medium">รายรับ</span>
+                  <span className="font-semibold text-primary">+฿{totalIncome.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-rose-600 dark:text-rose-400 font-medium">คงที่</span>
-                  <span className="font-semibold text-rose-600 dark:text-rose-400">-฿{fixedExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  <span className="text-destructive font-medium">คงที่</span>
+                  <span className="font-semibold text-destructive">-฿{fixedExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-amber-600 dark:text-amber-400 font-medium">ผันแปร</span>
-                  <span className="font-semibold text-amber-600 dark:text-amber-400">-฿{variableExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  <span className="text-muted-foreground font-medium">ผันแปร</span>
+                  <span className="font-semibold text-foreground">-฿{variableExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-blue-600 dark:text-blue-400 font-medium">ออม/ลงทุน</span>
-                  <span className="font-semibold text-blue-600 dark:text-blue-400">-฿{savingExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  <span className="text-muted-foreground font-medium">ออม/ลงทุน</span>
+                  <span className="font-semibold text-foreground">-฿{savingExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-purple-600 dark:text-purple-400 font-medium">จ่ายหนี้</span>
-                  <span className="font-semibold text-purple-600 dark:text-purple-400">-฿{debtExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  <span className="text-muted-foreground font-medium">จ่ายหนี้</span>
+                  <span className="font-semibold text-foreground">-฿{debtExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                 </div>
-                <div className="border-t pt-1.5 mt-0.5 flex items-center justify-between">
-                  <span className="text-xs font-bold">สุทธิ</span>
-                  <span className={`text-sm px-2.5 py-1 rounded-lg font-bold ${netBalanceMonthly >= 0 ? 'bg-primary text-primary-foreground' : 'bg-destructive text-destructive-foreground'}`}>
+                <Separator className="my-1" />
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold">สุทธิ</span>
+                  <Badge variant={netBalanceMonthly >= 0 ? "default" : "destructive"} className="text-xs font-semibold">
                     ฿{netBalanceMonthly.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                  </span>
+                  </Badge>
                 </div>
               </div>
               {/* Desktop: horizontal badge layout */}
-              <div className="hidden sm:flex flex-wrap items-center gap-2 text-sm font-medium">
-                <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg whitespace-nowrap">รายรับ ฿{totalIncome.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+              <div className="hidden sm:flex flex-wrap items-center gap-2 text-sm">
+                <Badge variant="secondary" className="font-medium">รายรับ ฿{totalIncome.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Badge>
                 <span className="text-muted-foreground">-</span>
-                <span className="px-2.5 py-1 bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-lg whitespace-nowrap">คงที่ ฿{fixedExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                <Badge variant="outline" className="font-medium text-destructive border-destructive/30">คงที่ ฿{fixedExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Badge>
                 <span className="text-muted-foreground">-</span>
-                <span className="px-2.5 py-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-lg whitespace-nowrap">ผันแปร ฿{variableExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                <Badge variant="outline" className="font-medium">ผันแปร ฿{variableExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Badge>
                 <span className="text-muted-foreground">-</span>
-                <span className="px-2.5 py-1 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-lg whitespace-nowrap">ออม/ลงทุน ฿{savingExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                <Badge variant="outline" className="font-medium">ออม/ลงทุน ฿{savingExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Badge>
                 <span className="text-muted-foreground">-</span>
-                <span className="px-2.5 py-1 bg-purple-500/10 text-purple-600 dark:text-purple-400 rounded-lg whitespace-nowrap">จ่ายหนี้ ฿{debtExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                <span className="text-muted-foreground font-bold">=</span>
-                <span className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap shadow-sm ${netBalanceMonthly >= 0 ? 'bg-primary text-primary-foreground' : 'bg-destructive text-destructive-foreground'}`}>
+                <Badge variant="outline" className="font-medium">จ่ายหนี้ ฿{debtExp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Badge>
+                <span className="text-muted-foreground font-semibold">=</span>
+                <Badge variant={netBalanceMonthly >= 0 ? "default" : "destructive"} className="text-sm px-3 py-1 font-semibold">
                   สุทธิ ฿{netBalanceMonthly.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                </span>
+                </Badge>
               </div>
             </CardContent>
           </Card>
 
           {/* Outstanding Lends */}
           {outstandingLends.length > 0 && (
-            <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50 overflow-hidden bg-card/50">
-              <CardHeader className="pb-1 sm:pb-2 flex flex-row items-center justify-between space-y-0 p-3 sm:p-6">
-                <CardTitle className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2">
-                  <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-violet-500/20 flex items-center justify-center">
-                    <Users className="w-3 h-3 sm:w-4 sm:h-4 text-violet-500" />
+            <Card className="shadow-none">
+              <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0 p-3.5 sm:p-5">
+                <CardTitle className="text-xs sm:text-sm font-semibold flex items-center gap-2">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-secondary text-primary flex items-center justify-center">
+                    <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
                   ให้ยืมที่ยังไม่ได้คืน
                 </CardTitle>
@@ -1117,43 +1131,37 @@ export default function Dashboard() {
                   variant="ghost"
                   size="sm"
                   onClick={() => setIsLendingHistoryOpen(true)}
-                  className="text-[10px] sm:text-xs text-muted-foreground hover:text-foreground rounded-lg gap-1 sm:gap-1.5 h-7 sm:h-8 px-2 font-medium"
+                  className="text-xs text-muted-foreground hover:text-foreground gap-1.5 h-8 px-2"
                 >
-                  <History className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  <History className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">ดูประวัติทั้งหมด</span>
                   <span className="sm:hidden">ดูทั้งหมด</span>
                 </Button>
               </CardHeader>
-              <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-3">
+              <CardContent className="p-3.5 sm:p-5 pt-0 sm:pt-0">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3">
                   {outstandingLends.map(lend => (
-                    <div key={lend.note} className="flex justify-between items-center bg-background p-2.5 sm:p-3 rounded-lg sm:rounded-xl border border-muted/50 shadow-sm gap-2">
+                    <div key={lend.note} className="flex justify-between items-center bg-background p-3 rounded-lg border border-border gap-2">
                       <div className="flex flex-col min-w-0 flex-1">
                         <span className="font-semibold text-xs sm:text-sm truncate">{lend.note}</span>
-                        <span className="text-[10px] sm:text-xs text-muted-foreground flex items-center gap-1 mt-0.5 min-w-0">
-                          <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
+                        <span className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5 min-w-0 flex-wrap">
+                          <Clock className="w-3 h-3 shrink-0" />
                           <span className="truncate">{formatThaiDate(lend.latestDate)}</span>
                           {reminderByNote[lend.note] && (() => {
                             const r = reminderByNote[lend.note];
-                            const cls = r.status === 'overdue'
-                              ? 'bg-destructive/10 text-destructive'
-                              : r.status === 'today'
-                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                                : r.status === 'upcoming'
-                                  ? 'bg-sky-500/10 text-sky-600 dark:text-sky-400'
-                                  : 'bg-muted text-muted-foreground';
+                            const variant = r.status === 'overdue' ? 'destructive' : r.status === 'today' ? 'secondary' : 'outline';
                             return (
-                              <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold whitespace-nowrap ${cls}`}>
+                              <Badge variant={variant} className="ml-1 px-1.5 py-0 text-[10px] font-medium whitespace-nowrap">
                                 {r.status === 'scheduled' ? `นัด ${formatThaiDate(r.dueDate, 'd MMM')}` : describeReminder(r)}
-                              </span>
+                              </Badge>
                             );
                           })()}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                         <div className="flex flex-col items-end">
-                          <span className="font-bold text-violet-500 text-sm sm:text-base">฿{lend.balance.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                          <span className="text-[9px] sm:text-[10px] text-muted-foreground mt-0.5 hidden sm:block">
+                          <span className="font-semibold text-primary text-sm sm:text-base">฿{lend.balance.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                          <span className="text-[10px] text-muted-foreground mt-0.5 hidden sm:block">
                             (ยืม {lend.totalLent.toLocaleString()} / คืน {lend.totalReceived.toLocaleString()}{lend.totalForgiven > 0 ? ` / ยกหนี้ ${lend.totalForgiven.toLocaleString()}` : ''})
                           </span>
                         </div>
@@ -1162,10 +1170,10 @@ export default function Dashboard() {
                           size="sm"
                           variant="outline"
                           onClick={() => handleForgivePerson(lend.note, lend.balance)}
-                          className="text-[10px] sm:text-xs h-6 sm:h-7 px-1.5 sm:px-2 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-md sm:rounded-lg gap-1 shrink-0"
+                          className="text-xs h-7 px-2 gap-1 shrink-0"
                           title="ยกหนี้ให้ทั้งหมด (คิดเป็นรายจ่าย)"
                         >
-                          <HeartHandshake className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                          <HeartHandshake className="w-3.5 h-3.5" />
                           <span className="hidden sm:inline">ยกหนี้ให้</span>
                         </Button>
                       </div>
@@ -1178,47 +1186,43 @@ export default function Dashboard() {
 
           {/* Budget Progress Bar */}
           {budget > 0 && (
-            <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50 overflow-hidden bg-card/50">
-              <CardContent className="p-3 sm:p-6">
+            <Card className="shadow-none">
+              <CardContent className="p-3.5 sm:p-5">
                 <div className="flex justify-between items-start mb-2">
                   <div className="space-y-1 flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-xs sm:text-sm font-medium text-muted-foreground">งบเดือน</p>
-                      <span className="text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
+                      <Badge variant="secondary" className="text-[11px] font-medium">
                         {remainingDailyBudget < 0 && isCurrentMonth 
                           ? `฿${futureAverageBudget.toLocaleString(undefined, { maximumFractionDigits: 0 })}/วัน`
                           : `฿${averageBudgetPerDay.toLocaleString(undefined, { maximumFractionDigits: 0 })}/วัน`
                         }
-                      </span>
+                      </Badge>
+                      {budget > 0 && isCurrentMonth && (
+                        <Badge variant={remainingDailyBudget >= 0 ? "outline" : "destructive"} className="text-[11px] font-medium">
+                          {remainingDailyBudget >= 0 
+                            ? `วันนี้เหลือ ฿${remainingDailyBudget.toLocaleString(undefined, { maximumFractionDigits: 0 })}` 
+                            : `เกินไป ฿${Math.abs(remainingDailyBudget).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
+                          }
+                        </Badge>
+                      )}
                     </div>
-                    {budget > 0 && isCurrentMonth && (
-                      <span className={`text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full font-semibold inline-block ${
-                        remainingDailyBudget >= 0 
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' 
-                          : 'bg-destructive/10 text-destructive'
-                      }`}>
-                        {remainingDailyBudget >= 0 
-                          ? `วันนี้เหลือ ฿${remainingDailyBudget.toLocaleString(undefined, { maximumFractionDigits: 0 })}` 
-                          : `เกินไป ฿${Math.abs(remainingDailyBudget).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
-                        }
-                      </span>
-                    )}
-                    <div className="flex items-baseline gap-1.5 sm:gap-2">
+                    <div className="flex items-baseline gap-2">
                       <h3 className="text-xl sm:text-2xl font-bold tracking-tight">฿{totalExpense.toLocaleString(undefined, { minimumFractionDigits: 0 })}</h3>
                       <span className="text-xs sm:text-sm text-muted-foreground">/ ฿{budget.toLocaleString(undefined, { minimumFractionDigits: 0 })}</span>
                     </div>
                   </div>
-                  <div className={`text-xs sm:text-sm font-bold shrink-0 ml-2 ${isOverBudget ? 'text-destructive' : percentUsed > 80 ? 'text-amber-500' : 'text-emerald-500'}`}>
+                  <div className={`text-xs sm:text-sm font-semibold shrink-0 ml-2 ${isOverBudget ? 'text-destructive' : percentUsed > 80 ? 'text-foreground' : 'text-primary'}`}>
                     {percentUsed.toFixed(0)}%
                   </div>
                 </div>
                 <Progress 
                   value={Math.min(percentUsed, 100)} 
-                  className="h-2.5 sm:h-3"
-                  indicatorClassName={isOverBudget ? "bg-destructive" : percentUsed > 80 ? "bg-amber-500" : "bg-emerald-500"}
+                  className="h-2.5"
+                  indicatorClassName={isOverBudget ? "bg-destructive" : "bg-primary"}
                 />
                 {isOverBudget && (
-                  <p className="text-[10px] sm:text-xs text-destructive mt-1.5 sm:mt-2 font-medium">⚠️ ใช้จ่ายเกินงบแล้ว!</p>
+                  <p className="text-xs text-destructive mt-2 font-medium">ใช้จ่ายเกินงบที่ตั้งไว้แล้ว</p>
                 )}
               </CardContent>
             </Card>
@@ -1230,37 +1234,28 @@ export default function Dashboard() {
           {/* Mobile: Collapsible chart with tabs */}
           {isDesktop === false && (
             <div>
-              <Card className="rounded-xl shadow-sm border-muted/50 overflow-hidden">
-              <button
+              <Card className="shadow-none overflow-hidden">
+              <Button
+                type="button"
+                variant="ghost"
                 onClick={() => setMobileChartsOpen(!mobileChartsOpen)}
-                className="w-full flex items-center justify-between p-3 hover:bg-muted/30 transition-colors"
+                className="w-full flex items-center justify-between p-3.5 h-auto rounded-none"
               >
                 <span className="text-xs font-semibold flex items-center gap-2">
-                  <BarChart2 className="w-3.5 h-3.5 text-primary" />
+                  <BarChart2 className="w-4 h-4 text-primary" />
                   กราฟสรุป
                 </span>
-                <svg className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${mobileChartsOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
+                <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${mobileChartsOpen ? 'rotate-180' : ''}`} />
+              </Button>
               {mobileChartsOpen && (
-                <div className="border-t">
-                  {/* Tab buttons */}
-                  <div className="flex border-b">
-                    <button
-                      onClick={() => setMobileChartTab('pie')}
-                      className={`flex-1 text-[11px] font-medium py-2 transition-colors ${mobileChartTab === 'pie' ? 'text-primary border-b-2 border-primary bg-primary/5' : 'text-muted-foreground'}`}
-                    >
-                      หมวดหมู่
-                    </button>
-                    <button
-                      onClick={() => setMobileChartTab('bar')}
-                      className={`flex-1 text-[11px] font-medium py-2 transition-colors ${mobileChartTab === 'bar' ? 'text-primary border-b-2 border-primary bg-primary/5' : 'text-muted-foreground'}`}
-                    >
-                      รายวัน
-                    </button>
-                  </div>
-                  <div className="p-3">
+                <div className="border-t p-3 space-y-3">
+                  <Tabs value={mobileChartTab} onValueChange={(v) => setMobileChartTab(v as MobileChartTab)}>
+                    <TabsList className="grid w-full grid-cols-2">
+                      <TabsTrigger value="pie" className="text-xs">หมวดหมู่</TabsTrigger>
+                      <TabsTrigger value="bar" className="text-xs">รายวัน</TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                  <div>
                     {mobileChartTab === 'pie' ? (
                       loadingTxs ? (
                         <Skeleton className="h-[200px] w-[200px] mx-auto rounded-full" />
@@ -1307,8 +1302,8 @@ export default function Dashboard() {
                                 contentStyle={{ backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--foreground))', borderRadius: '10px', border: '1px solid hsl(var(--border))', fontSize: '11px' }}
                               />
                               <Legend formatter={(value) => value === 'income' ? 'รายรับ' : 'รายจ่าย'} iconType="circle" wrapperStyle={{ fontSize: '10px', paddingTop: '5px' }} />
-                              <Bar dataKey="income" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={16} />
-                              <Bar dataKey="expense" fill="#ef4444" radius={[3, 3, 0, 0]} maxBarSize={16} />
+                              <Bar dataKey="income" fill="#71e1ac" radius={[3, 3, 0, 0]} maxBarSize={16} />
+                              <Bar dataKey="expense" fill="#c83316" radius={[3, 3, 0, 0]} maxBarSize={16} />
                             </BarChart>
                           </ResponsiveContainer>
                         </div>
@@ -1327,8 +1322,8 @@ export default function Dashboard() {
 
           {/* Desktop: Side-by-side charts */}
           {isDesktop === true && (
-            <div className="grid grid-cols-2 gap-6">
-              <Card className="rounded-2xl shadow-sm border-muted/50">
+            <div className="grid grid-cols-2 gap-4">
+              <Card className="shadow-none">
               <CardHeader>
                 <CardTitle className="text-base font-semibold">รายจ่ายแบ่งตามหมวดหมู่</CardTitle>
               </CardHeader>
@@ -1361,7 +1356,7 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            <Card className="rounded-2xl shadow-sm border-muted/50">
+            <Card className="shadow-none">
               <CardHeader>
                 <CardTitle className="text-base font-semibold">รายงานรายวัน</CardTitle>
               </CardHeader>
@@ -1388,8 +1383,8 @@ export default function Dashboard() {
                           cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
                         />
                         <Legend formatter={(value) => value === 'income' ? 'รายรับ' : 'รายจ่าย'} iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                        <Bar dataKey="income" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={24} />
-                        <Bar dataKey="expense" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={24} />
+                        <Bar dataKey="income" fill="#71e1ac" radius={[4, 4, 0, 0]} maxBarSize={24} />
+                        <Bar dataKey="expense" fill="#c83316" radius={[4, 4, 0, 0]} maxBarSize={24} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1406,18 +1401,18 @@ export default function Dashboard() {
 
         {/* Transactions List */}
         <section>
-          <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50 overflow-hidden">
-            <CardHeader className="bg-muted/30 border-b border-muted/50 py-2.5 sm:py-3 px-3 sm:px-6 flex flex-row justify-between items-center space-y-0">
+          <Card className="shadow-none overflow-hidden">
+            <CardHeader className="bg-muted/40 border-b border-border py-3 px-4 sm:px-6 flex flex-row justify-between items-center space-y-0">
               <CardTitle className="text-sm sm:text-base font-semibold">ธุรกรรมล่าสุด</CardTitle>
-              <div className="flex items-center gap-1.5 sm:gap-2">
+              <div className="flex items-center gap-2">
               <Select value={tableAccountFilter} onValueChange={(val) => { setTableAccountFilter(val); setCurrentPage(1); }}>
-                <SelectTrigger className="w-[100px] sm:w-[140px] h-7 sm:h-8 text-[10px] sm:text-xs border border-muted/50 shadow-sm bg-background hover:bg-muted/50 rounded-full font-medium">
+                <SelectTrigger className="w-[105px] sm:w-[140px] h-8 text-xs bg-background">
                   <SelectValue placeholder="บัญชี" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl max-h-[250px]">
-                  <SelectItem value="all" className="rounded-lg text-xs">ทุกบัญชี</SelectItem>
+                <SelectContent className="max-h-[250px]">
+                  <SelectItem value="all" className="text-xs">ทุกบัญชี</SelectItem>
                   {accounts.map(acc => (
-                    <SelectItem key={acc.id} value={acc.id} className="rounded-lg text-xs">
+                    <SelectItem key={acc.id} value={acc.id} className="text-xs">
                       <div className="flex items-center gap-1.5">
                         {acc.bankSymbol && EXTENDED_BANK_LISTS[acc.bankSymbol] ? (
                           <img src={EXTENDED_BANK_LISTS[acc.bankSymbol].icon} alt={EXTENDED_BANK_LISTS[acc.bankSymbol].name} className="w-3.5 h-3.5 rounded-sm" />
@@ -1431,16 +1426,16 @@ export default function Dashboard() {
                 </SelectContent>
               </Select>
               <Select value={tableDateFilter} onValueChange={(val) => { setTableDateFilter(val); setCurrentPage(1); }}>
-                <SelectTrigger className="w-[100px] sm:w-[125px] h-7 sm:h-8 text-[10px] sm:text-xs border border-muted/50 shadow-sm bg-background hover:bg-muted/50 rounded-full font-medium">
+                <SelectTrigger className="w-[105px] sm:w-[130px] h-8 text-xs bg-background">
                   <SelectValue placeholder="วันที่" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl max-h-[200px]">
-                  <SelectItem value="all" className="rounded-lg text-xs">ทั้งหมด (รอบนี้)</SelectItem>
+                <SelectContent className="max-h-[200px]">
+                  <SelectItem value="all" className="text-xs">ทั้งหมด (รอบนี้)</SelectItem>
                   {Array.from({ length: daysInMonth }, (_, i) => {
                     const d = new Date(cycleStartDate);
                     d.setDate(d.getDate() + i);
                     return (
-                      <SelectItem key={i} value={format(d, 'yyyy-MM-dd')} className="rounded-lg text-xs">
+                      <SelectItem key={i} value={format(d, 'yyyy-MM-dd')} className="text-xs">
                         {formatThaiDate(d, 'd MMM')}
                       </SelectItem>
                     );
@@ -1458,7 +1453,7 @@ export default function Dashboard() {
                 </div>
               ) : transactionsForTable.length > 0 ? (
                 <div className="divide-y divide-muted/50">
-                  {paginatedTransactions.map((tx) => {
+                  {paginatedTransactions.map((tx, idx) => {
                     const acc = accounts.find(a => a.id === tx.accountId);
                     const toAcc = accounts.find(a => a.id === tx.toAccountId);
                     const isIncome = tx.type === 'income';
@@ -1468,7 +1463,7 @@ export default function Dashboard() {
                       <div 
                         key={tx.id} 
                         onClick={() => handleViewTx(tx)}
-                        className="group flex justify-between items-center p-2.5 sm:p-4 sm:px-6 hover:bg-muted/30 transition-colors duration-200 relative gap-2 sm:gap-4 cursor-pointer"
+                        className={`group flex justify-between items-center p-2.5 sm:p-4 sm:px-6 hover:bg-muted/30 transition-colors duration-200 relative gap-2 sm:gap-4 cursor-pointer${idx >= 8 ? " deferred-row" : ""}`}
                       >
                         {acc && <div className="absolute top-0 left-0 w-0.5 sm:w-1 h-full" style={{ backgroundColor: isTransfer ? '#3b82f6' : acc.color }} />}
                         
