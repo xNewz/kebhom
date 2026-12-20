@@ -24,7 +24,7 @@ export function AppHeader({
   const router = useRouter();
 
   return (
-    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-40 px-4 py-3 sm:px-6 rounded-xl border">
+    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border bg-card sticky top-0 z-40 -mt-3 sm:-mt-4 md:-mt-8 -mx-3 sm:-mx-4 md:-mx-8 px-4 py-3 sm:px-6 md:px-8">
       <div className="flex items-center gap-3 min-w-0">
         <Button
           variant="ghost"

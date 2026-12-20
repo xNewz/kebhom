@@ -700,11 +700,10 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 p-3 sm:p-4 md:p-8 transition-colors font-sans">
-      <div className="max-w-5xl mx-auto space-y-5 md:space-y-6">
-        
-        {/* Header */}
-        <header className="flex justify-between items-center bg-card border border-border rounded-xl sticky top-2 z-40 px-3 py-2.5 sm:px-4 sm:py-3">
+    <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 transition-colors font-sans">
+      {/* Header */}
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-card">
+        <div className="max-w-5xl mx-auto flex justify-between items-center px-3 py-2.5 sm:px-4 md:px-8 sm:py-3">
           <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0 pr-2">
             <Button
               type="button"
@@ -816,7 +815,10 @@ export default function Dashboard() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        </header>
+        </div>
+      </header>
+
+      <main className="max-w-5xl mx-auto px-3 sm:px-4 md:px-8 pt-4 md:pt-6 space-y-5 md:space-y-6">
 
         {/* Floating Action Buttons (Mobile) */}
         <div className="md:hidden fixed bottom-4 right-3 z-50 flex flex-col gap-2 items-end">
@@ -1603,7 +1605,7 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </section>
-      </div>
+      </main>
 
         <TransactionModal
           isOpen={isModalOpen}
