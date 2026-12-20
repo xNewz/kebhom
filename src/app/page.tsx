@@ -862,7 +862,7 @@ export default function Dashboard() {
               {accounts.map(acc => {
                 const bal = getAccountBalance(acc.id);
                 return (
-                  <Card key={acc.id} className="w-44 sm:w-64 shrink-0 snap-start shadow-none hover:border-primary/40 transition-colors relative overflow-hidden group cursor-pointer" onClick={() => handleEditAccount(acc)}>
+                  <Card key={acc.id} className="w-44 sm:w-64 shrink-0 snap-start shadow-none hover:shadow-sm hover:border-primary/60 active:scale-[0.99] transition-all duration-150 relative overflow-hidden group cursor-pointer" onClick={() => handleEditAccount(acc)}>
                     <div className="absolute top-0 left-0 w-1 h-full" style={{ backgroundColor: acc.color }} />
                     <CardHeader className="py-2.5 sm:py-4 px-3.5 sm:px-5 flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2">
                       <CardTitle className="text-xs sm:text-sm font-semibold truncate flex items-center gap-1.5 sm:gap-2 text-muted-foreground">
@@ -1463,7 +1463,7 @@ export default function Dashboard() {
                       <div 
                         key={tx.id} 
                         onClick={() => handleViewTx(tx)}
-                        className={`group flex justify-between items-center p-2.5 sm:p-4 sm:px-6 hover:bg-muted/30 transition-colors duration-200 relative gap-2 sm:gap-4 cursor-pointer${idx >= 8 ? " deferred-row" : ""}`}
+                        className={`group flex justify-between items-center p-2.5 sm:p-4 sm:px-6 hover:bg-accent/50 active:bg-accent/70 transition-colors duration-150 relative gap-2 sm:gap-4 cursor-pointer${idx >= 8 ? " deferred-row" : ""}`}
                       >
                         {acc && <div className="absolute top-0 left-0 w-0.5 sm:w-1 h-full" style={{ backgroundColor: isTransfer ? '#3b82f6' : acc.color }} />}
                         
