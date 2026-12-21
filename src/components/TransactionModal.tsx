@@ -16,7 +16,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { format, addDays } from "date-fns";
 import { toast } from "sonner";
 import { ArrowRightLeft, Upload, BellRing } from "lucide-react";
-import Tesseract from "tesseract.js";
+import { scanSlip } from "@/lib/scanSlip";
 
 interface Props {
   isOpen: boolean;
@@ -115,92 +115,62 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
       setDebtId("");
       setGoalId("");
       setRepayDueDate("");
-      if (accounts.length > 0 && !accountId) {
-        setAccountId(accounts[0].id);
+      if (accounts.length > 0) {
+        setAccountId(current => current || accounts[0].id);
       }
     }
   }, [existingTransaction, isOpen, accounts]);
 
-  const categories = type === "expense" ? Object.values(EXPENSE_CATEGORY_GROUPS).flat() : INCOME_CATEGORIES;
+  const scanRef = React.useRef<AbortController | null>(null);
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof scanSlip>> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      setPreview(null);
+      setIsProcessingSlip(false);
+      scanRef.current?.abort();
+      scanRef.current = null;
+    };
+  }, [isOpen, existingTransaction]);
 
   const handleSlipScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-
+    setPreview(null);
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      toast.error("กรุณาใช้ภาพ JPG, PNG หรือ WebP ขนาดไม่เกิน 10 MB");
+      return;
+    }
+    scanRef.current?.abort();
+    const controller = new AbortController();
+    scanRef.current = controller;
     setIsProcessingSlip(true);
-    toast.info("กำลังอ่านสลิป... อาจใช้เวลาสักครู่");
-    try {
-      const { data: { text } } = await Tesseract.recognize(
-        file,
-        'tha+eng',
-        { logger: m => console.log(m) }
-      );
-      
-      console.log("OCR Result:", text);
-
-      const amountRegex = /(?:จำนวนเงิน|Amount|ยอดเงิน|โอนเงิน|Transfer|จํานวนเงิน)[:\s]*([0-9,]+(?:\.[0-9]{2})?)/i;
-      const amountMatch = text.match(amountRegex);
-      
-      let foundAmount = false;
-      if (amountMatch && amountMatch[1]) {
-        const parsedAmount = amountMatch[1].replace(/,/g, '');
-        if (!isNaN(parseFloat(parsedAmount))) {
-          setAmount(parsedAmount);
-          foundAmount = true;
-          toast.success(`ดึงยอดเงินสำเร็จ: ${parsedAmount} บาท`);
-        }
-      }
-      
-      if (!foundAmount) {
-         const genericAmountMatch = text.match(/([0-9,]+\.[0-9]{2})\s*(?:THB|บาท)/i);
-         if (genericAmountMatch && genericAmountMatch[1]) {
-            const parsedAmount = genericAmountMatch[1].replace(/,/g, '');
-            if (!isNaN(parseFloat(parsedAmount))) {
-              setAmount(parsedAmount);
-              foundAmount = true;
-              toast.success(`ดึงยอดเงินสำเร็จ: ${parsedAmount} บาท`);
-            }
-         }
-      }
-
-      const timeRegex = /([0-2][0-9]:[0-5][0-9])/;
-      const timeMatch = text.match(timeRegex);
-      const dateRegex = /([0-3]?[0-9])[\/\-]([0-1]?[0-9])[\/\-](25[0-9]{2}|20[0-9]{2}|[0-9]{2})/;
-      const dateMatch = text.match(dateRegex);
-
-      if (timeMatch && timeMatch[1]) {
-         const current = new Date(date);
-         
-         if (dateMatch) {
-            let day = parseInt(dateMatch[1], 10);
-            let month = parseInt(dateMatch[2], 10) - 1;
-            let year = parseInt(dateMatch[3], 10);
-            if (year < 100) year += 2000;
-            if (year > 2400) year -= 543;
-            current.setFullYear(year, month, day);
-         }
-         
-         const [hours, minutes] = timeMatch[1].split(':');
-         current.setHours(parseInt(hours, 10), parseInt(minutes, 10));
-         setDate(format(current, "yyyy-MM-dd'T'HH:mm"));
-         toast.success("ดึงวันเวลาสำเร็จ");
-      }
-      
-      if (!foundAmount && !timeMatch) {
-         toast.warning("ไม่สามารถดึงข้อมูลยอดเงินหรือวันเวลาจากสลิปนี้ได้");
-      }
-
-    } catch (error) {
-      console.error(error);
-      toast.error("เกิดข้อผิดพลาดในการสแกนสลิป");
-    } finally {
+    const timeout = window.setTimeout(() => {
+      if (scanRef.current !== controller) return;
+      controller.abort();
       setIsProcessingSlip(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      toast.error("อ่านสลิปนานเกินไป กรุณาลองอีกครั้ง");
+    }, 60000);
+    try {
+      const result = await scanSlip(file, controller.signal);
+      if (controller.signal.aborted) return;
+      if (result.amount || result.date || result.time) setPreview(result);
+      else toast.warning("อ่านข้อมูลไม่ชัดเจน ลองใช้ภาพต้นฉบับหรือกรอกเอง");
+    } catch {
+      if (!controller.signal.aborted) toast.error("อ่านสลิปไม่ได้ กรุณาตรวจสอบไฟล์และการเชื่อมต่อ");
+    } finally {
+      window.clearTimeout(timeout);
+      if (scanRef.current === controller) {
+        scanRef.current = null;
+        setIsProcessingSlip(false);
+      }
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isProcessingSlip || preview) return;
     if (!user || !amount || !date) return;
     
     if (type !== "transfer" && !category) return;
@@ -274,7 +244,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                 variant="outline"
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={isProcessingSlip}
+                disabled={isProcessingSlip || loading}
                 className="gap-2"
               >
                 <Upload className="w-4 h-4" />
@@ -285,10 +255,30 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
               type="file"
               ref={fileInputRef}
               onChange={handleSlipScan}
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               className="hidden"
             />
-            <p className="text-xs text-muted-foreground">ระบบจะพยายามดึง ยอดเงิน และ วันเวลา ให้อัตโนมัติ</p>
+            {preview ? (
+              <div role="status" className="space-y-2 text-sm">
+                <p>ตรวจสอบก่อนกรอก ระบบจะคงค่าเดิมในช่องที่อ่านไม่ได้</p>
+                <p>ยอดเงิน {preview.amount ? preview.amount + " บาท" : "อ่านไม่ได้"}</p>
+                <p>วันที่ {preview.date || "อ่านไม่ได้"} · เวลา {preview.time || "อ่านไม่ได้"}</p>
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" disabled={!date && !(preview.date && preview.time) && !preview.amount}
+                    onClick={() => {
+                      if (preview.amount) setAmount(preview.amount);
+                      const [day, clock] = date.split("T");
+                      if ((preview.date || day) && (preview.time || clock)) {
+                        setDate((preview.date || day) + "T" + (preview.time || clock));
+                      }
+                      setPreview(null);
+                    }}>ใช้ข้อมูลจากสลิป</Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setPreview(null)}>ยกเลิก</Button>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">อ่านยอดเงินและวันเวลาบนอุปกรณ์นี้ · JPG, PNG, WebP ไม่เกิน 10 MB</p>
+            )}
           </div>
 
           <div className="flex gap-2">
@@ -576,7 +566,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
             </Button>
             <Button 
               type="submit" 
-              disabled={loading || !amount || (type !== 'transfer' && !category) || (type === 'transfer' && !toAccountId)}
+              disabled={loading || isProcessingSlip || !!preview || !amount || (type !== 'transfer' && !category) || (type === 'transfer' && !toAccountId)}
               className="rounded-xl px-5"
             >
               {loading ? "กำลังบันทึก..." : "บันทึก"}
