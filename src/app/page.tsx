@@ -27,6 +27,7 @@ import {
 } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Plus,
   PlusCircle,
@@ -51,8 +52,12 @@ import {
   Layers,
   PiggyBank,
   SlidersHorizontal,
+  Search,
+  Hash,
+  X,
 } from "lucide-react";
 import { WidgetSetup } from "@/components/WidgetSetup";
+import { QuickTemplatesBar } from "@/components/QuickTemplatesBar";
 import { TransactionModal } from "@/components/TransactionModal";
 import { TransactionDetailsModal } from "@/components/TransactionDetailsModal";
 import { TransactionIcon } from "@/components/TransactionIcon";
@@ -272,6 +277,10 @@ export default function Dashboard() {
   const [currentPage, setCurrentPage] = useState(1);
   const [tableDateFilter, setTableDateFilter] = useState<string | "all">("all");
   const [tableAccountFilter, setTableAccountFilter] = useState<string | "all">("all");
+  const [tableTypeFilter, setTableTypeFilter] = useState<"all" | "expense" | "income" | "transfer">("all");
+  const [tableCategoryFilter, setTableCategoryFilter] = useState<string | "all">("all");
+  const [tableTagFilter, setTableTagFilter] = useState<string | "all">("all");
+  const [tableSearch, setTableSearch] = useState("");
   const ITEMS_PER_PAGE = 10;
   const [hideBalance, setHideBalance] = useState<boolean>(false);
   const [mobileChartsOpen, setMobileChartsOpen] = useState(false);
@@ -303,8 +312,20 @@ export default function Dashboard() {
 
   useEffect(() => {
     setTableDateFilter("all");
+    setTableCategoryFilter("all");
+    setTableTagFilter("all");
     setCurrentPage(1);
   }, [selectedMonth, selectedYear]);
+
+  const resetTableFilters = () => {
+    setTableDateFilter("all");
+    setTableAccountFilter("all");
+    setTableTypeFilter("all");
+    setTableCategoryFilter("all");
+    setTableTagFilter("all");
+    setTableSearch("");
+    setCurrentPage(1);
+  };
 
   useEffect(() => {
     if (settingsLoaded && !hasSetInitialCycle) {
@@ -470,6 +491,27 @@ export default function Dashboard() {
     Math.round((cycleEndDate.getTime() - cycleStartDate.getTime()) / (1000 * 60 * 60 * 24))
   );
 
+  const availableCategories = useMemo(() => {
+    const set = new Set<string>();
+    filteredTransactions.forEach((t) => {
+      if (t.category) set.add(t.category);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "th"));
+  }, [filteredTransactions]);
+
+  const availableTags = useMemo(() => {
+    const counts: Record<string, number> = {};
+    filteredTransactions.forEach((t) => {
+      t.tags?.forEach((tag) => {
+        counts[tag] = (counts[tag] || 0) + 1;
+      });
+    });
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([tag, count]) => ({ tag, count }));
+  }, [filteredTransactions]);
+
+  const normalizedSearch = tableSearch.trim().toLowerCase();
   const transactionsForTable = filteredTransactions.filter((t) => {
     if (tableDateFilter !== "all" && format(new Date(t.date), "yyyy-MM-dd") !== tableDateFilter) {
       return false;
@@ -481,8 +523,36 @@ export default function Dashboard() {
     ) {
       return false;
     }
+    if (tableTypeFilter !== "all" && t.type !== tableTypeFilter) {
+      return false;
+    }
+    if (tableCategoryFilter !== "all" && t.category !== tableCategoryFilter) {
+      return false;
+    }
+    if (tableTagFilter !== "all" && !(t.tags || []).includes(tableTagFilter)) {
+      return false;
+    }
+    if (normalizedSearch) {
+      const haystack = [
+        t.category,
+        t.note || "",
+        ...(t.tags || []).map((tag) => `#${tag} ${tag}`),
+        t.amount.toString(),
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(normalizedSearch)) return false;
+    }
     return true;
   });
+
+  const hasActiveTableFilters =
+    tableDateFilter !== "all" ||
+    tableAccountFilter !== "all" ||
+    tableTypeFilter !== "all" ||
+    tableCategoryFilter !== "all" ||
+    tableTagFilter !== "all" ||
+    normalizedSearch.length > 0;
 
   const paginatedTransactions = transactionsForTable.slice(
     (currentPage - 1) * ITEMS_PER_PAGE,
@@ -491,6 +561,20 @@ export default function Dashboard() {
   const totalPages = Math.ceil(transactionsForTable.length / ITEMS_PER_PAGE);
 
   const lendingExcessMap = useMemo(() => getLendingIncomeExcessMap(transactions), [transactions]);
+
+  const filteredTableTotals = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    transactionsForTable.forEach((t) => {
+      if (t.type === "income") {
+        if (!isLendingIncome(t)) income += t.amount;
+        else income += lendingExcessMap.get(t.id) || 0;
+      } else if (t.type === "expense" && !isLendingExpense(t)) {
+        expense += t.amount;
+      }
+    });
+    return { income, expense };
+  }, [transactionsForTable, lendingExcessMap]);
 
   const totalIncome = filteredTransactions.reduce((acc, t) => {
     if (t.type !== "income") return acc;
@@ -539,6 +623,19 @@ export default function Dashboard() {
       },
       {} as Record<string, number>
     );
+
+  const categoryBudgetItems = useMemo(() => {
+    const budgets = userSettings?.categoryBudgets;
+    if (!budgets) return [];
+    return Object.entries(budgets)
+      .filter(([, cap]) => cap > 0)
+      .map(([category, cap]) => {
+        const spent = expensesByCategory[category] || 0;
+        const pct = (spent / cap) * 100;
+        return { category, cap, spent, pct, remaining: cap - spent };
+      })
+      .sort((a, b) => b.pct - a.pct);
+  }, [userSettings?.categoryBudgets, expensesByCategory]);
 
   const pieChartData = Object.keys(expensesByCategory)
     .map((key) => ({
@@ -1265,6 +1362,13 @@ export default function Dashboard() {
           </Card>
         </section>
 
+        {/* Quick Templates (1-Click Logging) */}
+        <QuickTemplatesBar
+          templates={userSettings?.quickTemplates || []}
+          accounts={accounts}
+          hideBalance={hideBalance}
+        />
+
         {/* Expense Structure & Budget Progress */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           <Card className={`shadow-none ${budget > 0 ? "xl:col-span-7" : "xl:col-span-12"}`}>
@@ -1439,6 +1543,111 @@ export default function Dashboard() {
             </Card>
           )}
         </section>
+
+        {/* Category Budgets Progress */}
+        {categoryBudgetItems.length > 0 && (
+          <section>
+            <Card className="shadow-none">
+              <CardHeader className="p-4 sm:p-5 pb-3 flex flex-row items-center justify-between space-y-0 gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Target className="w-4 h-4 text-primary shrink-0" />
+                  <div className="min-w-0">
+                    <CardTitle className="text-sm sm:text-base font-semibold truncate">
+                      งบแยกตามหมวดหมู่
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      คลิกที่หมวดเพื่อกรองดูรายการในรอบนี้
+                    </CardDescription>
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsBudgetModalOpen(true)}
+                  className="h-8 px-2.5 text-xs gap-1.5 shrink-0"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>ปรับงบหมวด</span>
+                </Button>
+              </CardHeader>
+              <CardContent className="p-4 sm:p-5 pt-0">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                  {categoryBudgetItems.map((item) => {
+                    const isOver = item.pct >= 100;
+                    const isWarn = !isOver && item.pct >= 80;
+                    const isSelected = tableCategoryFilter === item.category;
+                    return (
+                      <button
+                        key={item.category}
+                        type="button"
+                        onClick={() => {
+                          setTableCategoryFilter(isSelected ? "all" : item.category);
+                          setCurrentPage(1);
+                          if (!isSelected) {
+                            document
+                              .getElementById("transactions-section")
+                              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                          }
+                        }}
+                        className={`text-left rounded-lg border p-3 space-y-2 transition-colors ${
+                          isSelected
+                            ? "border-primary bg-primary/5"
+                            : "border-border/70 bg-muted/20 hover:border-primary/50"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs sm:text-sm font-semibold truncate">
+                            {item.category}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-semibold tabular-nums shrink-0 ${
+                              isOver
+                                ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20"
+                                : isWarn
+                                  ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
+                                  : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+                            }`}
+                          >
+                            {item.pct.toFixed(0)}%
+                          </Badge>
+                        </div>
+                        <Progress
+                          value={Math.min(item.pct, 100)}
+                          className="h-1.5"
+                          indicatorClassName={
+                            isOver
+                              ? "bg-rose-500"
+                              : isWarn
+                                ? "bg-amber-500"
+                                : "bg-emerald-500"
+                          }
+                        />
+                        <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+                          <span>
+                            {hideBalance ? "฿***" : formatBaht(item.spent)} /{" "}
+                            {hideBalance ? "฿***" : formatBaht(item.cap)}
+                          </span>
+                          <span
+                            className={
+                              isOver
+                                ? "text-rose-600 dark:text-rose-400 font-medium"
+                                : "text-muted-foreground"
+                            }
+                          >
+                            {isOver
+                              ? `เกิน ${hideBalance ? "฿***" : formatBaht(Math.abs(item.remaining))}`
+                              : `เหลือ ${hideBalance ? "฿***" : formatBaht(item.remaining)}`}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          </section>
+        )}
 
         {/* My Accounts */}
         <section className="space-y-2.5">
@@ -1959,92 +2168,231 @@ export default function Dashboard() {
         </section>
 
         {/* Transactions List */}
-        <section>
+        <section id="transactions-section">
           <Card className="shadow-none overflow-hidden">
-            <CardHeader className="border-b border-border py-3.5 px-4 sm:px-5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2.5 space-y-0">
-              <div className="flex items-center gap-2">
-                <CardTitle className="text-sm sm:text-base font-semibold">ธุรกรรมล่าสุด</CardTitle>
-                {!loadingTxs && (
-                  <Badge variant="secondary" className="text-[11px] font-medium tabular-nums">
-                    {transactionsForTable.length} รายการ
-                  </Badge>
-                )}
-              </div>
+            <CardHeader className="border-b border-border py-3.5 px-4 sm:px-5 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2.5">
+                <div className="flex items-center gap-2">
+                  <CardTitle className="text-sm sm:text-base font-semibold">ธุรกรรมล่าสุด</CardTitle>
+                  {!loadingTxs && (
+                    <Badge variant="secondary" className="text-[11px] font-medium tabular-nums">
+                      {transactionsForTable.length} รายการ
+                    </Badge>
+                  )}
+                </div>
 
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <Select
-                  value={tableAccountFilter}
-                  onValueChange={(val) => {
-                    setTableAccountFilter(val);
-                    setCurrentPage(1);
-                  }}
-                >
-                  <SelectTrigger className="w-[115px] sm:w-[140px] h-8 text-xs bg-background">
-                    <SelectValue placeholder="บัญชี" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-[250px]">
-                    <SelectItem value="all" className="text-xs">
-                      ทุกบัญชี
-                    </SelectItem>
-                    {accounts.map((acc) => (
-                      <SelectItem key={acc.id} value={acc.id} className="text-xs">
-                        <div className="flex items-center gap-1.5">
-                          {acc.bankSymbol && EXTENDED_BANK_LISTS[acc.bankSymbol] ? (
-                            <img
-                              src={EXTENDED_BANK_LISTS[acc.bankSymbol].icon}
-                              alt={EXTENDED_BANK_LISTS[acc.bankSymbol].name}
-                              className="w-3.5 h-3.5 rounded-sm"
-                            />
-                          ) : (
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: acc.color }}
-                            />
-                          )}
-                          <span className="truncate max-w-[90px]">{acc.name}</span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="relative flex-1 sm:flex-initial min-w-[160px] sm:w-[200px]">
+                    <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
+                      value={tableSearch}
+                      onChange={(e) => {
+                        setTableSearch(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      placeholder="ค้นหาบันทึก, หมวด, #แท็ก..."
+                      className="h-8 pl-8 pr-7 text-xs bg-background"
+                    />
+                    {tableSearch && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTableSearch("");
+                          setCurrentPage(1);
+                        }}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        aria-label="ล้างคำค้นหา"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
 
-                <Select
-                  value={tableDateFilter}
-                  onValueChange={(val) => {
-                    setTableDateFilter(val);
-                    setCurrentPage(1);
-                  }}
-                >
-                  <SelectTrigger className="w-[115px] sm:w-[130px] h-8 text-xs bg-background">
-                    <SelectValue placeholder="วันที่" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-[200px]">
-                    <SelectItem value="all" className="text-xs">
-                      ทั้งหมด (รอบนี้)
-                    </SelectItem>
-                    {Array.from({ length: daysInMonth }, (_, i) => {
-                      const d = new Date(cycleStartDate);
-                      d.setDate(d.getDate() + i);
-                      return (
-                        <SelectItem key={i} value={format(d, "yyyy-MM-dd")} className="text-xs">
-                          {formatThaiDate(d, "d MMM")}
+                  <Select
+                    value={tableTypeFilter}
+                    onValueChange={(val) => {
+                      setTableTypeFilter(val as "all" | "expense" | "income" | "transfer");
+                      setCurrentPage(1);
+                    }}
+                  >
+                    <SelectTrigger className="w-[100px] sm:w-[110px] h-8 text-xs bg-background">
+                      <SelectValue placeholder="ประเภท" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all" className="text-xs">ทุกประเภท</SelectItem>
+                      <SelectItem value="expense" className="text-xs">รายจ่าย</SelectItem>
+                      <SelectItem value="income" className="text-xs">รายรับ</SelectItem>
+                      <SelectItem value="transfer" className="text-xs">โอนเงิน</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  <Select
+                    value={tableCategoryFilter}
+                    onValueChange={(val) => {
+                      setTableCategoryFilter(val);
+                      setCurrentPage(1);
+                    }}
+                  >
+                    <SelectTrigger className="w-[115px] sm:w-[130px] h-8 text-xs bg-background">
+                      <SelectValue placeholder="หมวดหมู่" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-[250px]">
+                      <SelectItem value="all" className="text-xs">ทุกหมวดหมู่</SelectItem>
+                      {availableCategories.map((cat) => (
+                        <SelectItem key={cat} value={cat} className="text-xs">
+                          {cat}
                         </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
+                      ))}
+                    </SelectContent>
+                  </Select>
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleExport}
-                  disabled={filteredTransactions.length === 0}
-                  className="h-8 px-2.5 text-xs gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">CSV</span>
-                </Button>
+                  <Select
+                    value={tableAccountFilter}
+                    onValueChange={(val) => {
+                      setTableAccountFilter(val);
+                      setCurrentPage(1);
+                    }}
+                  >
+                    <SelectTrigger className="w-[110px] sm:w-[130px] h-8 text-xs bg-background">
+                      <SelectValue placeholder="บัญชี" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-[250px]">
+                      <SelectItem value="all" className="text-xs">
+                        ทุกบัญชี
+                      </SelectItem>
+                      {accounts.map((acc) => (
+                        <SelectItem key={acc.id} value={acc.id} className="text-xs">
+                          <div className="flex items-center gap-1.5">
+                            {acc.bankSymbol && EXTENDED_BANK_LISTS[acc.bankSymbol] ? (
+                              <img
+                                src={EXTENDED_BANK_LISTS[acc.bankSymbol].icon}
+                                alt={EXTENDED_BANK_LISTS[acc.bankSymbol].name}
+                                className="w-3.5 h-3.5 rounded-sm"
+                              />
+                            ) : (
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: acc.color }}
+                              />
+                            )}
+                            <span className="truncate max-w-[90px]">{acc.name}</span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Select
+                    value={tableDateFilter}
+                    onValueChange={(val) => {
+                      setTableDateFilter(val);
+                      setCurrentPage(1);
+                    }}
+                  >
+                    <SelectTrigger className="w-[110px] sm:w-[122px] h-8 text-xs bg-background">
+                      <SelectValue placeholder="วันที่" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-[200px]">
+                      <SelectItem value="all" className="text-xs">
+                        ทั้งหมด (รอบนี้)
+                      </SelectItem>
+                      {Array.from({ length: daysInMonth }, (_, i) => {
+                        const d = new Date(cycleStartDate);
+                        d.setDate(d.getDate() + i);
+                        return (
+                          <SelectItem key={i} value={format(d, "yyyy-MM-dd")} className="text-xs">
+                            {formatThaiDate(d, "d MMM")}
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExport}
+                    disabled={filteredTransactions.length === 0}
+                    className="h-8 px-2.5 text-xs gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">CSV</span>
+                  </Button>
+                </div>
               </div>
+
+              {/* Clickable #tag filter strip */}
+              {availableTags.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scroller">
+                  <Hash className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTableTagFilter("all");
+                      setCurrentPage(1);
+                    }}
+                    className={`shrink-0 text-[11px] px-2 py-0.5 rounded-full border transition-colors ${
+                      tableTagFilter === "all"
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "border-border bg-background text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    ทุกแท็ก
+                  </button>
+                  {availableTags.map(({ tag, count }) => {
+                    const active = tableTagFilter === tag;
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => {
+                          setTableTagFilter(active ? "all" : tag);
+                          setCurrentPage(1);
+                        }}
+                        className={`shrink-0 text-[11px] px-2 py-0.5 rounded-full border transition-colors tabular-nums ${
+                          active
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "border-border bg-background text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        #{tag} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Filtered summary bar */}
+              {hasActiveTableFilters && (
+                <div className="flex items-center justify-between gap-2 flex-wrap rounded-lg border border-border/70 bg-muted/25 px-3 py-1.5 text-xs">
+                  <div className="flex items-center gap-3 flex-wrap tabular-nums">
+                    <span className="text-muted-foreground">สรุปที่กรอง:</span>
+                    {filteredTableTotals.income > 0 && (
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                        รับ {hideBalance ? "฿***" : formatBaht(filteredTableTotals.income, true)}
+                      </span>
+                    )}
+                    {filteredTableTotals.expense > 0 && (
+                      <span className="font-semibold text-rose-600 dark:text-rose-400">
+                        จ่าย -{hideBalance ? "฿***" : formatBaht(filteredTableTotals.expense)}
+                      </span>
+                    )}
+                    {filteredTableTotals.income === 0 && filteredTableTotals.expense === 0 && (
+                      <span className="text-muted-foreground">฿0</span>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={resetTableFilters}
+                    className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground gap-1"
+                  >
+                    <X className="w-3 h-3" />
+                    ล้างตัวกรอง
+                  </Button>
+                </div>
+              )}
             </CardHeader>
 
             <CardContent className="p-0">
@@ -2139,6 +2487,29 @@ export default function Dashboard() {
                                 {tx.note && ` · ${tx.note}`}
                               </span>
                             </div>
+
+                            {tx.tags && tx.tags.length > 0 && (
+                              <div className="flex items-center gap-1 mt-1 flex-wrap">
+                                {tx.tags.map((tag) => (
+                                  <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setTableTagFilter(tableTagFilter === tag ? "all" : tag);
+                                      setCurrentPage(1);
+                                    }}
+                                    className={`text-[10px] px-1.5 py-0.5 rounded font-medium transition-colors ${
+                                      tableTagFilter === tag
+                                        ? "bg-primary text-primary-foreground"
+                                        : "bg-primary/10 text-primary hover:bg-primary/20"
+                                    }`}
+                                  >
+                                    #{tag}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -2244,14 +2615,22 @@ export default function Dashboard() {
                     <TrendingDown className="w-6 h-6 opacity-40" />
                   </div>
                   <p className="mb-1 font-medium text-foreground text-sm">
-                    ไม่พบรายการใน
-                    {tableDateFilter === "all"
-                      ? "รอบนี้"
-                      : `วันที่ ${formatThaiDate(new Date(tableDateFilter), "d MMM")}`}
-                    {tableAccountFilter !== "all" &&
-                      ` (บัญชี ${accounts.find((a) => a.id === tableAccountFilter)?.name ?? ""})`}
+                    {hasActiveTableFilters ? "ไม่พบรายการที่ตรงกับเงื่อนไขที่กรอง" : "ยังไม่มีรายการในรอบนี้"}
                   </p>
-                  <p className="text-xs">เพิ่มรายการแรกเพื่อเริ่มติดตามรายรับ–รายจ่ายของคุณ</p>
+                  {hasActiveTableFilters ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={resetTableFilters}
+                      className="mt-2 h-8 text-xs gap-1.5"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      ล้างตัวกรองทั้งหมด
+                    </Button>
+                  ) : (
+                    <p className="text-xs">เพิ่มรายการแรกเพื่อเริ่มติดตามรายรับ–รายจ่ายของคุณ</p>
+                  )}
                   {accounts.length === 0 && (
                     <p className="text-xs text-destructive mt-2">
                       กรุณาสร้างบัญชีก่อนเพิ่มรายการธุรกรรม
@@ -2297,6 +2676,7 @@ export default function Dashboard() {
         onClose={() => setIsBudgetModalOpen(false)}
         currentBudget={userSettings?.monthlyBudget || 0}
         currentPayday={userSettings?.paydayDate || 1}
+        currentCategoryBudgets={userSettings?.categoryBudgets}
       />
 
       <LendingHistoryModal

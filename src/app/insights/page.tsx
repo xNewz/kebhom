@@ -330,6 +330,32 @@ export default function Insights() {
     }
 
     categoryStats.forEach((item) => {
+      const catBudget = userSettings?.categoryBudgets?.[item.category] || 0;
+      if (catBudget > 0 && item.current > 0) {
+        const pct = (item.current / catBudget) * 100;
+        if (pct > 100) {
+          items.push({
+            id: `cat_budget_over_${item.category}`,
+            severity: "warning",
+            category: `งบหมวด ${item.category}`,
+            title: `หมวด “${item.category}” ใช้เกินงบที่ตั้งไว้`,
+            description: `ใช้ไป ${formatBaht(item.current)} จากเพดาน ${formatBaht(catBudget)} (เกินมา ${formatBaht(item.current - catBudget)})`,
+            metric: `${pct.toFixed(0)}%`,
+            icon: <AlertTriangle className="w-4 h-4" />,
+          });
+        } else if (pct >= 80) {
+          items.push({
+            id: `cat_budget_near_${item.category}`,
+            severity: "warning",
+            category: `งบหมวด ${item.category}`,
+            title: `หมวด “${item.category}” ใกล้เต็มงบแล้ว`,
+            description: `ใช้ไป ${formatBaht(item.current)} จากเพดาน ${formatBaht(catBudget)} เหลืออีก ${formatBaht(catBudget - item.current)}`,
+            metric: `${pct.toFixed(0)}%`,
+            icon: <Target className="w-4 h-4" />,
+          });
+        }
+      }
+
       if (item.last > 0 && item.diffPercent !== null) {
         if (item.diffPercent > 30 && item.current > 500) {
           items.push({

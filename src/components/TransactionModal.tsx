@@ -15,7 +15,7 @@ import { collection, addDoc, doc, updateDoc, query, where, onSnapshot } from "fi
 import { useAuth } from "@/contexts/AuthContext";
 import { format, addDays } from "date-fns";
 import { toast } from "sonner";
-import { ArrowRightLeft, Upload, BellRing } from "lucide-react";
+import { ArrowRightLeft, Upload, BellRing, Hash, X } from "lucide-react";
 import { scanSlip } from "@/lib/scanSlip";
 
 interface Props {
@@ -35,6 +35,9 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
   const [toAccountId, setToAccountId] = useState("");
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
   const [note, setNote] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState("");
+  const [existingTags, setExistingTags] = useState<string[]>([]);
   const [repayDueDate, setRepayDueDate] = useState("");
   const [debtId, setDebtId] = useState("");
   const [debts, setDebts] = useState<Debt[]>([]);
@@ -64,8 +67,15 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
     const qTxs = query(collection(db, "transactions"), where("userId", "==", user.uid));
     const unsubTxs = onSnapshot(qTxs, (snapshot) => {
       const lentOutBalances: Record<string, { totalLent: number, totalReceived: number, totalForgiven: number }> = {};
+      const tagFreq: Record<string, number> = {};
       snapshot.forEach(docSnap => {
         const t = docSnap.data() as Transaction;
+        if (Array.isArray(t.tags)) {
+          t.tags.forEach((tg) => {
+            const clean = tg.trim();
+            if (clean) tagFreq[clean] = (tagFreq[clean] || 0) + 1;
+          });
+        }
         if (t.type === 'expense' && t.category === 'ให้ยืม') {
             const key = t.note?.trim() || 'ไม่ระบุ';
             if (!lentOutBalances[key]) lentOutBalances[key] = { totalLent: 0, totalReceived: 0, totalForgiven: 0 };
@@ -84,6 +94,12 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
         .filter(item => item.balance > 0)
         .sort((a, b) => b.balance - a.balance);
       setOutstandingLends(outstanding);
+      setExistingTags(
+        Object.entries(tagFreq)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 8)
+          .map(([k]) => k)
+      );
     });
 
     return () => {
@@ -101,6 +117,8 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
       setCategory(existingTransaction.category);
       setDate(format(new Date(existingTransaction.date), "yyyy-MM-dd'T'HH:mm"));
       setNote(existingTransaction.note || "");
+      setTags(Array.isArray(existingTransaction.tags) ? existingTransaction.tags : []);
+      setTagInput("");
       setAccountId(existingTransaction.accountId || "");
       setToAccountId(existingTransaction.toAccountId || "");
       setDebtId(existingTransaction.debtId || "");
@@ -112,6 +130,8 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
       setCategory("");
       setDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
       setNote("");
+      setTags([]);
+      setTagInput("");
       setToAccountId("");
       setDebtId("");
       setGoalId("");
@@ -194,6 +214,12 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
 
     setLoading(true);
     try {
+      const pendingTags = tagInput
+        .split(/[,\s]+/)
+        .map((t) => t.replace(/^#/, "").trim())
+        .filter(Boolean);
+      const finalTags = Array.from(new Set([...tags, ...pendingTags]));
+
       const data = {
         userId: user.uid,
         accountId: accountId || null,
@@ -203,6 +229,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
         category: type === "transfer" ? "โอนเงิน" : category,
         date,
         note,
+        tags: finalTags,
         debtId: EXPENSE_CATEGORY_GROUPS["เงินผ่อนหนี้"].includes(category) && debtId ? debtId : null,
         goalId: category === "เงินออม" && goalId ? goalId : null,
         repayDueDate: type === "expense" && category === "ให้ยืม" && repayDueDate ? repayDueDate : null,
@@ -561,6 +588,84 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
               />
             </div>
           )}
+
+          {/* Tags Input */}
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1.5">
+              <Hash className="w-3.5 h-3.5 text-muted-foreground" />
+              แท็ก (ไม่บังคับ)
+            </Label>
+            <div className="flex gap-1.5">
+              <Input
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === ",") {
+                    e.preventDefault();
+                    const clean = tagInput.replace(/^#/, "").trim();
+                    if (clean && !tags.includes(clean)) {
+                      setTags((prev) => [...prev, clean]);
+                    }
+                    setTagInput("");
+                  }
+                }}
+                placeholder="พิมพ์แท็กแล้วกด Enter เช่น ทริปญี่ปุ่น, เบิกบริษัท"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0 h-10 px-3"
+                onClick={() => {
+                  const clean = tagInput.replace(/^#/, "").trim();
+                  if (clean && !tags.includes(clean)) {
+                    setTags((prev) => [...prev, clean]);
+                  }
+                  setTagInput("");
+                }}
+              >
+                เพิ่ม
+              </Button>
+            </div>
+            {tags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {tags.map((tg) => (
+                  <span
+                    key={tg}
+                    className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-primary/10 text-primary font-medium"
+                  >
+                    #{tg}
+                    <button
+                      type="button"
+                      onClick={() => setTags((prev) => prev.filter((item) => item !== tg))}
+                      className="hover:text-foreground"
+                      aria-label={`ลบแท็ก ${tg}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            {existingTags.filter((tg) => !tags.includes(tg)).length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="text-[11px] text-muted-foreground">แท็กที่ใช้บ่อย:</span>
+                {existingTags
+                  .filter((tg) => !tags.includes(tg))
+                  .slice(0, 6)
+                  .map((tg) => (
+                    <button
+                      key={tg}
+                      type="button"
+                      onClick={() => setTags((prev) => [...prev, tg])}
+                      className="text-[11px] px-2 py-0.5 rounded-md border border-border bg-muted/30 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      +#{tg}
+                    </button>
+                  ))}
+              </div>
+            )}
+          </div>
 
           <div className="pt-4 flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">

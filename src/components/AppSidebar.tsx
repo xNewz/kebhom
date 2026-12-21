@@ -102,7 +102,7 @@ export function AppSidebar() {
                   <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary/15 shrink-0">
                     <img src="/icon.svg" alt="Kebhom" className="size-6" />
                   </div>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
+                  <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                     <span className="truncate font-semibold text-foreground">Kebhom</span>
                     <span className="truncate text-xs text-muted-foreground">ผู้ช่วยจัดการเงิน</span>
                   </div>
@@ -201,7 +201,7 @@ export function AppSidebar() {
                         {(user?.displayName || "U").slice(0, 1).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
-                    <div className="grid flex-1 text-left text-sm leading-tight">
+                    <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                       <span className="truncate font-semibold text-foreground">
                         {user?.displayName || "ผู้ใช้"}
                       </span>
@@ -209,7 +209,7 @@ export function AppSidebar() {
                         {user?.email || ""}
                       </span>
                     </div>
-                    <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
+                    <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
                   </SidebarMenuButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
