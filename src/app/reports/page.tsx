@@ -5,28 +5,111 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
-import type { Transaction, Account } from "@/types";
-import { EXPENSE_CATEGORY_GROUPS, isLendingExpense, isLendingIncome, isLendingTransaction } from "@/types";
+import type { Transaction } from "@/types";
+import { EXPENSE_CATEGORY_GROUPS, isLendingExpense, isLendingIncome } from "@/types";
 import { getLendingIncomeExcessMap } from "@/lib/lendingIncome";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, TrendingUp, TrendingDown, Wallet, Calendar, PieChart as PieChartIcon, Target, Users, Clock } from "lucide-react";
-import { AppHeader } from "@/components/AppHeader";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-  LineChart, Line, AreaChart, Area
-} from "recharts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { format, subMonths, isAfter, isBefore, startOfMonth, endOfMonth } from "date-fns";
-import { th } from "date-fns/locale";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { AppHeader } from "@/components/AppHeader";
 import { formatThaiDate } from "@/lib/utils";
+import {
+  TrendingUp,
+  TrendingDown,
+  Wallet,
+  PieChart as PieChartIcon,
+  PiggyBank,
+  Users,
+  Clock,
+  ArrowUpRight,
+  ArrowDownRight,
+  Minus,
+  BarChart3,
+  Layers,
+  Download,
+  ChevronRight,
+  CalendarRange,
+} from "lucide-react";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  ReferenceLine,
+} from "recharts";
 
-const MONTHS = [
+const MONTHS_SHORT = [
   "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
-  "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+  "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.",
 ];
+
+const MONTHS_FULL = [
+  "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+  "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
+];
+
+type ChartView = "income_expense" | "net_cashflow" | "cumulative";
+
+interface CategoryRow {
+  name: string;
+  value: number;
+  count: number;
+  share: number;
+  group?: string;
+}
+
+interface MonthlyPoint {
+  month: string;
+  fullMonth: string;
+  monthIndex: number;
+  income: number;
+  expense: number;
+  balance: number;
+  cumulative: number;
+  savingsRate: number | null;
+}
+
+const EXPENSE_GROUPS_META = [
+  { key: "รายจ่ายคงที่", label: "รายจ่ายคงที่", barClass: "bg-rose-500", dotClass: "bg-rose-500" },
+  { key: "รายจ่ายผันแปร", label: "รายจ่ายผันแปร", barClass: "bg-amber-500", dotClass: "bg-amber-500" },
+  { key: "เงินออม/เงินลงทุน", label: "ออม / ลงทุน", barClass: "bg-blue-500", dotClass: "bg-blue-500" },
+  { key: "เงินผ่อนหนี้", label: "ผ่อนชำระหนี้", barClass: "bg-violet-500", dotClass: "bg-violet-500" },
+] as const;
+
+function formatBaht(value: number, withSign = false): string {
+  const abs = Math.abs(Math.round(value)).toLocaleString("th-TH");
+  if (!withSign) return `฿${abs}`;
+  if (value > 0) return `+฿${abs}`;
+  if (value < 0) return `-฿${abs}`;
+  return `฿${abs}`;
+}
+
+function formatAxisBaht(val: number): string {
+  const sign = val < 0 ? "-" : "";
+  const abs = Math.abs(val);
+  if (abs >= 1_000_000) return `${sign}฿${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${sign}฿${(abs / 1_000).toFixed(abs % 1_000 === 0 ? 0 : 1)}k`;
+  return `${sign}฿${abs}`;
+}
 
 export default function Reports() {
   const { user, loading } = useAuth();
@@ -39,144 +122,205 @@ export default function Reports() {
   }, [user, loading, router]);
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
   const [loadingData, setLoadingData] = useState(true);
-  
+
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [viewMode, setViewMode] = useState<"yearly" | "monthly">("yearly");
+  const [chartView, setChartView] = useState<ChartView>("income_expense");
 
   useEffect(() => {
     if (!user) return;
 
-    // Fetch Transactions
     const qTxs = query(collection(db, "transactions"), where("userId", "==", user.uid));
     const unsubTxs = onSnapshot(qTxs, (snapshot) => {
       const txs: Transaction[] = [];
-      snapshot.forEach((doc) => txs.push({ id: doc.id, ...doc.data() } as Transaction));
+      snapshot.forEach((docSnap) => txs.push({ id: docSnap.id, ...docSnap.data() } as Transaction));
       setTransactions(txs);
-      
-      // Assume accounts load fast enough or use separate loading state if needed.
-      // For simplicity, stopping loading here.
       setLoadingData(false);
-    });
-
-    const qAccs = query(collection(db, "accounts"), where("userId", "==", user.uid));
-    const unsubAccs = onSnapshot(qAccs, (snapshot) => {
-      const accs: Account[] = [];
-      snapshot.forEach((doc) => accs.push({ id: doc.id, ...doc.data() } as Account));
-      setAccounts(accs);
     });
 
     return () => {
       unsubTxs();
-      unsubAccs();
     };
   }, [user]);
 
-  // Aggregate Data
   const lendingExcessMap = useMemo(() => getLendingIncomeExcessMap(transactions), [transactions]);
 
-  const { yearlyData, topExpenses, totalYearIncome, totalYearExpense, groupMap, sortedIncomeCategories, sortedExpenseCategories } = useMemo(() => {
-    const data = Array.from({ length: 12 }, (_, i) => ({
-      month: MONTHS[i],
+  const report = useMemo(() => {
+    const monthlyRaw = Array.from({ length: 12 }, (_, i) => ({
+      month: MONTHS_SHORT[i],
+      fullMonth: MONTHS_FULL[i],
+      monthIndex: i,
       income: 0,
       expense: 0,
       balance: 0,
-      monthIndex: i
+      cumulative: 0,
+      savingsRate: null as number | null,
     }));
 
-    const incomeCategoryMap: Record<string, number> = {};
-    const expenseCategoryMap: Record<string, number> = {};
+    const incomeCategoryMap: Record<string, { value: number; count: number }> = {};
+    const expenseCategoryMap: Record<string, { value: number; count: number }> = {};
     const groupMap: Record<string, number> = {
       "รายจ่ายคงที่": 0,
       "รายจ่ายผันแปร": 0,
       "เงินออม/เงินลงทุน": 0,
-      "เงินผ่อนหนี้": 0
+      "เงินผ่อนหนี้": 0,
     };
-    
+
     const categoryToGroup: Record<string, string> = {};
     Object.entries(EXPENSE_CATEGORY_GROUPS).forEach(([group, cats]) => {
-      cats.forEach(c => categoryToGroup[c] = group);
+      cats.forEach((c) => {
+        categoryToGroup[c] = group;
+      });
     });
+
+    // Previous period for YoY / MoM comparison
+    const prevYear = viewMode === "yearly" ? selectedYear - 1 : selectedMonth === 0 ? selectedYear - 1 : selectedYear;
+    const prevMonth = selectedMonth === 0 ? 11 : selectedMonth - 1;
 
     let periodIncome = 0;
     let periodExpense = 0;
+    let periodTxCount = 0;
+    let prevIncome = 0;
+    let prevExpense = 0;
 
-    transactions.forEach(tx => {
+    transactions.forEach((tx) => {
+      if (tx.type === "transfer") return;
       const date = new Date(tx.date);
-      
-      const isMatch = viewMode === 'yearly' 
-        ? date.getFullYear() === selectedYear 
-        : date.getFullYear() === selectedYear && date.getMonth() === selectedMonth;
+      const y = date.getFullYear();
+      const m = date.getMonth();
 
-      if (isMatch && tx.type !== "transfer") {
-        if (tx.type === "income") {
-          const excess = isLendingIncome(tx) ? (lendingExcessMap.get(tx.id) || 0) : tx.amount;
-          if (excess > 0) {
-            periodIncome += excess;
-            const catName = isLendingIncome(tx) ? "ได้รับคืน (ส่วนเกินหนี้)" : tx.category;
-            incomeCategoryMap[catName] = (incomeCategoryMap[catName] || 0) + excess;
-          }
-        } else if (tx.type === "expense" && !isLendingExpense(tx)) {
-          periodExpense += tx.amount;
-          expenseCategoryMap[tx.category] = (expenseCategoryMap[tx.category] || 0) + tx.amount;
-          
+      const isCurrentPeriod =
+        viewMode === "yearly" ? y === selectedYear : y === selectedYear && m === selectedMonth;
+
+      const isPrevPeriod =
+        viewMode === "yearly" ? y === prevYear : y === prevYear && m === prevMonth;
+
+      const effectiveIncome =
+        tx.type === "income"
+          ? isLendingIncome(tx)
+            ? lendingExcessMap.get(tx.id) || 0
+            : tx.amount
+          : 0;
+      const effectiveExpense = tx.type === "expense" && !isLendingExpense(tx) ? tx.amount : 0;
+
+      if (isCurrentPeriod) {
+        if (effectiveIncome > 0) {
+          periodIncome += effectiveIncome;
+          periodTxCount += 1;
+          const catName = isLendingIncome(tx) ? "ได้รับคืน (ส่วนเกินหนี้)" : tx.category;
+          if (!incomeCategoryMap[catName]) incomeCategoryMap[catName] = { value: 0, count: 0 };
+          incomeCategoryMap[catName].value += effectiveIncome;
+          incomeCategoryMap[catName].count += 1;
+        } else if (effectiveExpense > 0) {
+          periodExpense += effectiveExpense;
+          periodTxCount += 1;
+          if (!expenseCategoryMap[tx.category]) expenseCategoryMap[tx.category] = { value: 0, count: 0 };
+          expenseCategoryMap[tx.category].value += effectiveExpense;
+          expenseCategoryMap[tx.category].count += 1;
+
           const group = categoryToGroup[tx.category] || "รายจ่ายผันแปร";
-          groupMap[group] += tx.amount;
+          groupMap[group] += effectiveExpense;
         }
       }
 
-      if (date.getFullYear() === selectedYear && tx.type !== "transfer") {
-        const m = date.getMonth();
-        if (tx.type === "income") {
-          const excess = isLendingIncome(tx) ? (lendingExcessMap.get(tx.id) || 0) : tx.amount;
-          if (excess > 0) data[m].income += excess;
-        } else if (tx.type === "expense" && !isLendingExpense(tx)) {
-          data[m].expense += tx.amount;
-        }
+      if (isPrevPeriod) {
+        if (effectiveIncome > 0) prevIncome += effectiveIncome;
+        else if (effectiveExpense > 0) prevExpense += effectiveExpense;
+      }
+
+      if (y === selectedYear) {
+        if (effectiveIncome > 0) monthlyRaw[m].income += effectiveIncome;
+        else if (effectiveExpense > 0) monthlyRaw[m].expense += effectiveExpense;
       }
     });
 
-    // Calculate balance per month
-    data.forEach(d => {
-      d.balance = d.income - d.expense;
+    let runningTotal = 0;
+    const yearlyData: MonthlyPoint[] = monthlyRaw.map((d) => {
+      const balance = d.income - d.expense;
+      runningTotal += balance;
+      const savingsRate = d.income > 0 ? (balance / d.income) * 100 : null;
+      return {
+        ...d,
+        balance,
+        cumulative: runningTotal,
+        savingsRate,
+      };
     });
 
-    const sortedIncomeCategories = Object.keys(incomeCategoryMap)
-      .map(cat => ({ name: cat, value: incomeCategoryMap[cat] }))
+    const netBalance = periodIncome - periodExpense;
+    const savingsRate = periodIncome > 0 ? (netBalance / periodIncome) * 100 : null;
+    const incomeDiffPercent = prevIncome > 0 ? ((periodIncome - prevIncome) / prevIncome) * 100 : null;
+    const expenseDiffPercent = prevExpense > 0 ? ((periodExpense - prevExpense) / prevExpense) * 100 : null;
+
+    const activeMonthsCount = Math.max(
+      1,
+      yearlyData.filter((m) => m.income > 0 || m.expense > 0).length
+    );
+    const daysInSelectedMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+    const avgNetPerUnit =
+      viewMode === "yearly" ? netBalance / activeMonthsCount : netBalance / daysInSelectedMonth;
+
+    const sortedIncomeCategories: CategoryRow[] = Object.entries(incomeCategoryMap)
+      .map(([name, info]) => ({
+        name,
+        value: info.value,
+        count: info.count,
+        share: periodIncome > 0 ? (info.value / periodIncome) * 100 : 0,
+      }))
       .sort((a, b) => b.value - a.value);
 
-    const sortedExpenseCategories = Object.keys(expenseCategoryMap)
-      .map(cat => ({ name: cat, value: expenseCategoryMap[cat] }))
+    const sortedExpenseCategories: CategoryRow[] = Object.entries(expenseCategoryMap)
+      .map(([name, info]) => ({
+        name,
+        value: info.value,
+        count: info.count,
+        share: periodExpense > 0 ? (info.value / periodExpense) * 100 : 0,
+        group: categoryToGroup[name] || "รายจ่ายผันแปร",
+      }))
       .sort((a, b) => b.value - a.value);
 
-    return { 
-      yearlyData: data, 
-      topExpenses: sortedExpenseCategories.slice(0, 5),
-      totalYearIncome: periodIncome,
-      totalYearExpense: periodExpense,
+    return {
+      yearlyData,
+      periodIncome,
+      periodExpense,
+      netBalance,
+      savingsRate,
+      periodTxCount,
+      prevIncome,
+      prevExpense,
+      incomeDiffPercent,
+      expenseDiffPercent,
+      avgNetPerUnit,
+      activeMonthsCount,
       groupMap,
       sortedIncomeCategories,
-      sortedExpenseCategories
+      sortedExpenseCategories,
+      topExpenses: sortedExpenseCategories.slice(0, 5),
     };
   }, [transactions, selectedYear, selectedMonth, viewMode, lendingExcessMap]);
 
   const outstandingLends = useMemo(() => {
-    const lentOutBalances: Record<string, { totalLent: number, totalReceived: number, balance: number, latestDate: string }> = {};
+    const lentOutBalances: Record<
+      string,
+      { totalLent: number; totalReceived: number; balance: number; latestDate: string }
+    > = {};
 
-    transactions.forEach(t => {
-      if (t.type === 'expense' && t.category === 'ให้ยืม') {
-        const key = t.note?.trim() || 'ไม่ระบุ';
-        if (!lentOutBalances[key]) lentOutBalances[key] = { totalLent: 0, totalReceived: 0, balance: 0, latestDate: t.date };
+    transactions.forEach((t) => {
+      if (t.type === "expense" && t.category === "ให้ยืม" && !t.isForgiven) {
+        const key = t.note?.trim() || "ไม่ระบุ";
+        if (!lentOutBalances[key]) {
+          lentOutBalances[key] = { totalLent: 0, totalReceived: 0, balance: 0, latestDate: t.date };
+        }
         lentOutBalances[key].totalLent += t.amount;
         if (new Date(t.date) > new Date(lentOutBalances[key].latestDate)) {
-            lentOutBalances[key].latestDate = t.date;
+          lentOutBalances[key].latestDate = t.date;
         }
-      } else if (t.type === 'income' && t.category === 'ได้รับคืน') {
-        const key = t.note?.trim() || 'ไม่ระบุ';
+      } else if (t.type === "income" && t.category === "ได้รับคืน") {
+        const key = t.note?.trim() || "ไม่ระบุ";
         if (!lentOutBalances[key]) {
-            lentOutBalances[key] = { totalLent: 0, totalReceived: 0, balance: 0, latestDate: t.date };
+          lentOutBalances[key] = { totalLent: 0, totalReceived: 0, balance: 0, latestDate: t.date };
         }
         lentOutBalances[key].totalReceived += t.amount;
       }
@@ -184,139 +328,304 @@ export default function Reports() {
 
     return Object.entries(lentOutBalances)
       .map(([note, data]) => ({ note, ...data, balance: data.totalLent - data.totalReceived }))
-      .filter(item => item.balance > 0)
+      .filter((item) => item.balance > 0)
       .sort((a, b) => b.balance - a.balance);
   }, [transactions]);
+
+  const totalOutstandingLend = useMemo(
+    () => outstandingLends.reduce((sum, item) => sum + item.balance, 0),
+    [outstandingLends]
+  );
+
+  const handleExportCSV = () => {
+    const lines: string[] = [];
+    const periodLabel =
+      viewMode === "yearly"
+        ? `ปี_${selectedYear}`
+        : `${MONTHS_FULL[selectedMonth]}_${selectedYear}`;
+
+    lines.push("สรุปรายงานการเงิน," + periodLabel);
+    lines.push(`รายรับรวม,${Math.round(report.periodIncome)}`);
+    lines.push(`รายจ่ายรวม,${Math.round(report.periodExpense)}`);
+    lines.push(`กระแสเงินสดสุทธิ,${Math.round(report.netBalance)}`);
+    lines.push(
+      `อัตราการออม (%),${report.savingsRate !== null ? report.savingsRate.toFixed(1) : "0"}`
+    );
+    lines.push("");
+
+    if (viewMode === "yearly") {
+      lines.push("เดือน,รายรับ,รายจ่าย,สุทธิ,อัตราการออม (%)");
+      report.yearlyData.forEach((m) => {
+        lines.push(
+          `${m.fullMonth},${Math.round(m.income)},${Math.round(m.expense)},${Math.round(m.balance)},${
+            m.savingsRate !== null ? m.savingsRate.toFixed(1) : ""
+          }`
+        );
+      });
+      lines.push("");
+    }
+
+    lines.push("ประเภท,หมวดหมู่,จำนวนรายการ,ยอดรวม,สัดส่วน (%)");
+    report.sortedIncomeCategories.forEach((c) => {
+      lines.push(`รายรับ,"${c.name}",${c.count},${Math.round(c.value)},${c.share.toFixed(1)}`);
+    });
+    report.sortedExpenseCategories.forEach((c) => {
+      lines.push(`รายจ่าย,"${c.name}",${c.count},${Math.round(c.value)},${c.share.toFixed(1)}`);
+    });
+
+    const csvContent = "\uFEFF" + lines.join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kebhom-report-${periodLabel}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const YEARS = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i);
 
   if (loading || !user) {
-    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
+        กำลังโหลด...
+      </div>
+    );
   }
+
+  const periodSubtitle =
+    viewMode === "yearly"
+      ? `สรุปผลประกอบการปี พ.ศ. ${selectedYear + 543} (ม.ค. – ธ.ค.)`
+      : `สรุปผลประกอบการเดือน${MONTHS_FULL[selectedMonth]} พ.ศ. ${selectedYear + 543}`;
+
+  const compareLabel = viewMode === "yearly" ? "เทียบปีก่อน" : "เทียบเดือนก่อน";
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 p-3 sm:p-4 md:p-8 transition-colors font-sans">
       <div className="w-full space-y-5 md:space-y-6">
-        
         <AppHeader
           title="รายงานเชิงลึก"
-          subtitle="ภาพรวมรายปีและการวิเคราะห์"
+          subtitle={periodSubtitle}
           icon={<PieChartIcon className="w-4 h-4" />}
           actions={
             <div className="flex gap-1.5 items-center flex-wrap justify-end">
-              <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as 'monthly' | 'yearly')}>
+              <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as "monthly" | "yearly")}>
                 <TabsList className="h-9">
-                  <TabsTrigger value="monthly" className="text-xs px-2.5">รายเดือน</TabsTrigger>
-                  <TabsTrigger value="yearly" className="text-xs px-2.5">รายปี</TabsTrigger>
+                  <TabsTrigger value="monthly" className="text-xs px-2.5">
+                    รายเดือน
+                  </TabsTrigger>
+                  <TabsTrigger value="yearly" className="text-xs px-2.5">
+                    รายปี
+                  </TabsTrigger>
                 </TabsList>
               </Tabs>
-              {viewMode === 'monthly' && (
-                <Select value={selectedMonth.toString()} onValueChange={(val) => setSelectedMonth(parseInt(val))}>
-                  <SelectTrigger className="w-[85px] sm:w-[100px] h-9 bg-background text-xs sm:text-sm">
+              {viewMode === "monthly" && (
+                <Select
+                  value={selectedMonth.toString()}
+                  onValueChange={(val) => setSelectedMonth(parseInt(val, 10))}
+                >
+                  <SelectTrigger className="w-[95px] sm:w-[118px] h-9 bg-background text-xs sm:text-sm">
                     <SelectValue placeholder="เดือน" />
                   </SelectTrigger>
                   <SelectContent>
-                    {MONTHS.map((m, i) => (
-                      <SelectItem key={i} value={i.toString()}>{m}</SelectItem>
+                    {MONTHS_FULL.map((m, i) => (
+                      <SelectItem key={i} value={i.toString()}>
+                        {m}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               )}
-              <Select value={selectedYear.toString()} onValueChange={(val) => setSelectedYear(parseInt(val))}>
-                <SelectTrigger className="w-[75px] sm:w-[90px] h-9 bg-background text-xs sm:text-sm">
+              <Select
+                value={selectedYear.toString()}
+                onValueChange={(val) => setSelectedYear(parseInt(val, 10))}
+              >
+                <SelectTrigger className="w-[76px] sm:w-[88px] h-9 bg-background text-xs sm:text-sm">
                   <SelectValue placeholder="ปี" />
                 </SelectTrigger>
                 <SelectContent>
-                  {YEARS.map(y => (
-                    <SelectItem key={y} value={y.toString()}>{y}</SelectItem>
+                  {YEARS.map((y) => (
+                    <SelectItem key={y} value={y.toString()}>
+                      {y}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportCSV}
+                disabled={loadingData || report.periodTxCount === 0}
+                className="h-9 px-2.5 text-xs hidden sm:inline-flex"
+              >
+                <Download className="w-3.5 h-3.5 mr-1.5" />
+                CSV
+              </Button>
             </div>
           }
         />
 
-        {/* Summary Cards */}
-        <section className="grid grid-cols-3 gap-2.5 sm:gap-4">
+        {/* KPI Overview Strip */}
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
           <Card className="shadow-none">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 p-3.5 sm:p-5">
-              <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">รายรับ</CardTitle>
-              <TrendingUp className="w-4 h-4 text-primary" />
-            </CardHeader>
-            <CardContent className="p-3.5 sm:p-5 pt-0 sm:pt-0">
-              {loadingData ? <Skeleton className="h-6 sm:h-8 w-2/3" /> : (
-                <div className="text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight text-primary">
-                  +฿{totalYearIncome.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="shadow-none">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 p-3.5 sm:p-5">
-              <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">รายจ่าย</CardTitle>
-              <TrendingDown className="w-4 h-4 text-destructive" />
-            </CardHeader>
-            <CardContent className="p-3.5 sm:p-5 pt-0 sm:pt-0">
-              {loadingData ? <Skeleton className="h-6 sm:h-8 w-2/3" /> : (
-                <div className="text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight text-destructive">
-                  -฿{totalYearExpense.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-          
-          <Card className="shadow-none">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 p-3.5 sm:p-5">
-              <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">สุทธิ</CardTitle>
-              <Wallet className="w-4 h-4 text-primary" />
-            </CardHeader>
-            <CardContent className="p-3.5 sm:p-5 pt-0 sm:pt-0">
-              {loadingData ? <Skeleton className="h-6 sm:h-8 w-2/3" /> : (
-                <div className={`text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight ${totalYearIncome - totalYearExpense >= 0 ? 'text-foreground' : 'text-destructive'}`}>
-                  ฿{(totalYearIncome - totalYearExpense).toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </section>
-
-        {/* Net Balance Formula Breakdown */}
-        <section>
-          <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50 overflow-hidden bg-card/50">
-            <CardHeader className="pb-1 sm:pb-2 p-3 sm:p-6">
-              <CardTitle className="text-xs sm:text-sm font-semibold flex items-center gap-2">
-                <Target className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                สรุปสุทธิ
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
-              {loadingData ? <Skeleton className="h-10 w-full" /> : (
+            <CardContent className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">รายรับรวม</span>
+                <TrendingUp className="w-4 h-4 text-emerald-500" />
+              </div>
+              {loadingData ? (
+                <Skeleton className="h-8 w-2/3" />
+              ) : (
                 <>
-                  {/* Mobile: vertical list */}
-                  <div className="flex flex-col gap-1.5 sm:hidden">
-                    <div className="flex justify-between text-xs"><span className="text-emerald-600 dark:text-emerald-400 font-medium">รายรับ</span><span className="font-semibold text-emerald-600 dark:text-emerald-400">+฿{totalYearIncome.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span></div>
-                    <div className="flex justify-between text-xs"><span className="text-rose-600 dark:text-rose-400 font-medium">คงที่</span><span className="font-semibold text-rose-600 dark:text-rose-400">-฿{groupMap["รายจ่ายคงที่"].toLocaleString(undefined, { maximumFractionDigits: 0 })}</span></div>
-                    <div className="flex justify-between text-xs"><span className="text-amber-600 dark:text-amber-400 font-medium">ผันแปร</span><span className="font-semibold text-amber-600 dark:text-amber-400">-฿{groupMap["รายจ่ายผันแปร"].toLocaleString(undefined, { maximumFractionDigits: 0 })}</span></div>
-                    <div className="flex justify-between text-xs"><span className="text-blue-600 dark:text-blue-400 font-medium">ออม/ลงทุน</span><span className="font-semibold text-blue-600 dark:text-blue-400">-฿{groupMap["เงินออม/เงินลงทุน"].toLocaleString(undefined, { maximumFractionDigits: 0 })}</span></div>
-                    <div className="flex justify-between text-xs"><span className="text-purple-600 dark:text-purple-400 font-medium">ผ่อนหนี้</span><span className="font-semibold text-purple-600 dark:text-purple-400">-฿{groupMap["เงินผ่อนหนี้"].toLocaleString(undefined, { maximumFractionDigits: 0 })}</span></div>
-                    <div className="border-t pt-1.5 mt-0.5 flex justify-between"><span className="text-xs font-bold">สุทธิ</span><span className={`text-sm px-2.5 py-1 rounded-lg font-bold ${(totalYearIncome - totalYearExpense) >= 0 ? 'bg-primary text-primary-foreground' : 'bg-destructive text-destructive-foreground'}`}>฿{(totalYearIncome - totalYearExpense).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span></div>
+                  <div className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {formatBaht(report.periodIncome, report.periodIncome > 0)}
                   </div>
-                  {/* Desktop: horizontal badges */}
-                  <div className="hidden sm:flex flex-wrap items-center gap-2 text-sm font-medium">
-                    <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg whitespace-nowrap">รายรับ ฿{totalYearIncome.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                    <span className="text-muted-foreground">-</span>
-                    <span className="px-2.5 py-1 bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-lg whitespace-nowrap">คงที่ ฿{groupMap["รายจ่ายคงที่"].toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                    <span className="text-muted-foreground">-</span>
-                    <span className="px-2.5 py-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-lg whitespace-nowrap">ผันแปร ฿{groupMap["รายจ่ายผันแปร"].toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                    <span className="text-muted-foreground">-</span>
-                    <span className="px-2.5 py-1 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-lg whitespace-nowrap">ออม/ลงทุน ฿{groupMap["เงินออม/เงินลงทุน"].toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                    <span className="text-muted-foreground">-</span>
-                    <span className="px-2.5 py-1 bg-purple-500/10 text-purple-600 dark:text-purple-400 rounded-lg whitespace-nowrap">ผ่อนหนี้ ฿{groupMap["เงินผ่อนหนี้"].toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                    <span className="text-muted-foreground font-bold">=</span>
-                    <span className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap shadow-sm ${(totalYearIncome - totalYearExpense) >= 0 ? 'bg-primary text-primary-foreground' : 'bg-destructive text-destructive-foreground'}`}>
-                      สุทธิ ฿{(totalYearIncome - totalYearExpense).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                  <div className="flex items-center gap-1.5 text-xs">
+                    {report.incomeDiffPercent !== null ? (
+                      <span
+                        className={`inline-flex items-center gap-0.5 font-medium tabular-nums ${
+                          report.incomeDiffPercent > 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : report.incomeDiffPercent < 0
+                              ? "text-rose-600 dark:text-rose-400"
+                              : "text-muted-foreground"
+                        }`}
+                      >
+                        {report.incomeDiffPercent > 0 ? (
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        ) : report.incomeDiffPercent < 0 ? (
+                          <ArrowDownRight className="w-3.5 h-3.5" />
+                        ) : (
+                          <Minus className="w-3.5 h-3.5" />
+                        )}
+                        {Math.abs(report.incomeDiffPercent).toFixed(1)}%
+                      </span>
+                    ) : null}
+                    <span className="text-muted-foreground truncate">
+                      {report.prevIncome > 0 ? compareLabel : "ยังไม่มีข้อมูลเปรียบเทียบ"}
                     </span>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardContent className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">รายจ่ายรวม</span>
+                <TrendingDown className="w-4 h-4 text-rose-500" />
+              </div>
+              {loadingData ? (
+                <Skeleton className="h-8 w-2/3" />
+              ) : (
+                <>
+                  <div className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums text-rose-600 dark:text-rose-400">
+                    {report.periodExpense > 0 ? `-${formatBaht(report.periodExpense)}` : "฿0"}
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs">
+                    {report.expenseDiffPercent !== null ? (
+                      <span
+                        className={`inline-flex items-center gap-0.5 font-medium tabular-nums ${
+                          report.expenseDiffPercent > 0
+                            ? "text-rose-600 dark:text-rose-400"
+                            : report.expenseDiffPercent < 0
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-muted-foreground"
+                        }`}
+                      >
+                        {report.expenseDiffPercent > 0 ? (
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        ) : report.expenseDiffPercent < 0 ? (
+                          <ArrowDownRight className="w-3.5 h-3.5" />
+                        ) : (
+                          <Minus className="w-3.5 h-3.5" />
+                        )}
+                        {Math.abs(report.expenseDiffPercent).toFixed(1)}%
+                      </span>
+                    ) : null}
+                    <span className="text-muted-foreground truncate">
+                      {report.prevExpense > 0 ? compareLabel : "ยังไม่มีข้อมูลเปรียบเทียบ"}
+                    </span>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardContent className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">กระแสเงินสดสุทธิ</span>
+                <Wallet className="w-4 h-4 text-muted-foreground" />
+              </div>
+              {loadingData ? (
+                <Skeleton className="h-8 w-2/3" />
+              ) : (
+                <>
+                  <div
+                    className={`text-xl sm:text-2xl font-bold tracking-tight tabular-nums ${
+                      report.netBalance >= 0
+                        ? "text-foreground"
+                        : "text-rose-600 dark:text-rose-400"
+                    }`}
+                  >
+                    {formatBaht(report.netBalance, true)}
+                  </div>
+                  <p className="text-xs text-muted-foreground tabular-nums truncate">
+                    เฉลี่ย {formatBaht(report.avgNetPerUnit, true)} /{" "}
+                    {viewMode === "yearly" ? "เดือน" : "วัน"}
+                  </p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardContent className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">อัตราการออม</span>
+                <PiggyBank className="w-4 h-4 text-muted-foreground" />
+              </div>
+              {loadingData ? (
+                <Skeleton className="h-8 w-2/3" />
+              ) : (
+                <>
+                  <div
+                    className={`text-xl sm:text-2xl font-bold tracking-tight tabular-nums ${
+                      report.savingsRate === null
+                        ? "text-foreground"
+                        : report.savingsRate >= 20
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : report.savingsRate >= 0
+                            ? "text-foreground"
+                            : "text-rose-600 dark:text-rose-400"
+                    }`}
+                  >
+                    {report.savingsRate !== null ? `${report.savingsRate.toFixed(1)}%` : "—"}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Progress
+                      value={
+                        report.savingsRate !== null
+                          ? Math.min(100, Math.max(0, report.savingsRate))
+                          : 0
+                      }
+                      className="h-1.5"
+                      indicatorClassName={
+                        report.savingsRate !== null && report.savingsRate >= 20
+                          ? "bg-emerald-500"
+                          : report.savingsRate !== null && report.savingsRate >= 0
+                            ? "bg-amber-500"
+                            : "bg-rose-500"
+                      }
+                    />
+                    <p className="text-xs text-muted-foreground tabular-nums truncate">
+                      {report.periodTxCount.toLocaleString("th-TH")} รายการใน
+                      {viewMode === "yearly" ? "ปีนี้" : "เดือนนี้"}
+                    </p>
                   </div>
                 </>
               )}
@@ -324,33 +633,624 @@ export default function Reports() {
           </Card>
         </section>
 
+        {/* Expense Structure Breakdown */}
+        <section>
+          <Card className="shadow-none">
+            <CardHeader className="p-4 sm:p-5 pb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-primary shrink-0" />
+                  <div>
+                    <CardTitle className="text-base font-semibold">โครงสร้างรายจ่าย 4 กลุ่ม</CardTitle>
+                    <CardDescription className="text-xs">
+                      สัดส่วนการจัดสรรรายจ่ายเทียบกับยอดรายจ่ายทั้งหมด
+                    </CardDescription>
+                  </div>
+                </div>
+                {!loadingData && (
+                  <Badge
+                    variant="outline"
+                    className={`w-fit text-xs font-semibold tabular-nums ${
+                      report.netBalance >= 0
+                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+                        : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20"
+                    }`}
+                  >
+                    คงเหลือสุทธิ {formatBaht(report.netBalance, true)}
+                  </Badge>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5 pt-0 space-y-4">
+              {loadingData ? (
+                <Skeleton className="h-20 w-full" />
+              ) : (
+                <>
+                  {/* Stacked distribution bar */}
+                  <div className="h-2.5 w-full rounded-full bg-muted overflow-hidden flex">
+                    {report.periodExpense > 0 &&
+                      EXPENSE_GROUPS_META.map((group) => {
+                        const amount = report.groupMap[group.key] || 0;
+                        const pct = (amount / report.periodExpense) * 100;
+                        if (pct <= 0) return null;
+                        return (
+                          <div
+                            key={group.key}
+                            className={`${group.barClass} h-full transition-all duration-500`}
+                            style={{ width: `${pct}%` }}
+                            title={`${group.label}: ${formatBaht(amount)} (${pct.toFixed(1)}%)`}
+                          />
+                        );
+                      })}
+                  </div>
+
+                  {/* 4-column group metrics */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    {EXPENSE_GROUPS_META.map((group) => {
+                      const amount = report.groupMap[group.key] || 0;
+                      const shareOfExpense =
+                        report.periodExpense > 0 ? (amount / report.periodExpense) * 100 : 0;
+                      const shareOfIncome =
+                        report.periodIncome > 0 ? (amount / report.periodIncome) * 100 : null;
+                      return (
+                        <div
+                          key={group.key}
+                          className="rounded-lg border border-border/70 bg-muted/20 p-3 space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
+                              <span className={`w-2 h-2 rounded-full shrink-0 ${group.dotClass}`} />
+                              <span className="truncate">{group.label}</span>
+                            </span>
+                            <span className="text-[11px] font-medium text-muted-foreground tabular-nums shrink-0">
+                              {shareOfExpense.toFixed(0)}%
+                            </span>
+                          </div>
+                          <div className="text-sm sm:text-base font-bold tabular-nums">
+                            {formatBaht(amount)}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground tabular-nums">
+                            {shareOfIncome !== null
+                              ? `${shareOfIncome.toFixed(1)}% ของรายรับ`
+                              : "ไม่มีรายรับเปรียบเทียบ"}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* Charts & Top 5 Expenses */}
+        <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <Card className="shadow-none xl:col-span-8">
+            <CardHeader className="p-4 sm:p-5 pb-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-primary shrink-0" />
+                  <div>
+                    <CardTitle className="text-base font-semibold">
+                      แนวโน้มการเงินปี พ.ศ. {selectedYear + 543}
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      {chartView === "income_expense"
+                        ? "เปรียบเทียบรายรับและรายจ่ายตลอด 12 เดือน"
+                        : chartView === "net_cashflow"
+                          ? "กระแสเงินสดสุทธิ (รายรับ − รายจ่าย) ในแต่ละเดือน"
+                          : "ยอดกระแสเงินสดสุทธิสะสมตั้งแต่ต้นปีถึงปลายปี"}
+                    </CardDescription>
+                  </div>
+                </div>
+                <Tabs value={chartView} onValueChange={(v) => setChartView(v as ChartView)}>
+                  <TabsList className="h-8">
+                    <TabsTrigger value="income_expense" className="text-xs h-6 px-2.5">
+                      รับ–จ่าย
+                    </TabsTrigger>
+                    <TabsTrigger value="net_cashflow" className="text-xs h-6 px-2.5">
+                      สุทธิรายเดือน
+                    </TabsTrigger>
+                    <TabsTrigger value="cumulative" className="text-xs h-6 px-2.5">
+                      สะสมทั้งปี
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </div>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5 pt-2">
+              {loadingData ? (
+                <Skeleton className="h-[320px] w-full" />
+              ) : (
+                <div className="h-[320px] w-full">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+                    {chartView === "income_expense" ? (
+                      <BarChart
+                        data={report.yearlyData}
+                        margin={{ top: 14, right: 8, left: -12, bottom: 0 }}
+                      >
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          vertical={false}
+                          stroke="hsl(var(--border))"
+                        />
+                        <XAxis
+                          dataKey="month"
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                          dy={8}
+                        />
+                        <YAxis
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                          tickFormatter={formatAxisBaht}
+                        />
+                        <Tooltip
+                          formatter={(value: any, name: any) => [
+                            formatBaht(Number(value)),
+                            name === "income" ? "รายรับ" : "รายจ่าย",
+                          ]}
+                          contentStyle={{
+                            backgroundColor: "hsl(var(--card))",
+                            color: "hsl(var(--foreground))",
+                            borderRadius: "10px",
+                            border: "1px solid hsl(var(--border))",
+                            boxShadow: "0 8px 24px -4px rgb(0 0 0 / 0.12)",
+                            fontSize: "12px",
+                          }}
+                          labelStyle={{
+                            color: "hsl(var(--foreground))",
+                            fontWeight: 600,
+                            marginBottom: 4,
+                          }}
+                          cursor={{ fill: "hsl(var(--muted))", opacity: 0.45 }}
+                        />
+                        <Legend
+                          formatter={(value) => (value === "income" ? "รายรับ" : "รายจ่าย")}
+                          iconType="circle"
+                          wrapperStyle={{ fontSize: "12px", paddingTop: "10px" }}
+                        />
+                        <Bar
+                          dataKey="income"
+                          fill="#10b981"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={26}
+                        />
+                        <Bar
+                          dataKey="expense"
+                          fill="#f43f5e"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={26}
+                        />
+                      </BarChart>
+                    ) : (
+                      <AreaChart
+                        data={report.yearlyData}
+                        margin={{ top: 14, right: 8, left: -12, bottom: 0 }}
+                      >
+                        <defs>
+                          <linearGradient id="cashflowGradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop
+                              offset="5%"
+                              stopColor={chartView === "net_cashflow" ? "#3b82f6" : "#10b981"}
+                              stopOpacity={0.28}
+                            />
+                            <stop
+                              offset="95%"
+                              stopColor={chartView === "net_cashflow" ? "#3b82f6" : "#10b981"}
+                              stopOpacity={0}
+                            />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          vertical={false}
+                          stroke="hsl(var(--border))"
+                        />
+                        <XAxis
+                          dataKey="month"
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                          dy={8}
+                        />
+                        <YAxis
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                          tickFormatter={formatAxisBaht}
+                        />
+                        <ReferenceLine
+                          y={0}
+                          stroke="hsl(var(--muted-foreground))"
+                          strokeOpacity={0.45}
+                          strokeDasharray="3 3"
+                        />
+                        <Tooltip
+                          formatter={(value: any) => [
+                            formatBaht(Number(value), true),
+                            chartView === "net_cashflow" ? "สุทธิรายเดือน" : "ยอดสุทธิสะสม",
+                          ]}
+                          contentStyle={{
+                            backgroundColor: "hsl(var(--card))",
+                            color: "hsl(var(--foreground))",
+                            borderRadius: "10px",
+                            border: "1px solid hsl(var(--border))",
+                            boxShadow: "0 8px 24px -4px rgb(0 0 0 / 0.12)",
+                            fontSize: "12px",
+                          }}
+                          labelStyle={{
+                            color: "hsl(var(--foreground))",
+                            fontWeight: 600,
+                            marginBottom: 4,
+                          }}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey={chartView === "net_cashflow" ? "balance" : "cumulative"}
+                          stroke={chartView === "net_cashflow" ? "#3b82f6" : "#10b981"}
+                          strokeWidth={2.5}
+                          fillOpacity={1}
+                          fill="url(#cashflowGradient)"
+                        />
+                      </AreaChart>
+                    )}
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Top 5 Expenses */}
+          <Card className="shadow-none xl:col-span-4 flex flex-col">
+            <CardHeader className="p-4 sm:p-5 pb-2">
+              <CardTitle className="text-base font-semibold">Top 5 หมวดรายจ่ายสูงสุด</CardTitle>
+              <CardDescription className="text-xs">
+                หมวดที่มียอดใช้จ่ายมากที่สุดใน{viewMode === "yearly" ? "ปีนี้" : "เดือนนี้"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0 flex-1 flex flex-col">
+              {loadingData ? (
+                <div className="p-4 sm:p-5 space-y-3">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <Skeleton key={i} className="h-11 w-full" />
+                  ))}
+                </div>
+              ) : report.topExpenses.length > 0 ? (
+                <div className="divide-y divide-border/70">
+                  {report.topExpenses.map((expense, idx) => (
+                    <div key={expense.name} className="px-4 sm:px-5 py-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-5 h-5 rounded-md bg-muted text-muted-foreground text-[11px] font-semibold flex items-center justify-center shrink-0 tabular-nums">
+                            {idx + 1}
+                          </span>
+                          <span className="text-sm font-medium truncate">{expense.name}</span>
+                        </div>
+                        <span className="text-sm font-semibold tabular-nums text-rose-600 dark:text-rose-400 shrink-0">
+                          {formatBaht(expense.value)}
+                        </span>
+                      </div>
+                      <div className="pl-7 space-y-1">
+                        <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-rose-500/85 transition-all duration-300"
+                            style={{ width: `${Math.min(100, Math.max(0, expense.share))}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+                          <span>{expense.count} รายการ</span>
+                          <span>{expense.share.toFixed(1)}% ของรายจ่ายรวม</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex-1 py-14 flex flex-col items-center justify-center text-muted-foreground text-xs gap-1">
+                  <PieChartIcon className="w-8 h-8 opacity-25 mb-1" />
+                  <p className="font-medium text-foreground">ไม่มีข้อมูลรายจ่าย</p>
+                  <p>ยังไม่มีรายการรายจ่ายใน{viewMode === "yearly" ? "ปีนี้" : "เดือนนี้"}</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* Category Breakdowns */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <Card className="shadow-none">
+            <CardHeader className="p-4 sm:p-5 pb-2">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base font-semibold">รายรับตามหมวดหมู่</CardTitle>
+                  <CardDescription className="text-xs">
+                    {report.sortedIncomeCategories.length} หมวดหมู่
+                  </CardDescription>
+                </div>
+                {!loadingData && (
+                  <span className="text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {formatBaht(report.periodIncome, report.periodIncome > 0)}
+                  </span>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {loadingData ? (
+                <div className="p-4 sm:p-5 space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <Skeleton key={i} className="h-11 w-full" />
+                  ))}
+                </div>
+              ) : report.sortedIncomeCategories.length > 0 ? (
+                <div className="divide-y divide-border/70">
+                  {report.sortedIncomeCategories.map((item) => (
+                    <div key={item.name} className="px-4 sm:px-5 py-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-medium truncate">{item.name}</span>
+                          <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
+                            ({item.count})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
+                          <span className="text-xs text-muted-foreground">
+                            {item.share.toFixed(1)}%
+                          </span>
+                          <span className="font-semibold text-emerald-600 dark:text-emerald-400 min-w-[76px] text-right">
+                            +{formatBaht(item.value)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-emerald-500/85 transition-all duration-300"
+                          style={{ width: `${Math.min(100, Math.max(0, item.share))}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-12 text-center text-muted-foreground text-xs">
+                  ไม่มีรายรับใน{viewMode === "yearly" ? "ปีนี้" : "เดือนนี้"}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardHeader className="p-4 sm:p-5 pb-2">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base font-semibold">รายจ่ายตามหมวดหมู่</CardTitle>
+                  <CardDescription className="text-xs">
+                    {report.sortedExpenseCategories.length} หมวดหมู่
+                  </CardDescription>
+                </div>
+                {!loadingData && (
+                  <span className="text-sm font-bold tabular-nums text-rose-600 dark:text-rose-400">
+                    {report.periodExpense > 0 ? `-${formatBaht(report.periodExpense)}` : "฿0"}
+                  </span>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {loadingData ? (
+                <div className="p-4 sm:p-5 space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <Skeleton key={i} className="h-11 w-full" />
+                  ))}
+                </div>
+              ) : report.sortedExpenseCategories.length > 0 ? (
+                <div className="divide-y divide-border/70">
+                  {report.sortedExpenseCategories.map((item) => (
+                    <div key={item.name} className="px-4 sm:px-5 py-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-medium truncate">{item.name}</span>
+                          <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
+                            ({item.count})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
+                          <span className="text-xs text-muted-foreground">
+                            {item.share.toFixed(1)}%
+                          </span>
+                          <span className="font-semibold text-rose-600 dark:text-rose-400 min-w-[76px] text-right">
+                            -{formatBaht(item.value)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-rose-500/85 transition-all duration-300"
+                          style={{ width: `${Math.min(100, Math.max(0, item.share))}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-12 text-center text-muted-foreground text-xs">
+                  ไม่มีรายจ่ายใน{viewMode === "yearly" ? "ปีนี้" : "เดือนนี้"}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* Monthly Summary Table (Yearly Mode) */}
+        {viewMode === "yearly" && (
+          <section>
+            <Card className="shadow-none">
+              <CardHeader className="p-4 sm:p-5 pb-2">
+                <div className="flex items-center gap-2">
+                  <CalendarRange className="w-4 h-4 text-primary shrink-0" />
+                  <div>
+                    <CardTitle className="text-base font-semibold">
+                      ตารางสรุปผลรายเดือน ปี พ.ศ. {selectedYear + 543}
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      คลิกที่แถวของแต่ละเดือนเพื่อเจาะดูรายละเอียดรายเดือน
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                {loadingData ? (
+                  <div className="p-4 sm:p-5">
+                    <Skeleton className="h-64 w-full" />
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="h-10 px-4 sm:px-5 text-xs">เดือน</TableHead>
+                        <TableHead className="h-10 px-3 text-right text-xs">รายรับ</TableHead>
+                        <TableHead className="h-10 px-3 text-right text-xs">รายจ่าย</TableHead>
+                        <TableHead className="h-10 px-3 text-right text-xs">สุทธิ</TableHead>
+                        <TableHead className="h-10 px-4 sm:px-5 text-right text-xs">
+                          อัตราการออม
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {report.yearlyData.map((row) => {
+                        const hasData = row.income > 0 || row.expense > 0;
+                        return (
+                          <TableRow
+                            key={row.monthIndex}
+                            onClick={() => {
+                              setSelectedMonth(row.monthIndex);
+                              setViewMode("monthly");
+                            }}
+                            className={`cursor-pointer ${!hasData ? "opacity-50" : ""}`}
+                          >
+                            <TableCell className="py-2.5 px-4 sm:px-5 font-medium text-xs sm:text-sm">
+                              <span className="inline-flex items-center gap-1">
+                                {row.fullMonth}
+                                <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/60" />
+                              </span>
+                            </TableCell>
+                            <TableCell className="py-2.5 px-3 text-right tabular-nums text-xs sm:text-sm text-emerald-600 dark:text-emerald-400">
+                              {row.income > 0 ? formatBaht(row.income) : "—"}
+                            </TableCell>
+                            <TableCell className="py-2.5 px-3 text-right tabular-nums text-xs sm:text-sm text-rose-600 dark:text-rose-400">
+                              {row.expense > 0 ? formatBaht(row.expense) : "—"}
+                            </TableCell>
+                            <TableCell
+                              className={`py-2.5 px-3 text-right tabular-nums font-medium text-xs sm:text-sm ${
+                                !hasData
+                                  ? "text-muted-foreground"
+                                  : row.balance >= 0
+                                    ? "text-foreground"
+                                    : "text-rose-600 dark:text-rose-400"
+                              }`}
+                            >
+                              {hasData ? formatBaht(row.balance, true) : "—"}
+                            </TableCell>
+                            <TableCell className="py-2.5 px-4 sm:px-5 text-right tabular-nums text-xs sm:text-sm">
+                              {row.savingsRate !== null ? (
+                                <Badge
+                                  variant="outline"
+                                  className={`text-[11px] font-medium tabular-nums ${
+                                    row.savingsRate >= 20
+                                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+                                      : row.savingsRate >= 0
+                                        ? "bg-muted text-foreground"
+                                        : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20"
+                                  }`}
+                                >
+                                  {row.savingsRate.toFixed(1)}%
+                                </Badge>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                    <TableFooter>
+                      <TableRow>
+                        <TableCell className="py-3 px-4 sm:px-5 font-semibold text-xs sm:text-sm">
+                          รวมทั้งปี
+                        </TableCell>
+                        <TableCell className="py-3 px-3 text-right tabular-nums font-semibold text-xs sm:text-sm text-emerald-600 dark:text-emerald-400">
+                          {formatBaht(report.periodIncome)}
+                        </TableCell>
+                        <TableCell className="py-3 px-3 text-right tabular-nums font-semibold text-xs sm:text-sm text-rose-600 dark:text-rose-400">
+                          {formatBaht(report.periodExpense)}
+                        </TableCell>
+                        <TableCell
+                          className={`py-3 px-3 text-right tabular-nums font-bold text-xs sm:text-sm ${
+                            report.netBalance >= 0
+                              ? "text-foreground"
+                              : "text-rose-600 dark:text-rose-400"
+                          }`}
+                        >
+                          {formatBaht(report.netBalance, true)}
+                        </TableCell>
+                        <TableCell className="py-3 px-4 sm:px-5 text-right tabular-nums font-semibold text-xs sm:text-sm">
+                          {report.savingsRate !== null ? `${report.savingsRate.toFixed(1)}%` : "—"}
+                        </TableCell>
+                      </TableRow>
+                    </TableFooter>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </section>
+        )}
+
         {/* Outstanding Lends Section */}
         {outstandingLends.length > 0 && (
           <section>
-            <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50 overflow-hidden bg-card/50">
-              <CardHeader className="pb-1 sm:pb-2 p-3 sm:p-6">
-                <CardTitle className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2">
-                  <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-violet-500/20 flex items-center justify-center">
-                    <Users className="w-3 h-3 sm:w-4 sm:h-4 text-violet-500" />
+            <Card className="shadow-none">
+              <CardHeader className="p-4 sm:p-5 pb-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Users className="w-4 h-4 text-violet-500 shrink-0" />
+                    <div>
+                      <CardTitle className="text-base font-semibold">รายการให้ยืมคงค้าง</CardTitle>
+                      <CardDescription className="text-xs">
+                        ยอดค้างรับทั้งหมด {outstandingLends.length} รายการ (ไม่รวมรายการที่ยกหนี้แล้ว)
+                      </CardDescription>
+                    </div>
                   </div>
-                  ให้ยืมคงค้าง
-                </CardTitle>
+                  <Badge
+                    variant="outline"
+                    className="bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/20 font-semibold tabular-nums"
+                  >
+                    รวม {formatBaht(totalOutstandingLend)}
+                  </Badge>
+                </div>
               </CardHeader>
-              <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
-                  {outstandingLends.map(lend => (
-                    <div key={lend.note} className="flex justify-between items-center bg-background p-2.5 sm:p-4 rounded-lg sm:rounded-xl border border-muted/50 shadow-sm gap-2">
-                      <div className="flex flex-col min-w-0 flex-1">
-                        <span className="font-semibold text-xs sm:text-sm truncate">{lend.note}</span>
-                        <span className="text-[10px] sm:text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                          <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" /> <span className="truncate">{formatThaiDate(lend.latestDate)}</span>
-                        </span>
+              <CardContent className="p-4 sm:p-5 pt-0">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {outstandingLends.map((lend) => (
+                    <div
+                      key={lend.note}
+                      className="flex justify-between items-center rounded-lg border border-border/70 bg-muted/20 p-3.5 gap-3"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <p className="font-semibold text-sm truncate">{lend.note}</p>
+                        <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                          <Clock className="w-3 h-3 shrink-0" />
+                          <span className="truncate">ล่าสุด {formatThaiDate(lend.latestDate)}</span>
+                        </p>
                       </div>
-                      <div className="flex flex-col items-end shrink-0">
-                        <span className="font-bold text-violet-500 text-sm sm:text-base">฿{lend.balance.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                        <span className="text-[9px] sm:text-[10px] text-muted-foreground mt-0.5 hidden sm:block">
-                          (ยืม {lend.totalLent.toLocaleString()} / คืน {lend.totalReceived.toLocaleString()})
-                        </span>
+                      <div className="text-right shrink-0 space-y-0.5">
+                        <p className="font-bold text-sm sm:text-base tabular-nums text-violet-600 dark:text-violet-400">
+                          {formatBaht(lend.balance)}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground tabular-nums">
+                          ยืม {formatBaht(lend.totalLent)} · คืน {formatBaht(lend.totalReceived)}
+                        </p>
                       </div>
                     </div>
                   ))}
@@ -359,176 +1259,6 @@ export default function Reports() {
             </Card>
           </section>
         )}
-
-        {/* Charts Section */}
-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-6">
-          {/* Yearly Overview Bar Chart */}
-          <Card className="lg:col-span-2 rounded-xl sm:rounded-2xl shadow-sm border-muted/50">
-            <CardHeader className="p-3 sm:p-6">
-              <CardTitle className="text-sm sm:text-base font-semibold">สรุปรายรับ - รายจ่ายรายปี</CardTitle>
-            </CardHeader>
-            <CardContent className="pb-6">
-              {loadingData ? <Skeleton className="h-[200px] sm:h-[300px] w-full" /> : (
-                <div className="h-[200px] sm:h-[300px] w-full">
-                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                    <BarChart data={yearlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--muted-foreground))" opacity={0.2} />
-                      <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} dy={10} />
-                      <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(val) => `฿${val >= 1000 ? (val/1000)+'k' : val}`} />
-                      <Tooltip 
-                        formatter={(value: any, name: any) => [`฿${Number(value).toLocaleString()}`, name === 'income' ? 'รายรับ' : 'รายจ่าย']} 
-                        contentStyle={{ backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--foreground))', borderRadius: '12px', border: '1px solid hsl(var(--border))', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                        labelStyle={{ color: 'hsl(var(--foreground))' }}
-                        cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
-                      />
-                      <Legend formatter={(value) => value === 'income' ? 'รายรับ' : 'รายจ่าย'} iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                      <Bar dataKey="income" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={30} />
-                      <Bar dataKey="expense" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={30} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Top Expenses */}
-          <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50 flex flex-col">
-            <CardHeader className="p-3 sm:p-6">
-              <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-                <PieChartIcon className="w-4 h-4 sm:w-5 sm:h-5 text-muted-foreground" />
-                Top 5 รายจ่าย
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex-1 flex flex-col">
-              {loadingData ? (
-                <div className="space-y-4">
-                  {[1,2,3,4,5].map(i => <Skeleton key={i} className="h-10 w-full" />)}
-                </div>
-              ) : topExpenses.length > 0 ? (
-                <div className="space-y-4">
-                  {topExpenses.map((expense, idx) => (
-                    <div key={idx} className="flex flex-col gap-1">
-                      <div className="flex justify-between items-center text-sm">
-                        <span className="font-medium truncate">{expense.name}</span>
-                        <span className="font-bold text-destructive">฿{expense.value.toLocaleString()}</span>
-                      </div>
-                      <div className="w-full bg-muted/50 rounded-full h-2 overflow-hidden">
-                        <div 
-                          className="bg-destructive/80 h-full rounded-full transition-all duration-500" 
-                          style={{ width: `${(expense.value / totalYearExpense) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground">
-                  <PieChartIcon className="w-12 h-12 opacity-20 mb-2" />
-                  <p>ไม่มีข้อมูลรายจ่ายในปีนี้</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Cashflow Line Chart */}
-          <Card className="lg:col-span-3 rounded-xl sm:rounded-2xl shadow-sm border-muted/50">
-            <CardHeader className="p-3 sm:p-6">
-              <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
-                กระแสเงินสด
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pb-6">
-              {loadingData ? <Skeleton className="h-[200px] sm:h-[300px] w-full" /> : (
-                <div className="h-[200px] sm:h-[300px] w-full">
-                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                    <AreaChart data={yearlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="colorBalance" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--muted-foreground))" opacity={0.2} />
-                      <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} dy={10} />
-                      <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(val) => `฿${val >= 1000 ? (val/1000)+'k' : val}`} />
-                      <Tooltip 
-                        formatter={(value: any) => [`฿${Number(value).toLocaleString()}`, 'เงินคงเหลือ (รายเดือน)']} 
-                        contentStyle={{ backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--foreground))', borderRadius: '12px', border: '1px solid hsl(var(--border))', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                        labelStyle={{ color: 'hsl(var(--foreground))' }}
-                      />
-                      <Area type="monotone" dataKey="balance" stroke="#3b82f6" strokeWidth={3} fillOpacity={1} fill="url(#colorBalance)" />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </section>
-
-        {/* Category Breakdowns */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6">
-          <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50">
-            <CardHeader className="p-3 sm:p-6">
-              <CardTitle className="text-sm sm:text-base font-semibold text-emerald-600 dark:text-emerald-500">รายรับตามหมวดหมู่</CardTitle>
-            </CardHeader>
-            <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
-              {loadingData ? <Skeleton className="h-[200px] w-full" /> : sortedIncomeCategories.length > 0 ? (
-                <div className="space-y-3 sm:space-y-4">
-                  {sortedIncomeCategories.map((item, idx) => (
-                    <div key={idx} className="flex flex-col gap-1">
-                      <div className="flex justify-between items-center text-xs sm:text-sm">
-                        <span className="font-medium truncate">{item.name}</span>
-                        <span className="font-bold text-emerald-600 dark:text-emerald-500">+฿{item.value.toLocaleString(undefined, {maximumFractionDigits: 0})}</span>
-                      </div>
-                      <div className="w-full bg-muted/50 rounded-full h-1.5 sm:h-2 overflow-hidden">
-                        <div 
-                          className="bg-emerald-500/80 h-full rounded-full transition-all duration-500" 
-                          style={{ width: `${totalYearIncome > 0 ? (item.value / totalYearIncome) * 100 : 0}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-6 sm:py-8 text-muted-foreground text-sm">
-                  <p>ไม่มีรายรับใน{viewMode === 'yearly' ? 'ปี' : 'เดือน'}นี้</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50">
-            <CardHeader className="p-3 sm:p-6">
-              <CardTitle className="text-sm sm:text-base font-semibold text-destructive">รายจ่ายตามหมวดหมู่</CardTitle>
-            </CardHeader>
-            <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
-              {loadingData ? <Skeleton className="h-[200px] w-full" /> : sortedExpenseCategories.length > 0 ? (
-                <div className="space-y-3 sm:space-y-4">
-                  {sortedExpenseCategories.map((item, idx) => (
-                    <div key={idx} className="flex flex-col gap-1">
-                      <div className="flex justify-between items-center text-xs sm:text-sm">
-                        <span className="font-medium truncate">{item.name}</span>
-                        <span className="font-bold text-destructive">-฿{item.value.toLocaleString(undefined, {maximumFractionDigits: 0})}</span>
-                      </div>
-                      <div className="w-full bg-muted/50 rounded-full h-1.5 sm:h-2 overflow-hidden">
-                        <div 
-                          className="bg-destructive/80 h-full rounded-full transition-all duration-500" 
-                          style={{ width: `${totalYearExpense > 0 ? (item.value / totalYearExpense) * 100 : 0}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-6 sm:py-8 text-muted-foreground text-sm">
-                  <p>ไม่มีรายจ่ายใน{viewMode === 'yearly' ? 'ปี' : 'เดือน'}นี้</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </section>
-
       </div>
     </div>
   );
