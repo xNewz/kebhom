@@ -21,6 +21,7 @@ import {
   ChevronsUpDown,
   Landmark,
   CalendarDays,
+  Bell,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -50,6 +51,7 @@ import {
 import { ProfileModal } from "@/components/ProfileModal";
 import { ClearDataModal } from "@/components/ClearDataModal";
 import { WidgetSetup } from "@/components/WidgetSetup";
+import { LineAlertModal } from "@/components/LineAlertModal";
 
 const MAIN_NAV = [
   { title: "หน้าหลัก", href: "/", icon: LayoutDashboard },
@@ -72,6 +74,7 @@ export function AppSidebar() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isClearDataOpen, setIsClearDataOpen] = useState(false);
   const [isWidgetSetupOpen, setIsWidgetSetupOpen] = useState(false);
+  const [isLineAlertOpen, setIsLineAlertOpen] = useState(false);
 
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false);
@@ -169,6 +172,18 @@ export function AppSidebar() {
                   <SidebarMenuButton onClick={handleOpenWidgets} tooltip="วิดเจ็ตหน้าจอหลัก">
                     <Wallet />
                     <span>วิดเจ็ตหน้าจอหลัก</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    onClick={() => {
+                      closeMobile();
+                      setIsLineAlertOpen(true);
+                    }}
+                    tooltip="แจ้งเตือน LINE"
+                  >
+                    <Bell />
+                    <span>แจ้งเตือน LINE</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
@@ -283,6 +298,7 @@ export function AppSidebar() {
       </Sidebar>
 
       {isWidgetSetupOpen && <WidgetSetup close={() => setIsWidgetSetupOpen(false)} />}
+      <LineAlertModal isOpen={isLineAlertOpen} onClose={() => setIsLineAlertOpen(false)} />
       <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
       <ClearDataModal isOpen={isClearDataOpen} onClose={() => setIsClearDataOpen(false)} />
     </>

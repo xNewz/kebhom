@@ -124,6 +124,20 @@ export const INCOME_CATEGORIES = [
   "อื่นๆ",
 ];
 
+export interface LineAlertSettings {
+  enabled: boolean;
+  lineChannelAccessToken?: string;
+  lineUserId?: string;
+  cronJobApiKey?: string;
+  dailyHour: number; // 0-23 (Asia/Bangkok)
+  dailyMinute: number; // 0-59
+  mode: "daily" | "warnings";
+  includeChart: boolean;
+  appUrl?: string;
+  cronJobId?: number | null;
+  lastSyncedAt?: number;
+}
+
 export interface UserSettings {
   id: string;
   monthlyBudget: number;
@@ -132,6 +146,7 @@ export interface UserSettings {
   categoryBudgets?: Record<string, number>;
   quickTemplates?: QuickTemplate[];
   assets?: AssetItem[];
+  lineAlert?: LineAlertSettings;
 }
 
 import { bankLists } from "thai-banks-logo";
