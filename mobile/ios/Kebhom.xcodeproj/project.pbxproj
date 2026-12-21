@@ -13,6 +13,7 @@
 		9B908D6B997CCCC242DCBE60 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 511E81EDA3EEA00BDD2E694B /* Foundation.framework */; };
 		9DADC3F472D751AB33AB716E /* Balance.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F7D33B29E71F7D1268871BE0 /* Balance.appex */; };
 		A07CAF5E19423E59EFBCAD04 /* Widget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 900450665DE8BD50D8DEE9EF /* Widget.swift */; };
+		A1B2C3D4E5F60718293A4B5D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5C /* Assets.xcassets */; };
 		B00F99F64AB6F5ADB0F3B675 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88DF43E9850DC492BC05F7BE /* App.swift */; };
 /* End PBXBuildFile section */
 
@@ -46,6 +47,7 @@
 		900450665DE8BD50D8DEE9EF /* Widget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Widget.swift; sourceTree = "<group>"; };
 		C86AF9F208C9930D4DA31F58 /* Kebhom.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Kebhom.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F4A344486AAC4A644B64AAF7 /* Shared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shared.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F7D33B29E71F7D1268871BE0 /* Balance.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Balance.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -74,6 +76,7 @@
 			children = (
 				C86F8A3323AC82861F2EFF9C /* Products */,
 				4303238187849462A72A6DF8 /* Frameworks */,
+				A1B2C3D4E5F60718293A4B5C /* Assets.xcassets */,
 				F4A344486AAC4A644B64AAF7 /* Shared.swift */,
 				88DF43E9850DC492BC05F7BE /* App.swift */,
 				900450665DE8BD50D8DEE9EF /* Widget.swift */,
@@ -185,6 +188,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4E5F60718293A4B5D /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -71,9 +71,6 @@ struct Provider: TimelineProvider {
     }
 }
 
-private let bgColor = Color(red: 0.03, green: 0.24, blue: 0.20)
-private let overColor = Color(red: 1.0, green: 0.50, blue: 0.44)
-
 private func baht(_ value: Double, decimals: Int = 0) -> String {
     "฿ " + value.formatted(.number.precision(.fractionLength(decimals)))
 }
@@ -93,26 +90,58 @@ private func actionURL(_ site: String, _ action: String) -> URL? {
     return URL(string: site + "/?widget=" + action)
 }
 
+private struct WidgetHeader: View {
+    let title: String
+    let updated: Date?
+    var compact: Bool = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            KebhomLogo(size: compact ? 16 : 18)
+            Text(title)
+                .font(.caption.bold())
+                .foregroundStyle(KebhomTheme.mint)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if let updated {
+                if compact {
+                    Text(updated, format: .dateTime.hour().minute())
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.65))
+                } else {
+                    Text(updated, format: .dateTime.day().month().hour().minute())
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.68))
+                }
+            }
+        }
+    }
+}
+
 private struct ActionBar: View {
     let site: String
     var body: some View {
         if let add = actionURL(site, "add"), let scan = actionURL(site, "scan") {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Link(destination: add) {
                     Label("เพิ่มรายการ", systemImage: "plus.circle.fill")
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
-                        .background(.white.opacity(0.12), in: Capsule())
+                        .background(KebhomTheme.mint.opacity(0.18), in: Capsule())
+                        .overlay(Capsule().stroke(KebhomTheme.mint.opacity(0.30), lineWidth: 0.6))
                 }
+                .foregroundStyle(KebhomTheme.mint)
+
                 Link(destination: scan) {
                     Label("สแกนสลิป", systemImage: "doc.viewfinder")
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
-                        .background(.white.opacity(0.12), in: Capsule())
+                        .background(.white.opacity(0.11), in: Capsule())
+                        .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.6))
                 }
+                .foregroundStyle(.white)
             }
             .font(.caption.bold())
-            .foregroundStyle(.mint)
         }
     }
 }
@@ -125,9 +154,9 @@ private struct BudgetProgressBar: View {
         let ratio = limit > 0 ? min(max(spent / limit, 0), 1) : 0
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.16))
+                Capsule().fill(.white.opacity(0.15))
                 Capsule()
-                    .fill(isOver ? overColor : Color.mint)
+                    .fill(isOver ? KebhomTheme.over : KebhomTheme.mint)
                     .frame(width: max(geo.size.width * ratio, ratio > 0 ? 6 : 0))
             }
         }
@@ -200,14 +229,7 @@ struct DailyBudgetView: View {
 
     private var smallView: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("งบวันนี้").font(.caption.bold()).foregroundStyle(.mint)
-                Spacer()
-                if let updated = entry.updated {
-                    Text(updated, format: .dateTime.hour().minute())
-                        .font(.caption2).foregroundStyle(.white.opacity(0.65))
-                }
-            }
+            WidgetHeader(title: "งบวันนี้", updated: entry.updated, compact: true)
             Spacer(minLength: 0)
             if entry.state != .loaded {
                 Text(statusText(entry.state))
@@ -220,10 +242,10 @@ struct DailyBudgetView: View {
             } else {
                 Text(isOver ? "เกินงบ" : "คงเหลือวันนี้")
                     .font(.caption2)
-                    .foregroundStyle(isOver ? overColor : .white.opacity(0.75))
+                    .foregroundStyle(isOver ? KebhomTheme.over : .white.opacity(0.75))
                 Text(baht(abs(remaining)))
                     .font(.title.bold())
-                    .foregroundStyle(isOver ? overColor : .white)
+                    .foregroundStyle(isOver ? KebhomTheme.over : .white)
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
                     .privacySensitive()
@@ -237,22 +259,13 @@ struct DailyBudgetView: View {
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
-        .containerBackground(bgColor, for: .widget)
+        .containerBackground(for: .widget) { KebhomTheme.widgetBackground }
         .widgetURL(entry.state == .loaded ? actionURL(entry.site, "add") : nil)
     }
 
     private var mediumView: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label("Kebhom · งบรายวัน", systemImage: "calendar")
-                    .font(.caption.bold())
-                    .foregroundStyle(.mint)
-                Spacer()
-                if let updated = entry.updated {
-                    Text(updated, format: .dateTime.day().month().hour().minute())
-                        .font(.caption2).foregroundStyle(.white.opacity(0.7))
-                }
-            }
+            WidgetHeader(title: "Kebhom · งบรายวัน", updated: entry.updated)
 
             if entry.state != .loaded {
                 Spacer(minLength: 0)
@@ -270,17 +283,18 @@ struct DailyBudgetView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(isOver ? "เกิน " + baht(abs(remaining)) : baht(remaining))
                         .font(.title.bold())
-                        .foregroundStyle(isOver ? overColor : .white)
+                        .foregroundStyle(isOver ? KebhomTheme.over : .white)
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
                         .privacySensitive()
                     Spacer()
                     Text("งบ/วัน " + baht(daily))
                         .font(.caption.bold())
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 9)
                         .padding(.vertical, 3)
-                        .background(.white.opacity(0.12), in: Capsule())
-                        .foregroundStyle(.mint)
+                        .background(KebhomTheme.surface, in: Capsule())
+                        .overlay(Capsule().stroke(KebhomTheme.surfaceBorder, lineWidth: 0.6))
+                        .foregroundStyle(KebhomTheme.mint)
                 }
                 BudgetProgressBar(spent: spent, limit: daily, isOver: isOver)
                 HStack {
@@ -299,7 +313,7 @@ struct DailyBudgetView: View {
             ActionBar(site: entry.site)
         }
         .foregroundStyle(.white)
-        .containerBackground(bgColor, for: .widget)
+        .containerBackground(for: .widget) { KebhomTheme.widgetBackground }
     }
 }
 
@@ -336,14 +350,7 @@ struct OverviewView: View {
 
     private var mediumView: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Kebhom · ภาพรวม").font(.caption.bold()).foregroundStyle(.mint)
-                Spacer()
-                if let updated = entry.updated {
-                    Text(updated, format: .dateTime.day().month().hour().minute())
-                        .font(.caption2).foregroundStyle(.white.opacity(0.7))
-                }
-            }
+            WidgetHeader(title: "Kebhom · ภาพรวม", updated: entry.updated)
 
             if entry.state != .loaded {
                 Spacer(minLength: 0)
@@ -352,7 +359,7 @@ struct OverviewView: View {
             } else {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("ยอดคงเหลือ").font(.caption2).foregroundStyle(.white.opacity(0.75))
+                        Text("ยอดคงเหลือ").font(.caption2).foregroundStyle(.white.opacity(0.72))
                         Text(baht(entry.balance ?? 0, decimals: 2))
                             .font(.title3.bold())
                             .minimumScaleFactor(0.55)
@@ -362,16 +369,17 @@ struct OverviewView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
-                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                    .background(KebhomTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(KebhomTheme.surfaceBorder, lineWidth: 0.6))
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(isOver ? "เกินงบวันนี้" : "งบวันนี้เหลือ")
                             .font(.caption2)
-                            .foregroundStyle(isOver ? overColor : .white.opacity(0.75))
+                            .foregroundStyle(isOver ? KebhomTheme.over : .white.opacity(0.72))
                         if hasBudget {
                             Text(baht(abs(remaining)))
                                 .font(.title3.bold())
-                                .foregroundStyle(isOver ? overColor : .mint)
+                                .foregroundStyle(isOver ? KebhomTheme.over : KebhomTheme.mint)
                                 .minimumScaleFactor(0.55)
                                 .lineLimit(1)
                                 .privacySensitive()
@@ -383,26 +391,20 @@ struct OverviewView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
-                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                    .background(KebhomTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(KebhomTheme.surfaceBorder, lineWidth: 0.6))
                 }
             }
 
             ActionBar(site: entry.site)
         }
         .foregroundStyle(.white)
-        .containerBackground(bgColor, for: .widget)
+        .containerBackground(for: .widget) { KebhomTheme.widgetBackground }
     }
 
     private var largeView: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Kebhom · ภาพรวมการเงิน").font(.subheadline.bold()).foregroundStyle(.mint)
-                Spacer()
-                if let updated = entry.updated {
-                    Text(updated, format: .dateTime.day().month().hour().minute())
-                        .font(.caption).foregroundStyle(.white.opacity(0.7))
-                }
-            }
+        VStack(alignment: .leading, spacing: 11) {
+            WidgetHeader(title: "Kebhom · ภาพรวมการเงิน", updated: entry.updated)
 
             if entry.state != .loaded {
                 Spacer()
@@ -410,7 +412,7 @@ struct OverviewView: View {
                 Spacer()
             } else {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("ยอดคงเหลือรวมทุกบัญชี").font(.caption).foregroundStyle(.white.opacity(0.75))
+                    Text("ยอดคงเหลือรวมทุกบัญชี").font(.caption).foregroundStyle(.white.opacity(0.72))
                     Text(baht(entry.balance ?? 0, decimals: 2))
                         .font(.largeTitle.bold())
                         .minimumScaleFactor(0.5)
@@ -419,13 +421,14 @@ struct OverviewView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                .background(KebhomTheme.surface, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(KebhomTheme.surfaceBorder, lineWidth: 0.6))
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text(isOver ? "เกินงบวันนี้" : "งบรายวันวันนี้")
                             .font(.caption.bold())
-                            .foregroundStyle(isOver ? overColor : .mint)
+                            .foregroundStyle(isOver ? KebhomTheme.over : KebhomTheme.mint)
                         Spacer()
                         if hasBudget {
                             Text("งบ/วัน " + baht(daily))
@@ -435,7 +438,7 @@ struct OverviewView: View {
                     if hasBudget {
                         Text(baht(abs(remaining)))
                             .font(.title2.bold())
-                            .foregroundStyle(isOver ? overColor : .white)
+                            .foregroundStyle(isOver ? KebhomTheme.over : .white)
                             .privacySensitive()
                         BudgetProgressBar(spent: spent, limit: daily, isOver: isOver)
                         Text("ใช้ไปวันนี้ \(baht(spent))")
@@ -446,13 +449,14 @@ struct OverviewView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                .background(KebhomTheme.surface, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(KebhomTheme.surfaceBorder, lineWidth: 0.6))
 
                 if let mBudget = entry.monthlyBudget, mBudget > 0, let mSpent = entry.monthlySpent {
                     let mOver = mSpent > mBudget
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("งบเดือนนี้").font(.caption.bold()).foregroundStyle(.mint)
+                            Text("งบเดือนนี้").font(.caption.bold()).foregroundStyle(KebhomTheme.mint)
                             Spacer()
                             Text("\(baht(mSpent)) / \(baht(mBudget))")
                                 .font(.caption2).foregroundStyle(.white.opacity(0.8))
@@ -461,7 +465,8 @@ struct OverviewView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                    .background(KebhomTheme.surface, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(KebhomTheme.surfaceBorder, lineWidth: 0.6))
                 }
 
                 Spacer(minLength: 0)
@@ -470,7 +475,7 @@ struct OverviewView: View {
             ActionBar(site: entry.site)
         }
         .foregroundStyle(.white)
-        .containerBackground(bgColor, for: .widget)
+        .containerBackground(for: .widget) { KebhomTheme.widgetBackground }
     }
 }
 
@@ -507,7 +512,7 @@ struct BalanceCardView: View {
 
         case .systemSmall:
             VStack(alignment: .leading, spacing: 6) {
-                Text("Kebhom").font(.caption.bold()).foregroundStyle(.mint)
+                WidgetHeader(title: "Kebhom", updated: entry.updated, compact: true)
                 Spacer(minLength: 0)
                 Text("ยอดคงเหลือ").font(.caption2).foregroundStyle(.white.opacity(0.75))
                 Text(entry.state == .loaded ? baht(entry.balance ?? 0, decimals: 2) : statusText(entry.state))
@@ -516,24 +521,15 @@ struct BalanceCardView: View {
                     .lineLimit(1)
                     .privacySensitive()
                 Spacer(minLength: 0)
-                if let updated = entry.updated {
-                    Text(updated, format: .dateTime.day().month().hour().minute())
-                        .font(.caption2).foregroundStyle(.white.opacity(0.65))
-                }
             }
             .foregroundStyle(.white)
-            .containerBackground(bgColor, for: .widget)
+            .containerBackground(for: .widget) { KebhomTheme.widgetBackground }
             .widgetURL(entry.state == .loaded ? actionURL(entry.site, "add") : nil)
 
         default:
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Kebhom · ยอดคงเหลือ")
-                    Spacer()
-                    if let updated = entry.updated {
-                        Text(updated, format: .dateTime.day().month().hour().minute())
-                    }
-                }.font(.caption).foregroundStyle(.mint)
+                WidgetHeader(title: "Kebhom · ยอดคงเหลือ", updated: entry.updated)
+                Spacer(minLength: 0)
                 Text(entry.state == .loaded ? baht(entry.balance ?? 0, decimals: 2) : statusText(entry.state))
                     .font(.title.bold())
                     .minimumScaleFactor(0.5)
@@ -543,7 +539,7 @@ struct BalanceCardView: View {
                 ActionBar(site: entry.site)
             }
             .foregroundStyle(.white)
-            .containerBackground(bgColor, for: .widget)
+            .containerBackground(for: .widget) { KebhomTheme.widgetBackground }
         }
     }
 }
@@ -565,19 +561,23 @@ struct QuickActionsView: View {
     let entry: Entry
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Kebhom").font(.caption.bold()).foregroundStyle(.mint)
+            WidgetHeader(title: "Kebhom", updated: nil, compact: true)
             if let add = actionURL(entry.site, "add"), let scan = actionURL(entry.site, "scan") {
                 Link(destination: add) {
                     Label("เพิ่มรายการ", systemImage: "plus.circle.fill")
                         .font(.subheadline.bold())
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                        .background(KebhomTheme.mint.opacity(0.20), in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(KebhomTheme.mint.opacity(0.32), lineWidth: 0.6))
+                        .foregroundStyle(KebhomTheme.mint)
                 }
                 Link(destination: scan) {
                     Label("สแกนสลิป", systemImage: "doc.viewfinder")
                         .font(.subheadline.bold())
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                        .background(KebhomTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(KebhomTheme.surfaceBorder, lineWidth: 0.6))
+                        .foregroundStyle(.white)
                 }
             } else {
                 Spacer()
@@ -586,7 +586,7 @@ struct QuickActionsView: View {
             }
         }
         .foregroundStyle(.white)
-        .containerBackground(bgColor, for: .widget)
+        .containerBackground(for: .widget) { KebhomTheme.widgetBackground }
     }
 }
 
