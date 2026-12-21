@@ -1069,18 +1069,18 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 transition-colors font-sans">
       {/* Top Bar */}
       <header className="sticky top-0 z-40 w-full border-b border-border bg-card">
-        <div className="w-full flex justify-between items-center px-3 py-2.5 sm:px-4 md:px-6 sm:py-3">
+        <div className="w-full flex justify-between items-center px-3 py-2 sm:px-4 md:px-6 sm:py-3">
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 pr-2">
-            <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="h-5" />
+            <SidebarTrigger className="-ml-1 h-8 w-8 sm:h-7 sm:w-7 shrink-0" />
+            <Separator orientation="vertical" className="h-4 sm:h-5" />
             <div className="flex flex-col min-w-0 flex-1 justify-center">
-              <div className="flex items-center gap-2">
-                <img src="/icon.svg" alt="Kebhom" className="w-5 h-5 md:hidden shrink-0" />
-                <h1 className="text-base sm:text-lg font-semibold tracking-tight text-foreground truncate">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <img src="/icon.svg" alt="Kebhom" className="w-4 h-4 sm:w-5 sm:h-5 md:hidden shrink-0" />
+                <h1 className="text-sm sm:text-lg font-semibold tracking-tight text-foreground truncate leading-snug">
                   ภาพรวมการเงิน
                 </h1>
               </div>
-              <p className="text-muted-foreground text-xs truncate w-full">
+              <p className="text-muted-foreground text-[11px] sm:text-xs truncate w-full leading-tight">
                 สวัสดี, <span className="text-foreground font-medium">{user?.displayName || "ผู้ใช้"}</span>
               </p>
             </div>
@@ -1091,7 +1091,7 @@ export default function Dashboard() {
               variant="outline"
               size="icon"
               onClick={toggleHideBalance}
-              className="w-9 h-9"
+              className="w-8 h-8 sm:w-9 sm:h-9"
               aria-label="ซ่อนหรือแสดงยอดเงิน"
             >
               {hideBalance ? (
@@ -1106,7 +1106,7 @@ export default function Dashboard() {
               onChangeReminderDays={handleChangeReminderDays}
               onOpenHistory={() => setIsLendingHistoryOpen(true)}
             />
-            <ModeToggle />
+            <ModeToggle className="h-8 w-8 sm:h-9 sm:w-9" />
             <Button
               onClick={() => {
                 setAccountToEdit(undefined);

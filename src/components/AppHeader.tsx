@@ -20,28 +20,40 @@ export function AppHeader({
   actions,
 }: AppHeaderProps) {
   return (
-    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border bg-card sticky top-0 z-40 -mt-3 sm:-mt-4 md:-mt-8 -mx-3 sm:-mx-4 md:-mx-8 px-4 py-3 sm:px-6 md:px-8">
-      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="h-5" />
-        {icon && (
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-secondary text-secondary-foreground flex items-center justify-center shrink-0">
-            {icon}
-          </div>
-        )}
-        <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-foreground truncate">
-            {title}
-          </h1>
-          {subtitle && (
-            <p className="text-xs sm:text-sm text-muted-foreground truncate">
-              {subtitle}
-            </p>
+    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 border-b border-border bg-card sticky top-0 z-40 -mt-3 sm:-mt-4 md:-mt-8 -mx-3 sm:-mx-4 md:-mx-8 px-3 py-2 sm:px-6 sm:py-3 md:px-8">
+      <div className="flex items-center justify-between gap-2 min-w-0 w-full sm:w-auto">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+          <SidebarTrigger className="-ml-1 h-8 w-8 sm:h-7 sm:w-7 shrink-0" />
+          <Separator orientation="vertical" className="h-4 sm:h-5 shrink-0" />
+          {icon && (
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-md sm:rounded-lg bg-secondary text-secondary-foreground flex items-center justify-center shrink-0 [&>svg]:w-3.5 [&>svg]:h-3.5 sm:[&>svg]:w-4 sm:[&>svg]:h-4">
+              {icon}
+            </div>
           )}
+          <div className="min-w-0 flex-1">
+            <h1 className="text-sm sm:text-lg font-semibold tracking-tight text-foreground truncate leading-snug">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate leading-tight">
+                {subtitle}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="sm:hidden shrink-0">
+          <ModeToggle className="h-8 w-8" />
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+      {actions && (
+        <div className="flex sm:hidden items-center justify-end gap-1.5 pt-1.5 border-t border-border/50 overflow-x-auto scroller [&_button]:h-8 [&_button]:text-xs">
+          {actions}
+        </div>
+      )}
+
+      <div className="hidden sm:flex items-center gap-2 shrink-0">
         {actions}
         <ModeToggle />
       </div>
