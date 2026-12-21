@@ -6,30 +6,76 @@ import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot, doc } from "firebase/firestore";
 import type { Transaction, UserSettings } from "@/types";
-import { isLendingExpense } from "@/types";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, Sparkles, AlertTriangle, TrendingUp, TrendingDown, Lightbulb, Brain, CheckCircle2, Target } from "lucide-react";
-import { AppHeader } from "@/components/AppHeader";
+import { isLendingExpense, isLendingIncome } from "@/types";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
-import { isSameMonth, subMonths } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Filter } from "lucide-react";
+import { AppHeader } from "@/components/AppHeader";
+import { formatThaiDate } from "@/lib/utils";
+import {
+  Sparkles,
+  AlertTriangle,
+  TrendingUp,
+  TrendingDown,
+  Lightbulb,
+  CheckCircle2,
+  Target,
+  Wallet,
+  ArrowUpRight,
+  ArrowDownRight,
+  Minus,
+  Activity,
+  BarChart3,
+  PiggyBank,
+  CalendarDays,
+} from "lucide-react";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from "recharts";
 
-type AlertType = 'warning' | 'success' | 'info';
+type InsightSeverity = "warning" | "success" | "info";
+type InsightFilter = "all" | InsightSeverity;
 
 const MONTHS = [
   "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
-  "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"
+  "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
 ];
 
-interface InsightAlert {
+interface InsightItem {
   id: string;
-  type: AlertType;
+  severity: InsightSeverity;
+  category: string;
   title: string;
-  message: string;
+  description: string;
+  metric?: string;
   icon: React.ReactNode;
+}
+
+interface CategoryStat {
+  category: string;
+  current: number;
+  last: number;
+  diff: number;
+  diffPercent: number | null;
+  share: number;
+}
+
+function formatBaht(value: number, withSign = false): string {
+  const abs = Math.abs(Math.round(value)).toLocaleString("th-TH");
+  if (!withSign) return `฿${abs}`;
+  if (value > 0) return `+฿${abs}`;
+  if (value < 0) return `-฿${abs}`;
+  return `฿${abs}`;
 }
 
 export default function Insights() {
@@ -45,6 +91,7 @@ export default function Insights() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
+  const [insightFilter, setInsightFilter] = useState<InsightFilter>("all");
 
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
@@ -53,16 +100,14 @@ export default function Insights() {
   useEffect(() => {
     if (!user) return;
 
-    // Fetch Transactions
     const qTxs = query(collection(db, "transactions"), where("userId", "==", user.uid));
     const unsubTxs = onSnapshot(qTxs, (snapshot) => {
       const txs: Transaction[] = [];
-      snapshot.forEach((doc) => txs.push({ id: doc.id, ...doc.data() } as Transaction));
+      snapshot.forEach((docSnap) => txs.push({ id: docSnap.id, ...docSnap.data() } as Transaction));
       setTransactions(txs);
       setLoadingData(false);
     });
 
-    // Fetch Settings (Budget)
     const unsubSettings = onSnapshot(doc(db, "settings", user.uid), (docSnap) => {
       if (docSnap.exists()) {
         setUserSettings({ id: docSnap.id, ...docSnap.data() } as UserSettings);
@@ -77,239 +122,345 @@ export default function Insights() {
     };
   }, [user]);
 
-  // Aggregate Data and Generate Insights
-  const { chartData, alerts, currentMonthTotal, lastMonthTotal } = useMemo(() => {
-    if (transactions.length === 0) return { chartData: [], alerts: [], currentMonthTotal: 0, lastMonthTotal: 0 };
-
+  const analysis = useMemo(() => {
     const paydayDate = userSettings?.paydayDate || 1;
     const monthOffset = paydayDate > 15 ? -1 : 0;
-    
-    // Current Cycle
-    const cycleStartDate = new Date(selectedYear, selectedMonth + monthOffset, paydayDate);
-    const cycleEndDate = new Date(selectedYear, selectedMonth + monthOffset + 1, paydayDate - 1);
-    cycleEndDate.setHours(23, 59, 59, 999);
 
-    // Last Cycle
-    const lastCycleStartDate = new Date(selectedYear, selectedMonth + monthOffset - 1, paydayDate);
-    const lastCycleEndDate = new Date(selectedYear, selectedMonth + monthOffset, paydayDate - 1);
-    lastCycleEndDate.setHours(23, 59, 59, 999);
+    const cycleStart = new Date(selectedYear, selectedMonth + monthOffset, paydayDate);
+    cycleStart.setHours(0, 0, 0, 0);
+    const cycleEnd = new Date(selectedYear, selectedMonth + monthOffset + 1, paydayDate - 1);
+    cycleEnd.setHours(23, 59, 59, 999);
 
-    const currentMonthTxs = transactions.filter(t => {
-      if (t.type !== 'expense' || isLendingExpense(t)) return false;
+    const lastCycleStart = new Date(selectedYear, selectedMonth + monthOffset - 1, paydayDate);
+    lastCycleStart.setHours(0, 0, 0, 0);
+    const lastCycleEnd = new Date(selectedYear, selectedMonth + monthOffset, paydayDate - 1);
+    lastCycleEnd.setHours(23, 59, 59, 999);
+
+    const totalCycleDays = Math.max(1, Math.round((cycleEnd.getTime() - cycleStart.getTime()) / 86400000) + 1);
+    const today = new Date();
+    const isCurrentCycle = today >= cycleStart && today <= cycleEnd;
+    const elapsedDays = isCurrentCycle
+      ? Math.max(1, Math.min(totalCycleDays, Math.floor((today.getTime() - cycleStart.getTime()) / 86400000) + 1))
+      : totalCycleDays;
+    const remainingDays = isCurrentCycle ? Math.max(0, totalCycleDays - elapsedDays) : 0;
+
+    const currentExpenses = transactions.filter((t) => {
+      if (t.type !== "expense" || isLendingExpense(t)) return false;
       const d = new Date(t.date);
-      return d >= cycleStartDate && d <= cycleEndDate;
+      return d >= cycleStart && d <= cycleEnd;
     });
 
-    const lastMonthTxs = transactions.filter(t => {
-      if (t.type !== 'expense' || isLendingExpense(t)) return false;
+    const lastExpenses = transactions.filter((t) => {
+      if (t.type !== "expense" || isLendingExpense(t)) return false;
       const d = new Date(t.date);
-      return d >= lastCycleStartDate && d <= lastCycleEndDate;
+      return d >= lastCycleStart && d <= lastCycleEnd;
     });
 
-    let currentTotal = 0;
-    let lastTotal = 0;
+    const currentIncome = transactions
+      .filter((t) => {
+        if (t.type !== "income" || isLendingIncome(t)) return false;
+        const d = new Date(t.date);
+        return d >= cycleStart && d <= cycleEnd;
+      })
+      .reduce((sum, t) => sum + t.amount, 0);
 
-    const categoryMap: Record<string, { current: number; last: number }> = {};
+    const currentTotal = currentExpenses.reduce((sum, t) => sum + t.amount, 0);
+    const lastTotal = lastExpenses.reduce((sum, t) => sum + t.amount, 0);
+    const totalDiff = currentTotal - lastTotal;
+    const totalDiffPercent = lastTotal > 0 ? (totalDiff / lastTotal) * 100 : null;
 
-    currentMonthTxs.forEach(tx => {
-      currentTotal += tx.amount;
-      if (!categoryMap[tx.category]) categoryMap[tx.category] = { current: 0, last: 0 };
-      categoryMap[tx.category].current += tx.amount;
+    const avgDailySpend = currentTotal / elapsedDays;
+    const projectedSpend = isCurrentCycle ? avgDailySpend * totalCycleDays : currentTotal;
+    const netCashflow = currentIncome - currentTotal;
+    const savingsRate = currentIncome > 0 ? (netCashflow / currentIncome) * 100 : null;
+
+    const budget = userSettings?.monthlyBudget || 0;
+    const remainingBudget = budget - currentTotal;
+    const budgetPercent = budget > 0 ? (currentTotal / budget) * 100 : 0;
+    const recommendedDaily = budget > 0 && remainingDays > 0 ? Math.max(0, remainingBudget / remainingDays) : 0;
+
+    // Category aggregation
+    const catMap: Record<string, { current: number; last: number }> = {};
+    currentExpenses.forEach((tx) => {
+      if (!catMap[tx.category]) catMap[tx.category] = { current: 0, last: 0 };
+      catMap[tx.category].current += tx.amount;
+    });
+    lastExpenses.forEach((tx) => {
+      if (!catMap[tx.category]) catMap[tx.category] = { current: 0, last: 0 };
+      catMap[tx.category].last += tx.amount;
     });
 
-    lastMonthTxs.forEach(tx => {
-      lastTotal += tx.amount;
-      if (!categoryMap[tx.category]) categoryMap[tx.category] = { current: 0, last: 0 };
-      categoryMap[tx.category].last += tx.amount;
-    });
+    const categoryStats: CategoryStat[] = Object.entries(catMap)
+      .map(([category, vals]) => {
+        const diff = vals.current - vals.last;
+        const diffPercent = vals.last > 0 ? (diff / vals.last) * 100 : null;
+        const share = currentTotal > 0 ? (vals.current / currentTotal) * 100 : 0;
+        return { category, current: vals.current, last: vals.last, diff, diffPercent, share };
+      })
+      .sort((a, b) => b.current - a.current || b.last - a.last);
 
-    // Prepare chart data
-    const chartData = Object.keys(categoryMap)
-      .map(cat => ({
-        category: cat,
-        "เดือนนี้": categoryMap[cat].current,
-        "เดือนที่แล้ว": categoryMap[cat].last,
-        diff: categoryMap[cat].current - categoryMap[cat].last
-      }))
-      .sort((a, b) => b["เดือนนี้"] - a["เดือนนี้"]); // Sort by highest spending this month
+    const chartData = categoryStats.slice(0, 8).map((c) => ({
+      category: c.category,
+      "รอบนี้": Math.round(c.current),
+      "รอบก่อน": Math.round(c.last),
+    }));
 
-    // Generate Insights Alerts
-    const newAlerts: InsightAlert[] = [];
+    // Health score (0 - 100)
+    let healthScore = 78;
+    let healthLabel = "เกณฑ์ปกติ";
+    if (currentTotal === 0 && currentIncome === 0) {
+      healthScore = 0;
+      healthLabel = "รอข้อมูล";
+    } else {
+      if (budget > 0) {
+        if (budgetPercent > 100) healthScore -= 30;
+        else if (budgetPercent > 85 && remainingDays > 5) healthScore -= 15;
+        else if (budgetPercent <= 80) healthScore += 10;
+      }
+      if (totalDiffPercent !== null) {
+        if (totalDiffPercent > 25) healthScore -= 20;
+        else if (totalDiffPercent > 10) healthScore -= 10;
+        else if (totalDiffPercent < -10) healthScore += 12;
+      }
+      if (savingsRate !== null) {
+        if (savingsRate >= 20) healthScore += 12;
+        else if (savingsRate < 0) healthScore -= 20;
+      }
+      healthScore = Math.max(10, Math.min(100, Math.round(healthScore)));
+      if (healthScore >= 80) healthLabel = "สุขภาพการเงินดีมาก";
+      else if (healthScore >= 60) healthLabel = "อยู่ในเกณฑ์ปกติ";
+      else healthLabel = "ควรเฝ้าระวังรายจ่าย";
+    }
 
-    // Rule 1: Overall Spending
-    if (lastTotal > 0) {
-      const diffPercent = ((currentTotal - lastTotal) / lastTotal) * 100;
-      if (diffPercent > 20) {
-        newAlerts.push({
-          id: 'overall_high',
-          type: 'warning',
-          title: 'เตือนภัย: ใช้เงินเยอะผิดปกติ!',
-          message: `เดือนนี้คุณใช้จ่ายไปแล้ว ฿${currentTotal.toLocaleString()} ซึ่งสูงกว่าเดือนที่แล้วถึง ${diffPercent.toFixed(1)}% ระมัดระวังการใช้เงินด้วยนะครับ`,
-          icon: <AlertTriangle className="w-5 h-5 text-rose-500" />
+    // Build structured insights
+    const items: InsightItem[] = [];
+
+    if (isCurrentCycle && budget > 0) {
+      if (remainingBudget < 0) {
+        items.push({
+          id: "budget_exceeded",
+          severity: "warning",
+          category: "งบประมาณ",
+          title: "ใช้จ่ายเกินงบประมาณที่ตั้งไว้",
+          description: `ยอดใช้จ่ายรวมเกินงบ ${formatBaht(budget)} แล้ว ควรชะลอรายจ่ายที่ไม่จำเป็นจนกว่าจะขึ้นรอบบิลใหม่`,
+          metric: `เกิน ${formatBaht(Math.abs(remainingBudget))}`,
+          icon: <AlertTriangle className="w-4 h-4" />,
         });
-      } else if (diffPercent < -10 && currentTotal > 0) { // If they saved money
-        newAlerts.push({
-          id: 'overall_low',
-          type: 'success',
-          title: 'เยี่ยมมาก! คุณประหยัดเงินได้ดีเยี่ยม',
-          message: `คุณใช้จ่ายน้อยลง ${Math.abs(diffPercent).toFixed(1)}% เมื่อเทียบกับเดือนที่แล้ว ถือเป็นการเริ่มต้นที่ดี!`,
-          icon: <Sparkles className="w-5 h-5 text-emerald-500" />
+      } else if (remainingDays > 0) {
+        const originalDaily = budget / totalCycleDays;
+        if (recommendedDaily < originalDaily * 0.8) {
+          items.push({
+            id: "budget_tight",
+            severity: "warning",
+            category: "งบประมาณ",
+            title: "อัตราการใช้จ่ายเร็วกว่าแผน",
+            description: `เหลืออีก ${remainingDays} วันในรอบบิลนี้ แนะนำควบคุมรายจ่ายเฉลี่ยไม่เกิน ${formatBaht(recommendedDaily)}/วัน`,
+            metric: `${formatBaht(recommendedDaily)}/วัน`,
+            icon: <Target className="w-4 h-4" />,
+          });
+        } else {
+          items.push({
+            id: "budget_on_track",
+            severity: "success",
+            category: "งบประมาณ",
+            title: "บริหารงบประมาณได้ตามเป้าหมาย",
+            description: `เหลืออีก ${remainingDays} วันในรอบบิลนี้ สามารถใช้จ่ายเฉลี่ยได้ประมาณ ${formatBaht(recommendedDaily)}/วัน โดยไม่เกินงบ`,
+            metric: `${formatBaht(recommendedDaily)}/วัน`,
+            icon: <Target className="w-4 h-4" />,
+          });
+        }
+      }
+    }
+
+    if (lastTotal > 0 && totalDiffPercent !== null) {
+      if (totalDiffPercent > 20) {
+        items.push({
+          id: "overall_high",
+          severity: "warning",
+          category: "ภาพรวม",
+          title: "รายจ่ายรวมสูงกว่ารอบก่อนอย่างมีนัยสำคัญ",
+          description: `รอบนี้ใช้จ่าย ${formatBaht(currentTotal)} เพิ่มขึ้นจากรอบก่อน (${formatBaht(lastTotal)}) ควรตรวจสอบหมวดหมู่ที่เพิ่มขึ้นมากที่สุด`,
+          metric: `+${totalDiffPercent.toFixed(1)}%`,
+          icon: <TrendingUp className="w-4 h-4" />,
+        });
+      } else if (totalDiffPercent < -10 && currentTotal > 0) {
+        items.push({
+          id: "overall_low",
+          severity: "success",
+          category: "ภาพรวม",
+          title: "ลดรายจ่ายลงได้เมื่อเทียบกับรอบก่อน",
+          description: `ประหยัดลงไป ${formatBaht(Math.abs(totalDiff))} จากรอบก่อน (${formatBaht(lastTotal)}) ถือเป็นการคุมรายจ่ายที่ดี`,
+          metric: `${totalDiffPercent.toFixed(1)}%`,
+          icon: <TrendingDown className="w-4 h-4" />,
         });
       }
     } else if (currentTotal > 0 && lastTotal === 0) {
-        newAlerts.push({
-          id: 'welcome',
-          type: 'info',
-          title: 'ยินดีต้อนรับสู่เดือนแรก',
-          message: `ดูเหมือนว่าเดือนที่แล้วจะยังไม่มีข้อมูล ระบบจะเริ่มเปรียบเทียบเชิงลึกได้ในเดือนถัดไปครับ!`,
-          icon: <Lightbulb className="w-5 h-5 text-blue-500" />
-        });
+      items.push({
+        id: "first_month",
+        severity: "info",
+        category: "เริ่มต้น",
+        title: "กำลังสะสมฐานข้อมูลสำหรับเปรียบเทียบ",
+        description: "รอบบิลก่อนหน้ายังไม่มีรายการรายจ่าย เมื่อใช้งานต่อเนื่องในรอบถัดไป ระบบจะวิเคราะห์แนวโน้มได้แม่นยำขึ้น",
+        icon: <Lightbulb className="w-4 h-4" />,
+      });
     }
 
-    // Rule 2: Category Spikes
-    chartData.forEach(item => {
-      if (item["เดือนที่แล้ว"] > 0) {
-        const catDiffPercent = ((item["เดือนนี้"] - item["เดือนที่แล้ว"]) / item["เดือนที่แล้ว"]) * 100;
-        if (catDiffPercent > 30 && item["เดือนนี้"] > 500) { // Only alert if significant amount (> 500 thb)
-          newAlerts.push({
-            id: `cat_spike_${item.category}`,
-            type: 'warning',
-            title: `เตือนภัยหมวด: ${item.category}`,
-            message: `หมวดหมู่นี้คุณใช้จ่ายพุ่งกระฉูดถึง ${catDiffPercent.toFixed(1)}% (฿${item["เดือนนี้"].toLocaleString()}) เมื่อเทียบกับเดือนที่แล้ว!`,
-            icon: <TrendingUp className="w-5 h-5 text-amber-500" />
+    if (savingsRate !== null && currentIncome > 0) {
+      if (savingsRate >= 20) {
+        items.push({
+          id: "savings_good",
+          severity: "success",
+          category: "กระแสเงินสด",
+          title: "อัตราการออมอยู่ในระดับแข็งแรง",
+          description: `รายรับสูงกว่ารายจ่าย คิดเป็นเงินคงเหลือสุทธิ ${formatBaht(netCashflow)} ในรอบบิลนี้`,
+          metric: `${savingsRate.toFixed(1)}%`,
+          icon: <PiggyBank className="w-4 h-4" />,
+        });
+      } else if (savingsRate < 0) {
+        items.push({
+          id: "cashflow_negative",
+          severity: "warning",
+          category: "กระแสเงินสด",
+          title: "รายจ่ายสูงกว่ารายรับในรอบนี้",
+          description: `กระแสเงินสดสุทธิติดลบ ${formatBaht(Math.abs(netCashflow))} ควรตรวจสอบรายการจ่ายก้อนใหญ่หรือรายได้เพิ่มเติม`,
+          metric: `${savingsRate.toFixed(1)}%`,
+          icon: <AlertTriangle className="w-4 h-4" />,
+        });
+      }
+    }
+
+    categoryStats.forEach((item) => {
+      if (item.last > 0 && item.diffPercent !== null) {
+        if (item.diffPercent > 30 && item.current > 500) {
+          items.push({
+            id: `spike_${item.category}`,
+            severity: "warning",
+            category: item.category,
+            title: `หมวด “${item.category}” เพิ่มขึ้นผิดปกติ`,
+            description: `ใช้จ่าย ${formatBaht(item.current)} เทียบกับรอบก่อน ${formatBaht(item.last)} (เพิ่มขึ้น ${formatBaht(item.diff)})`,
+            metric: `+${item.diffPercent.toFixed(0)}%`,
+            icon: <TrendingUp className="w-4 h-4" />,
+          });
+        } else if (item.diffPercent < -30 && item.last > 1000 && item.current > 0) {
+          items.push({
+            id: `save_${item.category}`,
+            severity: "success",
+            category: item.category,
+            title: `หมวด “${item.category}” ลดลงอย่างเห็นได้ชัด`,
+            description: `ลดลง ${formatBaht(Math.abs(item.diff))} จากรอบก่อน (${formatBaht(item.last)} → ${formatBaht(item.current)})`,
+            metric: `${item.diffPercent.toFixed(0)}%`,
+            icon: <TrendingDown className="w-4 h-4" />,
           });
         }
       }
     });
 
-    // Rule 3: Category Savings
-    chartData.forEach(item => {
-        if (item["เดือนที่แล้ว"] > 0 && item["เดือนนี้"] > 0) {
-          const catDiffPercent = ((item["เดือนนี้"] - item["เดือนที่แล้ว"]) / item["เดือนที่แล้ว"]) * 100;
-          if (catDiffPercent < -30 && item["เดือนที่แล้ว"] > 1000) { 
-            newAlerts.push({
-              id: `cat_save_${item.category}`,
-              type: 'success',
-              title: `ทำได้ดีมากในหมวด: ${item.category}`,
-              message: `คุณลดค่าใช้จ่ายหมวดนี้ลงได้ถึง ${Math.abs(catDiffPercent).toFixed(1)}% เก่งมากครับ!`,
-              icon: <TrendingDown className="w-5 h-5 text-emerald-500" />
-            });
-          }
-        }
+    if (items.length === 0 && currentTotal > 0) {
+      items.push({
+        id: "normal",
+        severity: "success",
+        category: "ภาพรวม",
+        title: "พฤติกรรมการใช้จ่ายอยู่ในเกณฑ์สมดุล",
+        description: "ไม่พบความผิดปกติหรือหมวดหมู่ที่พุ่งสูงเกินเกณฑ์ในรอบบิลนี้",
+        icon: <CheckCircle2 className="w-4 h-4" />,
       });
-
-    // Default Good behavior message if no alerts
-    if (newAlerts.length === 0 && currentTotal > 0) {
-        newAlerts.push({
-            id: 'all_good',
-            type: 'success',
-            title: 'พฤติกรรมการใช้จ่ายของคุณอยู่ในเกณฑ์ปกติ',
-            message: `ยอดเยี่ยมมาก! การใช้จ่ายของคุณเดือนนี้ไม่มีอะไรผิดปกติหรือน่ากังวลเลย`,
-            icon: <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-          });
     }
 
-    // Rule 4: Daily Budget (Only for current month and if budget is set)
-    const today = new Date();
-    const isCurrentMonth = today >= cycleStartDate && today <= cycleEndDate;
-    const budget = userSettings?.monthlyBudget || 0;
-
-    if (isCurrentMonth && budget > 0) {
-      const daysInMonth = Math.round((cycleEndDate.getTime() - cycleStartDate.getTime()) / (1000 * 60 * 60 * 24));
-      
-      const todayStart = new Date(today);
-      todayStart.setHours(0, 0, 0, 0);
-      const daysLeft = Math.round((cycleEndDate.getTime() - todayStart.getTime()) / 86400000);
-      
-      const remainingBudget = budget - currentTotal;
-
-      if (remainingBudget < 0) {
-        newAlerts.unshift({
-          id: 'budget_exceeded',
-          type: 'warning',
-          title: 'เตือนภัย: ใช้เงินเกินงบเดือนนี้ไปแล้ว!',
-          message: `คุณใช้เงินเกินงบที่ตั้งไว้ (฿${budget.toLocaleString()}) ไปแล้ว ฿${Math.abs(remainingBudget).toLocaleString()} พยายามงดค่าใช้จ่ายฟุ่มเฟือยด่วน`,
-          icon: <AlertTriangle className="w-5 h-5 text-rose-500" />
-        });
-      } else if (daysLeft > 0) {
-        const recommendedDaily = remainingBudget / daysLeft;
-        const originalDaily = budget / daysInMonth;
-
-        if (recommendedDaily < originalDaily * 0.8) {
-          newAlerts.unshift({
-            id: 'budget_tight',
-            type: 'warning',
-            title: 'ระวัง! คุณใช้เงินเร็วกว่าที่ตั้งเป้าไว้',
-            message: `เพื่อให้เงินพอใช้ถึงสิ้นเดือน (อีก ${daysLeft} วัน) คุณควรใช้เงินไม่เกิน ฿${recommendedDaily.toLocaleString(undefined, {maximumFractionDigits: 0})}/วัน นับจากนี้`,
-            icon: <Target className="w-5 h-5 text-amber-500" />
-          });
-        } else {
-          newAlerts.unshift({
-            id: 'budget_good',
-            type: 'success',
-            title: 'ยอดเยี่ยม! การบริหารงบประมาณอยู่ในเกณฑ์ดี',
-            message: `คุณบริหารเงินได้ดีมาก ในอีก ${daysLeft} วันที่เหลือ คุณสามารถใช้เงินได้ ฿${recommendedDaily.toLocaleString(undefined, {maximumFractionDigits: 0})}/วัน`,
-            icon: <Target className="w-5 h-5 text-emerald-500" />
-          });
-        }
-      }
-    }
-
-    return { 
-      chartData: chartData.slice(0, 10), // Top 10 categories
-      alerts: newAlerts,
-      currentMonthTotal: currentTotal,
-      lastMonthTotal: lastTotal
+    return {
+      cycleStart,
+      cycleEnd,
+      totalCycleDays,
+      elapsedDays,
+      remainingDays,
+      isCurrentCycle,
+      currentTotal,
+      lastTotal,
+      totalDiff,
+      totalDiffPercent,
+      currentIncome,
+      netCashflow,
+      savingsRate,
+      avgDailySpend,
+      projectedSpend,
+      budget,
+      remainingBudget,
+      budgetPercent,
+      recommendedDaily,
+      categoryStats,
+      chartData,
+      healthScore,
+      healthLabel,
+      insights: items,
     };
   }, [transactions, selectedMonth, selectedYear, userSettings]);
 
+  const filteredInsights = useMemo(() => {
+    if (insightFilter === "all") return analysis.insights;
+    return analysis.insights.filter((i) => i.severity === insightFilter);
+  }, [analysis.insights, insightFilter]);
+
+  const counts = useMemo(
+    () => ({
+      all: analysis.insights.length,
+      warning: analysis.insights.filter((i) => i.severity === "warning").length,
+      success: analysis.insights.filter((i) => i.severity === "success").length,
+      info: analysis.insights.filter((i) => i.severity === "info").length,
+    }),
+    [analysis.insights]
+  );
+
   if (loading || !user) {
-    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+    return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">กำลังโหลด...</div>;
   }
 
-  const getAlertStyle = (type: AlertType) => {
-      switch (type) {
-          case 'warning': return 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20';
-          case 'success': return 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20';
-          case 'info': return 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20';
-      }
-  }
-
-  const getAlertTitleStyle = (type: AlertType) => {
-    switch (type) {
-        case 'warning': return 'text-rose-700 dark:text-rose-400';
-        case 'success': return 'text-emerald-700 dark:text-emerald-400';
-        case 'info': return 'text-blue-700 dark:text-blue-400';
-    }
-}
+  const severityStyles: Record<InsightSeverity, { border: string; iconWrap: string; badge: string }> = {
+    warning: {
+      border: "border-l-amber-500",
+      iconWrap: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+      badge: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20",
+    },
+    success: {
+      border: "border-l-emerald-500",
+      iconWrap: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+      badge: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
+    },
+    info: {
+      border: "border-l-blue-500",
+      iconWrap: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+      badge: "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20",
+    },
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 p-3 sm:p-4 md:p-8 transition-colors font-sans">
-      <div className="max-w-5xl mx-auto space-y-5 md:space-y-6">
-        
+      <div className="w-full space-y-5 md:space-y-6">
         <AppHeader
-          title="ผู้ช่วยวิเคราะห์"
-          subtitle="AI Insights & Analytics"
+          title="วิเคราะห์การเงิน"
+          subtitle={`รอบบิล ${formatThaiDate(analysis.cycleStart, "d MMM")} – ${formatThaiDate(analysis.cycleEnd, "d MMM yyyy")}`}
           icon={<Sparkles className="w-4 h-4" />}
           actions={
             <div className="flex items-center gap-1.5">
-              <Select value={selectedMonth.toString()} onValueChange={(val) => setSelectedMonth(parseInt(val))}>
-                <SelectTrigger className="w-[85px] sm:w-[115px] h-9 bg-background text-xs sm:text-sm">
+              <Select value={selectedMonth.toString()} onValueChange={(val) => setSelectedMonth(parseInt(val, 10))}>
+                <SelectTrigger className="w-[95px] sm:w-[125px] h-9 bg-background text-xs sm:text-sm">
                   <SelectValue placeholder="เดือน" />
                 </SelectTrigger>
                 <SelectContent>
                   {MONTHS.map((m, i) => (
-                    <SelectItem key={i} value={i.toString()}>{m}</SelectItem>
+                    <SelectItem key={i} value={i.toString()}>
+                      {m}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={selectedYear.toString()} onValueChange={(val) => setSelectedYear(parseInt(val))}>
-                <SelectTrigger className="w-[75px] sm:w-[85px] h-9 bg-background text-xs sm:text-sm">
+              <Select value={selectedYear.toString()} onValueChange={(val) => setSelectedYear(parseInt(val, 10))}>
+                <SelectTrigger className="w-[78px] sm:w-[88px] h-9 bg-background text-xs sm:text-sm">
                   <SelectValue placeholder="ปี" />
                 </SelectTrigger>
                 <SelectContent>
-                  {YEARS.map(y => (
-                    <SelectItem key={y} value={y.toString()}>{y}</SelectItem>
+                  {YEARS.map((y) => (
+                    <SelectItem key={y} value={y.toString()}>
+                      {y}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -317,105 +468,375 @@ export default function Insights() {
           }
         />
 
-        {/* AI Alerts Section */}
-        <section className="space-y-3 sm:space-y-4">
-            <div className="flex items-center gap-2 text-sm sm:text-lg font-semibold">
-                <Brain className="w-4 h-4 sm:w-5 sm:h-5 text-violet-500" />
-                <h2>วิเคราะห์จาก AI</h2>
-            </div>
-
-            {loadingData ? (
-                <div className="space-y-2 sm:space-y-3">
-                    <Skeleton className="h-20 sm:h-24 w-full rounded-xl sm:rounded-2xl" />
-                    <Skeleton className="h-20 sm:h-24 w-full rounded-xl sm:rounded-2xl" />
-                </div>
-            ) : alerts.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-4">
-                    {alerts.map(alert => (
-                        <div key={alert.id} className={`p-3 sm:p-5 rounded-xl sm:rounded-2xl border shadow-sm flex gap-2.5 sm:gap-4 items-start transition-all hover:shadow-md ${getAlertStyle(alert.type)}`}>
-                            <div className="bg-background/80 backdrop-blur-sm p-1.5 sm:p-2 rounded-lg sm:rounded-xl shadow-sm shrink-0">
-                                {alert.icon}
-                            </div>
-                            <div className="flex flex-col gap-0.5 sm:gap-1 min-w-0">
-                                <h3 className={`font-semibold text-xs sm:text-base ${getAlertTitleStyle(alert.type)}`}>{alert.title}</h3>
-                                <p className="text-[11px] sm:text-sm text-muted-foreground leading-relaxed">{alert.message}</p>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            ) : (
-                <Card className="border-dashed shadow-none bg-transparent rounded-xl sm:rounded-2xl">
-                    <CardContent className="flex flex-col items-center justify-center p-6 sm:p-8 text-muted-foreground">
-                        <Brain className="w-10 h-10 sm:w-12 sm:h-12 opacity-20 mb-2 sm:mb-3" />
-                        <p className="font-medium text-sm">ยังไม่มีข้อมูลเพียงพอ</p>
-                    </CardContent>
-                </Card>
-            )}
-        </section>
-
-        {/* Overview Stats */}
-        <section className="grid grid-cols-2 gap-2 sm:gap-4">
-             <Card className="bg-gradient-to-br from-background to-muted/20 shadow-sm rounded-xl sm:rounded-2xl overflow-hidden border-muted/50">
-                <div className="h-0.5 sm:h-1 w-full bg-primary/20" />
-                <CardContent className="p-3 sm:p-6">
-                    <div className="flex flex-col gap-0.5 sm:gap-1">
-                        <p className="text-[10px] sm:text-sm font-medium text-muted-foreground">เดือนนี้</p>
-                        {loadingData ? <Skeleton className="h-7 sm:h-10 w-2/3 mt-1" /> : (
-                            <h2 className="text-lg sm:text-3xl font-bold tracking-tight">฿{currentMonthTotal.toLocaleString(undefined, {maximumFractionDigits: 0})}</h2>
-                        )}
-                    </div>
-                </CardContent>
-            </Card>
-            <Card className="bg-gradient-to-br from-background to-muted/20 shadow-sm rounded-xl sm:rounded-2xl overflow-hidden border-muted/50">
-                <div className="h-0.5 sm:h-1 w-full bg-muted" />
-                <CardContent className="p-3 sm:p-6">
-                     <div className="flex flex-col gap-0.5 sm:gap-1">
-                        <p className="text-[10px] sm:text-sm font-medium text-muted-foreground">เดือนที่แล้ว</p>
-                        {loadingData ? <Skeleton className="h-7 sm:h-10 w-2/3 mt-1" /> : (
-                            <h2 className="text-lg sm:text-3xl font-bold tracking-tight text-muted-foreground">฿{lastMonthTotal.toLocaleString(undefined, {maximumFractionDigits: 0})}</h2>
-                        )}
-                    </div>
-                </CardContent>
-            </Card>
-        </section>
-
-        {/* Charts Section */}
-        <section>
-          <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50">
-            <CardHeader className="p-3 sm:p-6">
-              <CardTitle className="text-sm sm:text-base font-semibold">เปรียบเทียบรายจ่ายตามหมวดหมู่</CardTitle>
-            </CardHeader>
-            <CardContent className="pb-6">
+        {/* KPI Overview Strip */}
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+          <Card className="shadow-none">
+            <CardContent className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">รายจ่ายรอบนี้</span>
+                <Wallet className="w-4 h-4 text-muted-foreground" />
+              </div>
               {loadingData ? (
-                  <Skeleton className="h-[350px] w-full" />
-              ) : chartData.length > 0 ? (
-                <div className="h-[400px] w-full">
-                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                    <BarChart data={chartData} margin={{ top: 20, right: 10, left: -20, bottom: 20 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--muted-foreground))" opacity={0.2} />
-                      <XAxis dataKey="category" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} dy={10} angle={-30} textAnchor="end" />
-                      <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(val) => `฿${val >= 1000 ? (val/1000)+'k' : val}`} />
-                      <Tooltip 
-                        formatter={(value: any, name: any) => [`฿${Number(value).toLocaleString()}`, name]} 
-                        contentStyle={{ backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--foreground))', borderRadius: '12px', border: '1px solid hsl(var(--border))', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                        labelStyle={{ color: 'hsl(var(--foreground))' }}
-                        cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
-                      />
-                      <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                      <Bar dataKey="เดือนนี้" fill="#a855f7" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                      <Bar dataKey="เดือนที่แล้ว" fill="hsl(var(--muted))" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <Skeleton className="h-8 w-2/3" />
               ) : (
-                  <div className="h-[350px] flex items-center justify-center text-muted-foreground text-sm font-medium">
-                  ไม่มีข้อมูลเปรียบเทียบ
-                </div>
+                <>
+                  <div className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums">
+                    {formatBaht(analysis.currentTotal)}
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs">
+                    {analysis.totalDiffPercent !== null ? (
+                      <span
+                        className={`inline-flex items-center gap-0.5 font-medium tabular-nums ${
+                          analysis.totalDiff > 0
+                            ? "text-rose-600 dark:text-rose-400"
+                            : analysis.totalDiff < 0
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-muted-foreground"
+                        }`}
+                      >
+                        {analysis.totalDiff > 0 ? (
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        ) : analysis.totalDiff < 0 ? (
+                          <ArrowDownRight className="w-3.5 h-3.5" />
+                        ) : (
+                          <Minus className="w-3.5 h-3.5" />
+                        )}
+                        {Math.abs(analysis.totalDiffPercent).toFixed(1)}%
+                      </span>
+                    ) : null}
+                    <span className="text-muted-foreground truncate">
+                      {analysis.lastTotal > 0 ? "เทียบกับรอบก่อน" : "ยังไม่มีข้อมูลรอบก่อน"}
+                    </span>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardContent className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">รายจ่ายเฉลี่ยต่อวัน</span>
+                <CalendarDays className="w-4 h-4 text-muted-foreground" />
+              </div>
+              {loadingData ? (
+                <Skeleton className="h-8 w-2/3" />
+              ) : (
+                <>
+                  <div className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums">
+                    {formatBaht(analysis.avgDailySpend)}
+                  </div>
+                  <p className="text-xs text-muted-foreground tabular-nums truncate">
+                    {analysis.isCurrentCycle
+                      ? `คาดการณ์สิ้นรอบ ${formatBaht(analysis.projectedSpend)}`
+                      : `คำนวณจาก ${analysis.totalCycleDays} วัน`}
+                  </p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardContent className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">อัตราการออมสุทธิ</span>
+                <PiggyBank className="w-4 h-4 text-muted-foreground" />
+              </div>
+              {loadingData ? (
+                <Skeleton className="h-8 w-2/3" />
+              ) : (
+                <>
+                  <div
+                    className={`text-xl sm:text-2xl font-bold tracking-tight tabular-nums ${
+                      analysis.savingsRate === null
+                        ? "text-foreground"
+                        : analysis.savingsRate >= 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-rose-600 dark:text-rose-400"
+                    }`}
+                  >
+                    {analysis.savingsRate !== null ? `${analysis.savingsRate.toFixed(1)}%` : "—"}
+                  </div>
+                  <p className="text-xs text-muted-foreground tabular-nums truncate">
+                    {analysis.currentIncome > 0
+                      ? `คงเหลือ ${formatBaht(analysis.netCashflow, true)}`
+                      : "ยังไม่มีรายรับในรอบนี้"}
+                  </p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardContent className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">ดัชนีสุขภาพการเงิน</span>
+                <Activity className="w-4 h-4 text-muted-foreground" />
+              </div>
+              {loadingData ? (
+                <Skeleton className="h-8 w-2/3" />
+              ) : (
+                <>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums">
+                      {analysis.healthScore > 0 ? analysis.healthScore : "—"}
+                    </span>
+                    {analysis.healthScore > 0 && (
+                      <span className="text-xs text-muted-foreground">/ 100</span>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Progress
+                      value={analysis.healthScore}
+                      className="h-1.5"
+                      indicatorClassName={
+                        analysis.healthScore >= 80
+                          ? "bg-emerald-500"
+                          : analysis.healthScore >= 60
+                            ? "bg-amber-500"
+                            : "bg-rose-500"
+                      }
+                    />
+                    <p className="text-xs text-muted-foreground truncate">{analysis.healthLabel}</p>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
         </section>
 
+        {/* Budget Progress Strip (only when budget is configured) */}
+        {!loadingData && analysis.budget > 0 && (
+          <Card className="shadow-none">
+            <CardContent className="p-4 sm:p-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <Target className="w-4 h-4 text-primary shrink-0" />
+                  <span className="text-sm font-semibold">ความคืบหน้างบประมาณรอบนี้</span>
+                  <Badge variant="outline" className="text-[11px] font-medium tabular-nums">
+                    {analysis.budgetPercent.toFixed(0)}%
+                  </Badge>
+                </div>
+                <div className="text-xs sm:text-sm text-muted-foreground tabular-nums">
+                  ใช้ไป <span className="font-semibold text-foreground">{formatBaht(analysis.currentTotal)}</span> /{" "}
+                  {formatBaht(analysis.budget)}
+                  {analysis.isCurrentCycle && analysis.remainingDays > 0 && (
+                    <span className="ml-2">
+                      · เหลืออีก <span className="font-medium text-foreground">{analysis.remainingDays}</span> วัน
+                    </span>
+                  )}
+                </div>
+              </div>
+              <Progress
+                value={Math.min(100, Math.max(0, analysis.budgetPercent))}
+                className="h-2"
+                indicatorClassName={
+                  analysis.budgetPercent > 100
+                    ? "bg-rose-500"
+                    : analysis.budgetPercent > 80
+                      ? "bg-amber-500"
+                      : "bg-primary"
+                }
+              />
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Insights & Recommendations */}
+        <section className="space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight">ข้อสังเกตและคำแนะนำ</h2>
+              <p className="text-xs text-muted-foreground">สรุปประเด็นสำคัญจากการใช้จ่ายและเปรียบเทียบกับรอบบิลก่อนหน้า</p>
+            </div>
+            <Tabs value={insightFilter} onValueChange={(v) => setInsightFilter(v as InsightFilter)}>
+              <TabsList className="h-8">
+                <TabsTrigger value="all" className="text-xs h-6 px-2.5">
+                  ทั้งหมด ({counts.all})
+                </TabsTrigger>
+                <TabsTrigger value="warning" className="text-xs h-6 px-2.5">
+                  ควรระวัง ({counts.warning})
+                </TabsTrigger>
+                <TabsTrigger value="success" className="text-xs h-6 px-2.5">
+                  ทำได้ดี ({counts.success})
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+
+          {loadingData ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <Skeleton className="h-24 w-full rounded-xl" />
+              <Skeleton className="h-24 w-full rounded-xl" />
+            </div>
+          ) : filteredInsights.length > 0 ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              {filteredInsights.map((item) => {
+                const style = severityStyles[item.severity];
+                return (
+                  <Card key={item.id} className={`shadow-none border-l-[3px] ${style.border}`}>
+                    <CardContent className="p-4 flex items-start gap-3">
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${style.iconWrap}`}>
+                        {item.icon}
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-muted-foreground">{item.category}</p>
+                            <h3 className="text-sm font-semibold text-foreground leading-snug">{item.title}</h3>
+                          </div>
+                          {item.metric && (
+                            <Badge variant="outline" className={`shrink-0 text-[11px] font-semibold tabular-nums ${style.badge}`}>
+                              {item.metric}
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed">{item.description}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          ) : (
+            <Card className="shadow-none border-dashed">
+              <CardContent className="py-10 flex flex-col items-center justify-center text-center text-muted-foreground gap-1.5">
+                <CheckCircle2 className="w-8 h-8 opacity-30" />
+                <p className="text-sm font-medium text-foreground">ไม่มีรายการในหมวดนี้</p>
+                <p className="text-xs">ลองเลือกแท็บอื่นหรือเปลี่ยนรอบบิลที่ด้านบน</p>
+              </CardContent>
+            </Card>
+          )}
+        </section>
+
+        {/* Chart & Category Variance Breakdown */}
+        <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <Card className="shadow-none xl:col-span-7">
+            <CardHeader className="p-4 sm:p-5 pb-2">
+              <div className="flex items-center gap-2">
+                <BarChart3 className="w-4 h-4 text-primary" />
+                <CardTitle className="text-base font-semibold">เปรียบเทียบรายจ่ายตามหมวดหมู่</CardTitle>
+              </div>
+              <CardDescription className="text-xs">
+                แสดงสูงสุด 8 หมวดหมู่ที่มียอดใช้จ่ายมากที่สุด เทียบระหว่างรอบนี้และรอบก่อน
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5 pt-2">
+              {loadingData ? (
+                <Skeleton className="h-[340px] w-full" />
+              ) : analysis.chartData.length > 0 ? (
+                <div className="h-[340px] w-full">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+                    <BarChart data={analysis.chartData} margin={{ top: 16, right: 8, left: -12, bottom: 24 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                      <XAxis
+                        dataKey="category"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                        dy={8}
+                        angle={-25}
+                        textAnchor="end"
+                        interval={0}
+                      />
+                      <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                        tickFormatter={(val) => `฿${val >= 1000 ? `${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}k` : val}`}
+                      />
+                      <Tooltip
+                        formatter={(value: any, name: any) => [formatBaht(Number(value)), name]}
+                        contentStyle={{
+                          backgroundColor: "hsl(var(--card))",
+                          color: "hsl(var(--foreground))",
+                          borderRadius: "10px",
+                          border: "1px solid hsl(var(--border))",
+                          boxShadow: "0 8px 24px -4px rgb(0 0 0 / 0.12)",
+                          fontSize: "12px",
+                        }}
+                        labelStyle={{ color: "hsl(var(--foreground))", fontWeight: 600, marginBottom: 4 }}
+                        cursor={{ fill: "hsl(var(--muted))", opacity: 0.45 }}
+                      />
+                      <Legend iconType="circle" wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
+                      <Bar dataKey="รอบนี้" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={32} />
+                      <Bar dataKey="รอบก่อน" fill="hsl(var(--muted-foreground) / 0.35)" radius={[4, 4, 0, 0]} maxBarSize={32} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="h-[340px] flex flex-col items-center justify-center text-muted-foreground text-sm gap-1">
+                  <BarChart3 className="w-8 h-8 opacity-25 mb-1" />
+                  <p className="font-medium text-foreground">ไม่มีข้อมูลเปรียบเทียบ</p>
+                  <p className="text-xs">เพิ่มรายจ่ายในรอบบิลนี้เพื่อเริ่มแสดงกราฟวิเคราะห์</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none xl:col-span-5">
+            <CardHeader className="p-4 sm:p-5 pb-2">
+              <CardTitle className="text-base font-semibold">รายละเอียดความเปลี่ยนแปลง</CardTitle>
+              <CardDescription className="text-xs">เรียงตามยอดใช้จ่ายสูงสุดในรอบบิลนี้</CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              {loadingData ? (
+                <div className="p-4 sm:p-5 space-y-3">
+                  {[1, 2, 3, 4].map((i) => (
+                    <Skeleton key={i} className="h-12 w-full" />
+                  ))}
+                </div>
+              ) : analysis.categoryStats.length > 0 ? (
+                <div className="divide-y divide-border/70">
+                  {analysis.categoryStats.slice(0, 8).map((row) => (
+                    <div key={row.category} className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-medium truncate">{row.category}</span>
+                          <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+                            {row.share.toFixed(0)}%
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                            style={{ width: `${Math.min(100, Math.max(0, row.share))}%` }}
+                          />
+                        </div>
+                        <p className="text-[11px] text-muted-foreground tabular-nums">
+                          รอบก่อน {formatBaht(row.last)}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0 space-y-0.5 min-w-[82px]">
+                        <div className="text-sm font-semibold tabular-nums">{formatBaht(row.current)}</div>
+                        {row.diffPercent !== null ? (
+                          <div
+                            className={`text-[11px] font-medium tabular-nums inline-flex items-center justify-end gap-0.5 ${
+                              row.diff > 0
+                                ? "text-rose-600 dark:text-rose-400"
+                                : row.diff < 0
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-muted-foreground"
+                            }`}
+                          >
+                            {row.diff > 0 ? "+" : ""}
+                            {row.diffPercent.toFixed(0)}%
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-muted-foreground">หมวดใหม่</div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-16 text-center text-muted-foreground text-xs">
+                  ยังไม่มีรายการรายจ่ายในรอบบิลนี้
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </section>
       </div>
     </div>
   );

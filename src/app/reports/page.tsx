@@ -196,7 +196,7 @@ export default function Reports() {
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 p-3 sm:p-4 md:p-8 transition-colors font-sans">
-      <div className="max-w-5xl mx-auto space-y-5 md:space-y-6">
+      <div className="w-full space-y-5 md:space-y-6">
         
         <AppHeader
           title="รายงานเชิงลึก"

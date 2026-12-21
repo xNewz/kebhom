@@ -790,7 +790,7 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 transition-colors font-sans">
       {/* Top Bar */}
       <header className="sticky top-0 z-40 w-full border-b border-border bg-card">
-        <div className="max-w-5xl mx-auto flex justify-between items-center px-3 py-2.5 sm:px-4 md:px-8 sm:py-3">
+        <div className="w-full flex justify-between items-center px-3 py-2.5 sm:px-4 md:px-6 sm:py-3">
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 pr-2">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="h-5" />
@@ -831,7 +831,7 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-3 sm:px-4 md:px-8 pt-4 md:pt-6 space-y-5 md:space-y-6">
+      <main className="w-full px-3 sm:px-4 md:px-6 pt-4 md:pt-5 space-y-5 md:space-y-6">
 
         {/* Floating Action Buttons (Mobile) */}
         <div className="md:hidden fixed bottom-4 right-3 z-50 flex flex-col gap-2 items-end">

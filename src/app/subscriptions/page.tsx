@@ -112,7 +112,7 @@ export default function SubscriptionsPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground p-3 sm:p-4 md:p-8 font-sans pb-24 md:pb-10">
-      <div className="max-w-4xl mx-auto space-y-5 sm:space-y-6">
+      <div className="w-full space-y-5 sm:space-y-6">
         
         <AppHeader
           title="รายจ่ายประจำ"
