@@ -1,13 +1,32 @@
 import Foundation
 import SwiftUI
+import ActivityKit
+
+struct KebhomActivityAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable {
+        var dailyRemaining: Double
+        var dailyBudget: Double
+        var spentToday: Double
+        var balance: Double
+        var hasBudget: Bool
+        var hidden: Bool
+        var updatedAt: Date
+    }
+
+    var title: String = "Kebhom"
+}
 
 enum Store {
     static let prefs = UserDefaults(suiteName: "group.th.kebhom.widget")!
     static var site: String { prefs.string(forKey: "site") ?? "" }
     static var key: String { prefs.string(forKey: "key") ?? "" }
     static var visible: Bool { prefs.bool(forKey: "visible") }
+    static var liveActivityEnabled: Bool {
+        if prefs.object(forKey: "liveActivityEnabled") == nil { return true }
+        return prefs.bool(forKey: "liveActivityEnabled")
+    }
     static func clear() {
-        for field in ["site", "key", "visible"] { prefs.removeObject(forKey: field) }
+        for field in ["site", "key", "visible", "liveActivityEnabled"] { prefs.removeObject(forKey: field) }
     }
 }
 

@@ -17,5 +17,14 @@
 	<string>ใช้กล้องเพื่อสแกนสลิปโอนเงินใน Kebhom</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>เข้าถึงรูปภาพเพื่อเลือกสลิปโอนเงินใน Kebhom</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 </dict>
 </plist>

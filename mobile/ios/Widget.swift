@@ -1,5 +1,6 @@
 import SwiftUI
 import WidgetKit
+import ActivityKit
 
 enum LoadState {
     case unpaired, hidden, reauth, failed, loaded
@@ -601,6 +602,200 @@ struct QuickActionsWidget: Widget {
     }
 }
 
+// MARK: - 5. Dynamic Island & Lock Screen Live Activity
+
+private func compactBaht(_ value: Double) -> String {
+    if value >= 1_000_000 {
+        return String(format: "%.1fM", value / 1_000_000)
+    } else if value >= 10_000 {
+        return String(format: "%.1fk", value / 1_000)
+    } else {
+        return value.formatted(.number.precision(.fractionLength(0)))
+    }
+}
+
+struct KebhomLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: KebhomActivityAttributes.self) { context in
+            let state = context.state
+            let isOver = state.hasBudget && state.dailyRemaining < 0
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    KebhomLogo(size: 24)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Kebhom")
+                            .font(.caption.bold())
+                            .foregroundStyle(.white)
+                        Text(state.hasBudget ? (isOver ? "เกินงบวันนี้" : "งบรายวันวันนี้") : "ยอดคงเหลือ")
+                            .font(.caption2)
+                            .foregroundStyle(isOver ? KebhomTheme.over : KebhomTheme.mint)
+                    }
+                    Spacer()
+                    if state.hidden {
+                        Text("฿ ••••••")
+                            .font(.title3.bold())
+                            .foregroundStyle(.white)
+                    } else if state.hasBudget {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text((isOver ? "-" : "") + baht(abs(state.dailyRemaining)))
+                                .font(.title3.bold().monospacedDigit())
+                                .foregroundStyle(isOver ? KebhomTheme.over : .white)
+                            Text("งบ/วัน " + baht(state.dailyBudget))
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.68))
+                        }
+                    } else {
+                        Text(baht(state.balance, decimals: 2))
+                            .font(.title3.bold().monospacedDigit())
+                            .foregroundStyle(.white)
+                    }
+                }
+
+                if state.hasBudget && !state.hidden {
+                    BudgetProgressBar(spent: state.spentToday, limit: state.dailyBudget, isOver: isOver)
+                    HStack {
+                        Text("ใช้ไปวันนี้ " + baht(state.spentToday))
+                        Spacer()
+                        Text("คงเหลือรวม " + baht(state.balance))
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.75))
+                }
+
+                HStack(spacing: 8) {
+                    if let addURL = URL(string: "kebhom://add") {
+                        Link(destination: addURL) {
+                            Label("เพิ่มรายการ", systemImage: "plus.circle.fill")
+                                .font(.caption.bold())
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                                .background(KebhomTheme.mint.opacity(0.22), in: Capsule())
+                                .foregroundStyle(KebhomTheme.mint)
+                        }
+                    }
+                    if let scanURL = URL(string: "kebhom://scan") {
+                        Link(destination: scanURL) {
+                            Label("สแกนสลิป", systemImage: "doc.viewfinder")
+                                .font(.caption.bold())
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                                .background(.white.opacity(0.12), in: Capsule())
+                                .foregroundStyle(.white)
+                        }
+                    }
+                }
+            }
+            .padding(14)
+            .activityBackgroundTint(Color(red: 0.02, green: 0.14, blue: 0.11).opacity(0.94))
+            .activitySystemActionForegroundColor(KebhomTheme.mint)
+        } dynamicIsland: { context in
+            let state = context.state
+            let isOver = state.hasBudget && state.dailyRemaining < 0
+
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    HStack(spacing: 6) {
+                        KebhomLogo(size: 24)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Kebhom")
+                                .font(.caption.bold())
+                                .foregroundStyle(.white)
+                            Text(state.hasBudget ? (isOver ? "เกินงบวันนี้" : "งบวันนี้เหลือ") : "ยอดคงเหลือ")
+                                .font(.caption2)
+                                .foregroundStyle(isOver ? KebhomTheme.over : KebhomTheme.mint)
+                        }
+                    }
+                }
+
+                DynamicIslandExpandedRegion(.trailing) {
+                    if state.hidden {
+                        Text("฿ •••")
+                            .font(.headline.bold())
+                            .foregroundStyle(.white)
+                    } else if state.hasBudget {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text((isOver ? "-" : "") + baht(abs(state.dailyRemaining)))
+                                .font(.headline.bold().monospacedDigit())
+                                .foregroundStyle(isOver ? KebhomTheme.over : .white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                            Text("งบ/วัน " + baht(state.dailyBudget))
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.65))
+                                .lineLimit(1)
+                        }
+                    } else {
+                        Text(baht(state.balance))
+                            .font(.headline.bold().monospacedDigit())
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                    }
+                }
+
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(spacing: 8) {
+                        if state.hasBudget && !state.hidden {
+                            BudgetProgressBar(spent: state.spentToday, limit: state.dailyBudget, isOver: isOver)
+                            HStack {
+                                Text("ใช้ไป " + baht(state.spentToday))
+                                Spacer()
+                                Text("รวม " + baht(state.balance))
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.72))
+                        }
+
+                        HStack(spacing: 8) {
+                            if let addURL = URL(string: "kebhom://add") {
+                                Link(destination: addURL) {
+                                    Label("เพิ่มรายการ", systemImage: "plus.circle.fill")
+                                        .font(.caption2.bold())
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 6)
+                                        .background(KebhomTheme.mint.opacity(0.22), in: Capsule())
+                                        .foregroundStyle(KebhomTheme.mint)
+                                }
+                            }
+                            if let scanURL = URL(string: "kebhom://scan") {
+                                Link(destination: scanURL) {
+                                    Label("สแกนสลิป", systemImage: "doc.viewfinder")
+                                        .font(.caption2.bold())
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 6)
+                                        .background(.white.opacity(0.12), in: Capsule())
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.top, 2)
+                }
+            } compactLeading: {
+                KebhomLogo(size: 18)
+            } compactTrailing: {
+                if state.hidden {
+                    Text("฿•••")
+                        .font(.caption2.bold())
+                        .foregroundStyle(KebhomTheme.mint)
+                } else if state.hasBudget {
+                    Text((isOver ? "-" : "") + "฿" + compactBaht(abs(state.dailyRemaining)))
+                        .font(.caption2.bold().monospacedDigit())
+                        .foregroundStyle(isOver ? KebhomTheme.over : KebhomTheme.mint)
+                } else {
+                    Text("฿" + compactBaht(state.balance))
+                        .font(.caption2.bold().monospacedDigit())
+                        .foregroundStyle(KebhomTheme.mint)
+                }
+            } minimal: {
+                KebhomLogo(size: 18)
+            }
+            .widgetURL(URL(string: "kebhom://add"))
+            .keylineTint(isOver ? KebhomTheme.over : KebhomTheme.mint)
+        }
+    }
+}
+
 // MARK: - Widget Bundle
 
 @main
@@ -610,5 +805,6 @@ struct KebhomWidgets: WidgetBundle {
         OverviewWidget()
         BalanceWidget()
         QuickActionsWidget()
+        KebhomLiveActivity()
     }
 }

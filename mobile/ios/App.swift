@@ -2,10 +2,12 @@ import SwiftUI
 import WebKit
 import WidgetKit
 import UIKit
+import ActivityKit
 
 @main struct Kebhom: App {
     @StateObject private var controller = WebAppController()
     @AppStorage("visible", store: Store.prefs) private var visible = true
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -19,6 +21,11 @@ import UIKit
             .tint(KebhomTheme.mint)
             .onOpenURL { url in
                 controller.handleDeepLink(url)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    Task { await controller.syncLiveActivity() }
+                }
             }
             .sheet(isPresented: $controller.showWidgetSettings) {
                 WidgetSettingsSheet(controller: controller, visible: $visible)
@@ -34,12 +41,12 @@ struct MainWebView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color(red: 0.02, green: 0.10, blue: 0.08).ignoresSafeArea()
+            controller.topBarColor.ignoresSafeArea()
 
             KebhomWebViewRepresentable(controller: controller)
                 .ignoresSafeArea(.container, edges: .bottom)
 
-            if controller.isLoading {
+            if controller.isLoading && !controller.showSplash {
                 ProgressView()
                     .progressViewStyle(.linear)
                     .tint(KebhomTheme.mint)
@@ -71,6 +78,12 @@ struct MainWebView: View {
                 .background(Color(red: 0.02, green: 0.12, blue: 0.10))
             }
 
+            if controller.showSplash && controller.loadError == nil {
+                SplashLoadingView()
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
+
             if let toast = controller.statusToast {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(KebhomTheme.mint)
@@ -82,6 +95,58 @@ struct MainWebView: View {
                 .overlay(Capsule().stroke(KebhomTheme.mint.opacity(0.4), lineWidth: 1))
                 .padding(.top, 12)
                 .transition(.move(edge: .top).combined(with: .opacity))
+                .zIndex(20)
+            }
+        }
+        .preferredColorScheme(controller.showSplash ? .dark : (controller.isDarkTheme ? .dark : .light))
+        .animation(.easeOut(duration: 0.35), value: controller.showSplash)
+    }
+}
+
+struct SplashLoadingView: View {
+    @State private var appeared = false
+    @State private var pulse = false
+
+    var body: some View {
+        ZStack {
+            KebhomTheme.widgetBackground.ignoresSafeArea()
+
+            VStack(spacing: 20) {
+                ZStack {
+                    Circle()
+                        .fill(KebhomTheme.mint.opacity(pulse ? 0.22 : 0.08))
+                        .frame(width: 136, height: 136)
+                        .blur(radius: 18)
+                        .scaleEffect(pulse ? 1.08 : 0.92)
+
+                    KebhomLogo(size: 88)
+                        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+                        .scaleEffect(appeared ? 1.0 : 0.86)
+                        .opacity(appeared ? 1.0 : 0.0)
+                }
+
+                VStack(spacing: 6) {
+                    Text("Kebhom")
+                        .font(.title.bold())
+                        .foregroundStyle(.white)
+                    Text("กำลังโหลดข้อมูลการเงิน...")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.72))
+                }
+                .opacity(appeared ? 1.0 : 0.0)
+
+                ProgressView()
+                    .tint(KebhomTheme.mint)
+                    .scaleEffect(1.1)
+                    .padding(.top, 6)
+            }
+        }
+        .onAppear {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.75)) {
+                appeared = true
+            }
+            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
+                pulse = true
             }
         }
     }
@@ -212,18 +277,36 @@ struct WidgetSettingsSheet: View {
                             }
                             .onChange(of: visible) { _, _ in
                                 WidgetCenter.shared.reloadAllTimelines()
+                                Task { await controller.syncLiveActivity() }
+                            }
+
+                            Divider().overlay(.white.opacity(0.12))
+
+                            Toggle(isOn: Binding(
+                                get: { controller.liveActivityEnabled },
+                                set: { controller.setLiveActivityEnabled($0) }
+                            )) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("แสดงงบวันนี้บน Dynamic Island")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.white)
+                                    Text("กดค้างที่ Dynamic Island เพื่อดูงบและกดเพิ่มรายการด่วน")
+                                        .font(.caption2)
+                                        .foregroundStyle(.white.opacity(0.65))
+                                }
                             }
 
                             Divider().overlay(.white.opacity(0.12))
 
                             Button {
                                 WidgetCenter.shared.reloadAllTimelines()
-                                controller.showToast("รีเฟรชวิดเจ็ตแล้ว")
+                                Task { await controller.syncLiveActivity(forceStart: controller.liveActivityEnabled) }
+                                controller.showToast("รีเฟรชวิดเจ็ตและ Dynamic Island แล้ว")
                                 dismiss()
                             } label: {
                                 HStack {
                                     Image(systemName: "arrow.clockwise")
-                                    Text("รีเฟรชวิดเจ็ตทั้งหมด").fontWeight(.semibold)
+                                    Text("รีเฟรชวิดเจ็ต & Dynamic Island").fontWeight(.semibold)
                                     Spacer()
                                 }
                                 .padding(.vertical, 4)
@@ -353,6 +436,44 @@ struct KebhomWebViewRepresentable: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.userContentController.add(controller, name: "kebhom")
 
+        let themeScript = WKUserScript(
+            source: #"""
+            (function() {
+              function syncTheme() {
+                try {
+                  var header = document.querySelector('header');
+                  var bg = header ? getComputedStyle(header).backgroundColor : '';
+                  if (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') {
+                    bg = getComputedStyle(document.body).backgroundColor;
+                  }
+                  if (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') {
+                    bg = getComputedStyle(document.documentElement).backgroundColor;
+                  }
+                  var m = bg && bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+                  if (m && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.kebhom) {
+                    var r = parseInt(m[1], 10), g = parseInt(m[2], 10), b = parseInt(m[3], 10);
+                    var lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                    window.webkit.messageHandlers.kebhom.postMessage({
+                      type: 'theme', r: r / 255, g: g / 255, b: b / 255, isDark: lum < 0.5
+                    });
+                  }
+                } catch (e) {}
+              }
+              if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', syncTheme);
+              } else {
+                syncTheme();
+              }
+              window.addEventListener('load', syncTheme);
+              var obs = new MutationObserver(function() { requestAnimationFrame(syncTheme); });
+              obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+            })();
+            """#,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true
+        )
+        config.userContentController.addUserScript(themeScript)
+
         if Store.key.isEmpty {
             let script = WKUserScript(
                 source: "window.__kebhomNeedsPair = true;",
@@ -367,8 +488,9 @@ struct KebhomWebViewRepresentable: UIViewRepresentable {
         webView.uiDelegate = controller
         webView.allowsBackForwardNavigationGestures = true
         webView.isOpaque = false
-        webView.backgroundColor = UIColor(red: 0.02, green: 0.10, blue: 0.08, alpha: 1)
-        webView.scrollView.backgroundColor = UIColor(red: 0.02, green: 0.10, blue: 0.08, alpha: 1)
+        let defaultBg = UIColor(red: 0.09, green: 0.09, blue: 0.095, alpha: 1)
+        webView.backgroundColor = defaultBg
+        webView.scrollView.backgroundColor = defaultBg
 
         let refresh = UIRefreshControl()
         refresh.tintColor = UIColor(red: 0.44, green: 0.91, blue: 0.72, alpha: 1)
@@ -389,9 +511,13 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
     @Published var site: String = Store.site
     @Published var isPaired: Bool = !Store.key.isEmpty
     @Published var isLoading: Bool = false
+    @Published var showSplash: Bool = !Store.site.isEmpty
     @Published var loadError: String?
     @Published var showWidgetSettings: Bool = false
     @Published var statusToast: String?
+    @Published var topBarColor: Color = Color(red: 0.09, green: 0.09, blue: 0.095)
+    @Published var isDarkTheme: Bool = true
+    @Published var liveActivityEnabled: Bool = Store.liveActivityEnabled
 
     weak var webView: WKWebView?
     private var pendingAction: String?
@@ -401,6 +527,19 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
         super.init()
         if Store.prefs.object(forKey: "visible") == nil {
             Store.prefs.set(true, forKey: "visible")
+        }
+        if showSplash {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6.0) { [weak self] in
+                self?.dismissSplash()
+            }
+        }
+    }
+
+    private func dismissSplash() {
+        if showSplash {
+            withAnimation(.easeOut(duration: 0.35)) {
+                showSplash = false
+            }
         }
     }
 
@@ -527,6 +666,17 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
               let type = body["type"] as? String else { return }
 
         switch type {
+        case "theme":
+            if let r = body["r"] as? Double, let g = body["g"] as? Double, let b = body["b"] as? Double {
+                let dark = (body["isDark"] as? Bool) ?? true
+                DispatchQueue.main.async {
+                    self.topBarColor = Color(red: r, green: g, blue: b)
+                    self.isDarkTheme = dark
+                    let uiColor = UIColor(red: r, green: g, blue: b, alpha: 1)
+                    self.webView?.backgroundColor = uiColor
+                    self.webView?.scrollView.backgroundColor = uiColor
+                }
+            }
         case "startAuth":
             startNativeGoogleAuth()
         case "pair":
@@ -535,10 +685,80 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
             }
         case "refreshWidgets":
             WidgetCenter.shared.reloadAllTimelines()
+            Task { await self.syncLiveActivity() }
         case "openWidgetSettings":
             DispatchQueue.main.async { self.showWidgetSettings = true }
         default:
             break
+        }
+    }
+
+    // MARK: - Dynamic Island / Live Activity
+
+    func setLiveActivityEnabled(_ enabled: Bool) {
+        Store.prefs.set(enabled, forKey: "liveActivityEnabled")
+        liveActivityEnabled = enabled
+        if enabled {
+            Task {
+                await syncLiveActivity(forceStart: true)
+                showToast("เปิด Dynamic Island แล้ว")
+            }
+        } else {
+            Task {
+                await stopLiveActivity()
+                showToast("ปิด Dynamic Island แล้ว")
+            }
+        }
+    }
+
+    func syncLiveActivity(forceStart: Bool = false) async {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let currentSite = Store.site
+        let currentKey = Store.key
+        guard !currentSite.isEmpty, !currentKey.isEmpty else { return }
+
+        let existing = Activity<KebhomActivityAttributes>.activities
+        guard forceStart || Store.liveActivityEnabled || !existing.isEmpty else { return }
+
+        do {
+            let data = try await API.call(currentSite, "balance", currentKey)
+            let balance = Double(data.balance ?? "") ?? 0
+            let dailyBudget = Double(data.dailyBudget ?? "") ?? 0
+            let dailyRemaining = Double(data.dailyRemaining ?? "") ?? 0
+            let spentToday = Double(data.spentToday ?? "") ?? 0
+            let monthlyBudget = Double(data.monthlyBudget ?? "") ?? 0
+
+            let state = KebhomActivityAttributes.ContentState(
+                dailyRemaining: dailyRemaining,
+                dailyBudget: dailyBudget,
+                spentToday: spentToday,
+                balance: balance,
+                hasBudget: monthlyBudget > 0,
+                hidden: !Store.visible,
+                updatedAt: Date()
+            )
+            let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(3600))
+
+            if let first = existing.first {
+                await first.update(content)
+                for extra in existing.dropFirst() {
+                    await extra.end(nil, dismissalPolicy: .immediate)
+                }
+            } else if forceStart || Store.liveActivityEnabled {
+                _ = try Activity.request(
+                    attributes: KebhomActivityAttributes(),
+                    content: content,
+                    pushType: nil
+                )
+            }
+        } catch {
+            // Ignore transient network or Live Activity errors
+        }
+    }
+
+    func stopLiveActivity() async {
+        for activity in Activity<KebhomActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
         }
     }
 
@@ -564,6 +784,7 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
                 WidgetCenter.shared.reloadAllTimelines()
                 if notify { self.showToast("เชื่อมวิดเจ็ตอัตโนมัติแล้ว") }
             }
+            await syncLiveActivity()
         } catch {
             // Silently ignore; user can re-sync from Widget Settings
         }
@@ -581,6 +802,7 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         DispatchQueue.main.async {
             self.isLoading = false
+            self.dismissSplash()
             if let token = self.pendingAuthToken {
                 self.pendingAuthToken = nil
                 self.completeWebAuth(token)
@@ -593,6 +815,7 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
         if nsError.code == NSURLErrorCancelled { return }
         DispatchQueue.main.async {
             self.isLoading = false
+            self.dismissSplash()
             self.loadError = error.localizedDescription
         }
     }
