@@ -108,6 +108,70 @@ export const EXTENDED_BANK_LISTS: Record<string, any> = {
     symbol: "CUSTOM_WALLET_1",
     icon: "https://play-lh.googleusercontent.com/P55R06USyrtExssiU1Arb88uToqB8LUYMCl-7XqohLp2norQTRdDdppliIE3n5iwQmM20J6iOWGQGzxMdTuG",
     color: "#4f46e5"
+  },
+  LINEBK: {
+    name: "LINE BK",
+    fullname: "LINE BK (กสิกรไลน์)",
+    nameEN: "LINE BK",
+    symbol: "LINEBK",
+    icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/05/ba/d6/05bad62f-35d7-1f7b-d03c-16caa11b98ea/basic_default-0-0-1x_U007epad-0-6-0-0-sRGB-0-85-220.png/100x100bb.jpg",
+    color: "#06c755"
+  },
+  MAKE: {
+    name: "MAKE by KBank",
+    fullname: "MAKE by KBank",
+    nameEN: "MAKE by KBank",
+    symbol: "MAKE",
+    icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b7/16/14/b7161465-c44d-331a-6812-f165353fbea5/AppIcon-0-0-1x_U007emarketing-0-7-0-P3-85-220.png/100x100bb.jpg",
+    color: "#00a950"
+  },
+  DIME: {
+    name: "Dime!",
+    fullname: "Dime! by KKP",
+    nameEN: "Dime!",
+    symbol: "DIME",
+    icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e2/36/61/e236612e-2546-2eac-95cb-1e118739aef6/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.jpg",
+    color: "#2dd4bf"
+  },
+  KEPT: {
+    name: "Kept by krungsri",
+    fullname: "Kept by krungsri",
+    nameEN: "Kept by krungsri",
+    symbol: "KEPT",
+    icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/e9/20/99/e9209940-6c92-8869-2b72-a5b9f1f3419c/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.jpg",
+    color: "#ffc700"
+  },
+  SHOPEEPAY: {
+    name: "ShopeePay",
+    fullname: "ช้อปปี้เพย์",
+    nameEN: "ShopeePay",
+    symbol: "SHOPEEPAY",
+    icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/86/d6/e8/86d6e894-ee1b-e5cc-372f-16e6a1516bda/AppIcon-1x_U007ephone-0-1-0-85-220-0.png/100x100bb.jpg",
+    color: "#ee4d2d"
+  },
+  YOUTRIP: {
+    name: "YouTrip",
+    fullname: "YouTrip by KBank",
+    nameEN: "YouTrip",
+    symbol: "YOUTRIP",
+    icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/c6/54/f7/c654f785-8d9c-2a92-240c-30ba4deb0c8d/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/100x100bb.jpg",
+    color: "#5e35b1"
+  },
+  KTC: {
+    name: "KTC",
+    fullname: "บัตรเครดิต KTC",
+    nameEN: "KTC",
+    symbol: "KTC",
+    icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/b7/34/41/b734417d-8db1-38b9-d79b-240fea3b050f/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.jpg",
+    color: "#c8102e"
+  },
+  UCHOOSE: {
+    name: "UCHOOSE",
+    fullname: "บัตรเครดิตกรุงศรี / First Choice",
+    nameEN: "UCHOOSE",
+    symbol: "UCHOOSE",
+    icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/68/2d/83/682d83a8-dcf4-9edd-75ec-053bf026dfdc/AppIconRainbow-0-0-1x_U007emarketing-0-6-0-sRGB-85-220.png/100x100bb.jpg",
+    color: "#f59e0b"
   }
 };
 
