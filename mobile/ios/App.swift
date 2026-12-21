@@ -1,7 +1,6 @@
 import SwiftUI
 import WebKit
 import WidgetKit
-import AuthenticationServices
 import UIKit
 
 @main struct Kebhom: App {
@@ -386,7 +385,7 @@ struct KebhomWebViewRepresentable: UIViewRepresentable {
 
 // MARK: - WebAppController
 
-final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, ASWebAuthenticationPresentationContextProviding {
+final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     @Published var site: String = Store.site
     @Published var isPaired: Bool = !Store.key.isEmpty
     @Published var isLoading: Bool = false
@@ -396,7 +395,7 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
 
     weak var webView: WKWebView?
     private var pendingAction: String?
-    private var authSession: ASWebAuthenticationSession?
+    private var pendingAuthToken: String?
 
     override init() {
         super.init()
@@ -443,6 +442,10 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
     func handleDeepLink(_ url: URL) {
         guard url.scheme == "kebhom" else { return }
         let host = url.host ?? ""
+        if host == "auth" {
+            handleAuthCallback(url)
+            return
+        }
         if host == "settings" {
             showWidgetSettings = true
             return
@@ -457,6 +460,41 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
                 }
             } else {
                 pendingAction = host
+            }
+        }
+    }
+
+    private func handleAuthCallback(_ callbackURL: URL) {
+        let fragment = callbackURL.fragment ?? ""
+        var params: [String: String] = [:]
+        for pair in fragment.split(separator: "&") {
+            let kv = pair.split(separator: "=", maxSplits: 1)
+            if kv.count == 2,
+               let k = String(kv[0]).removingPercentEncoding,
+               let v = String(kv[1]).removingPercentEncoding {
+                params[k] = v
+            }
+        }
+        if let code = params["code"] {
+            Task { await pairWidget(origin: site, code: code, notify: true) }
+        }
+        if let token = params["token"] {
+            completeWebAuth(token)
+        }
+    }
+
+    private func completeWebAuth(_ token: String) {
+        DispatchQueue.main.async {
+            guard let encoded = try? JSONEncoder().encode(token),
+                  let literal = String(data: encoded, encoding: .utf8) else { return }
+            let js = "if (window.__kebhomCompleteAuth) { window.__kebhomCompleteAuth(\(literal)); true; } else { false; }"
+            self.webView?.evaluateJavaScript(js) { [weak self] result, _ in
+                if (result as? Bool) != true {
+                    self?.pendingAuthToken = token
+                    if let self, let url = URL(string: self.site + "/login") {
+                        self.webView?.load(URLRequest(url: url))
+                    }
+                }
             }
         }
     }
@@ -504,45 +542,13 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
         }
     }
 
-    // MARK: - ASWebAuthenticationSession (Google Sign-In -> Custom Token + Auto Pair)
+    // MARK: - System Safari Google Sign-In (avoids WKWebView/ASWebAuth sessionStorage partitioning)
 
     private func startNativeGoogleAuth() {
         guard let url = URL(string: site + "/login?native=1") else { return }
-        let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "kebhom") { [weak self] callbackURL, _ in
-            guard let self, let callbackURL else { return }
-            let fragment = callbackURL.fragment ?? ""
-            var params: [String: String] = [:]
-            for pair in fragment.split(separator: "&") {
-                let kv = pair.split(separator: "=", maxSplits: 1)
-                if kv.count == 2,
-                   let k = String(kv[0]).removingPercentEncoding,
-                   let v = String(kv[1]).removingPercentEncoding {
-                    params[k] = v
-                }
-            }
-            if let code = params["code"] {
-                Task { await self.pairWidget(origin: self.site, code: code, notify: true) }
-            }
-            if let token = params["token"] {
-                DispatchQueue.main.async {
-                    if let encoded = try? JSONEncoder().encode(token),
-                       let literal = String(data: encoded, encoding: .utf8) {
-                        self.webView?.evaluateJavaScript("window.__kebhomCompleteAuth && window.__kebhomCompleteAuth(\(literal));")
-                    }
-                }
-            }
+        DispatchQueue.main.async {
+            UIApplication.shared.open(url)
         }
-        session.presentationContextProvider = self
-        session.prefersEphemeralWebBrowserSession = false
-        authSession = session
-        session.start()
-    }
-
-    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        let scene = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first
-        return scene?.windows.first(where: \.isKeyWindow) ?? ASPresentationAnchor()
     }
 
     private func pairWidget(origin: String, code: String, notify: Bool) async {
@@ -575,6 +581,10 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         DispatchQueue.main.async {
             self.isLoading = false
+            if let token = self.pendingAuthToken {
+                self.pendingAuthToken = nil
+                self.completeWebAuth(token)
+            }
         }
     }
 
