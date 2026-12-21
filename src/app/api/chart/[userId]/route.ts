@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import QuickChart from 'quickchart-js';
 import { isLendingTransaction } from '@/types';
+import { getBangkokDateParts } from '@/lib/bangkokDate';
 
 export async function GET(
   request: Request,
@@ -19,9 +20,9 @@ export async function GET(
     const adminDb = getAdminDb();
     
     // Parse query params for month/year if provided
-    const now = new Date();
-    const month = parseInt(url.searchParams.get('month') || now.getMonth().toString());
-    const year = parseInt(url.searchParams.get('year') || now.getFullYear().toString());
+    const nowBkk = getBangkokDateParts(new Date());
+    const month = parseInt(url.searchParams.get('month') || nowBkk.month.toString());
+    const year = parseInt(url.searchParams.get('year') || nowBkk.year.toString());
 
     // Fetch transactions
     const txsSnap = await adminDb.collection('transactions').where('userId', '==', userId).get();
@@ -35,9 +36,9 @@ export async function GET(
       const tx = doc.data();
       if (tx.type === 'transfer' || isLendingTransaction(tx as any)) return;
       
-      const d = new Date(tx.date);
-      if (d.getMonth() === month && d.getFullYear() === year) {
-        const dayIdx = d.getDate() - 1;
+      const p = getBangkokDateParts(tx.date);
+      if (p.month === month && p.year === year) {
+        const dayIdx = p.day - 1;
         if (tx.type === 'income') {
           incomeData[dayIdx] += tx.amount;
         } else {

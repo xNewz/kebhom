@@ -9,6 +9,7 @@ import {
   pushLineMessages,
   type LineAlertItem,
 } from "@/lib/lineMessaging";
+import { getBangkokDateParts } from "@/lib/bangkokDate";
 
 export const dynamic = "force-dynamic";
 
@@ -16,20 +17,7 @@ function envValue(value?: string): string | undefined {
   return value?.trim().replace(/^(['"])([\s\S]*)\1$/, "$2").trim() || undefined;
 }
 
-function getBangkokDateParts(date: Date) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Bangkok",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
 
-  return {
-    year: Number(parts.find((p) => p.type === "year")?.value),
-    month: Number(parts.find((p) => p.type === "month")?.value) - 1,
-    day: Number(parts.find((p) => p.type === "day")?.value),
-  };
-}
 
 function getCurrentCycleRange(year: number, month: number, day: number, paydayDate: number) {
   const todayLocal = new Date(year, month, day);
@@ -134,7 +122,8 @@ export async function POST(request: Request) {
     txsSnap.forEach((docSnap) => {
       const tx = docSnap.data() as Transaction;
       if (isLendingExpense(tx)) return;
-      const p = getBangkokDateParts(new Date(tx.date));
+      const p = getBangkokDateParts(tx.date);
+      if (Number.isNaN(p.year)) return;
       const d = new Date(p.year, p.month, p.day);
       if (d < cycleStart || d > cycleEnd) return;
       totalExpense += tx.amount;

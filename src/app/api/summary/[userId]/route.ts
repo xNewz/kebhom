@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { isLendingExpense, isLendingIncome } from '@/types';
 import { getLendingIncomeExcessMap } from '@/lib/lendingIncome';
+import { getBangkokDateParts } from '@/lib/bangkokDate';
 
 export async function GET(
   request: Request,
@@ -36,11 +37,12 @@ export async function GET(
     const allTimeExpense = transactions.filter((t: any) => t.type === 'expense').reduce((sum, t: any) => sum + t.amount, 0);
     const overallBalance = totalInitial + allTimeIncome - allTimeExpense;
 
-    // Cycle and budget calculations (matching web)
+    // Cycle and budget calculations (anchored to Asia/Bangkok)
     const paydayDate = settings?.paydayDate || 1;
-    const now = new Date();
-    const selectedYear = now.getFullYear();
-    const selectedMonth = now.getMonth();
+    const nowBkk = getBangkokDateParts(new Date());
+    const now = new Date(nowBkk.year, nowBkk.month, nowBkk.day);
+    const selectedYear = nowBkk.year;
+    const selectedMonth = nowBkk.month;
     const monthOffset = paydayDate > 15 ? -1 : 0;
     
     const cycleStartDate = new Date(selectedYear, selectedMonth + monthOffset, paydayDate);
@@ -48,7 +50,9 @@ export async function GET(
     cycleEndDate.setHours(23, 59, 59, 999);
     
     const currentCycleTxs = transactions.filter((t: any) => {
-      const d = new Date(t.date);
+      const p = getBangkokDateParts(t.date);
+      if (Number.isNaN(p.year)) return false;
+      const d = new Date(p.year, p.month, p.day);
       return d >= cycleStartDate && d <= cycleEndDate;
     });
 
@@ -71,8 +75,8 @@ export async function GET(
       ? currentCycleTxs
           .filter((t: any) => {
             if (t.type !== 'expense' || isLendingExpense(t)) return false;
-            const d = new Date(t.date);
-            return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+            const p = getBangkokDateParts(t.date);
+            return p.year === nowBkk.year && p.month === nowBkk.month && p.day === nowBkk.day;
           })
           .reduce((acc, t: any) => acc + t.amount, 0)
       : 0;

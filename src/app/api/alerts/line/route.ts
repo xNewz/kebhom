@@ -16,6 +16,7 @@ import {
   type LineAlertItem,
 } from "@/lib/lineMessaging";
 import { decryptSecret } from "@/lib/secretCrypto";
+import { getBangkokDateParts } from "@/lib/bangkokDate";
 
 export const dynamic = "force-dynamic";
 
@@ -38,19 +39,7 @@ function envValue(value?: string): string | undefined {
   return value?.trim().replace(/^(['"])([\s\S]*)\1$/, "$2").trim() || undefined;
 }
 
-function getBangkokDateParts(date: Date) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Bangkok",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
 
-  const year = Number(parts.find((p) => p.type === "year")?.value);
-  const month = Number(parts.find((p) => p.type === "month")?.value) - 1; // 0-indexed
-  const day = Number(parts.find((p) => p.type === "day")?.value);
-  return { year, month, day };
-}
 
 function formatThaiShort(year: number, month: number, day: number): string {
   return `${day} ${THAI_MONTHS_SHORT[month]} ${year + 543}`;
@@ -221,7 +210,8 @@ async function handleAlertRequest(request: Request) {
     );
 
     const currentCycleTxs = transactions.filter((t) => {
-      const p = getBangkokDateParts(new Date(t.date));
+      const p = getBangkokDateParts(t.date);
+      if (Number.isNaN(p.year)) return false;
       const txLocal = new Date(p.year, p.month, p.day);
       return txLocal >= cycleStartDate && txLocal <= cycleEndDate;
     });
@@ -241,7 +231,7 @@ async function handleAlertRequest(request: Request) {
     const spentToday = currentCycleTxs
       .filter((t) => {
         if (t.type !== "expense" || isLendingExpense(t)) return false;
-        const p = getBangkokDateParts(new Date(t.date));
+        const p = getBangkokDateParts(t.date);
         return p.year === nowBkk.year && p.month === nowBkk.month && p.day === nowBkk.day;
       })
       .reduce((sum, t) => sum + t.amount, 0);
@@ -436,7 +426,7 @@ async function handleAlertRequest(request: Request) {
 
         currentCycleTxs.forEach((t) => {
           if (t.type === "transfer") return;
-          const p = getBangkokDateParts(new Date(t.date));
+          const p = getBangkokDateParts(t.date);
           const idx = dayIndexByKey.get(`${p.year}-${p.month}-${p.day}`);
           if (idx === undefined) return;
           if (t.type === "income") {

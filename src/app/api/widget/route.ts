@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { getAuth } from "firebase-admin/auth";
 import { AggregateField, Timestamp } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebaseAdmin";
+import { parseBangkokDate } from "@/lib/bangkokDate";
 
 // Same single-owner boundary as firestore.rules. Admin SDK bypasses rules.
 const owner = "aWBhtKFUOiMG2hnm4AgFhkA1BWI3";
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
       const tx = doc.data() as { amount?: number; type?: string; category?: string; date?: string; isForgiven?: boolean };
       if (tx.type !== "expense") continue;
       if (tx.category === "ให้ยืม" && !tx.isForgiven) continue;
-      const ms = tx.date ? Date.parse(tx.date) : NaN;
+      const ms = tx.date ? parseBangkokDate(tx.date).getTime() : NaN;
       if (!Number.isFinite(ms) || ms < cycle.start || ms > cycle.end) continue;
       const amt = Number(tx.amount) || 0;
       monthlySpent += amt;
