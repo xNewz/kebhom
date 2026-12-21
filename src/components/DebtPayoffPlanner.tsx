@@ -18,6 +18,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { Calculator, Flame, Snowflake, CheckCircle2, AlertTriangle } from "lucide-react";
+import { HelpTip } from "@/components/HelpTip";
 
 export interface PlannerDebtInput {
   id: string;
@@ -213,7 +214,7 @@ export function DebtPayoffPlanner({ debts }: { debts: PlannerDebtInput[] }) {
           <Calculator className="w-4 h-4 text-primary shrink-0" />
           <div>
             <CardTitle className="text-sm sm:text-base font-semibold">
-              วางแผนปลดหนี้ (Avalanche vs. Snowball)
+              <span className="inline-flex items-center gap-1.5">วางแผนปลดหนี้ (Avalanche vs. Snowball)<HelpTip title="Avalanche vs. Snowball" content="Avalanche โปะหนี้ดอกเบี้ยสูงสุดก่อน (ประหยัดดอกเบี้ยมากที่สุด) ส่วน Snowball โปะหนี้ยอดเล็กสุดก่อน (ปิดก้อนได้เร็ว สร้างกำลังใจ)" align="start" /></span>
             </CardTitle>
             <CardDescription className="text-xs">
               จำลองระยะเวลาปลดหนี้และเปรียบเทียบดอกเบี้ยรวมตามงบผ่อนชำระต่อเดือนของคุณ
@@ -223,7 +224,7 @@ export function DebtPayoffPlanner({ debts }: { debts: PlannerDebtInput[] }) {
 
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-1.5">
-            <Label className="text-xs text-muted-foreground whitespace-nowrap">งบจ่ายหนี้/เดือน</Label>
+            <Label className="text-xs text-muted-foreground whitespace-nowrap inline-flex items-center gap-1">งบจ่ายหนี้/เดือน<HelpTip title="งบจ่ายหนี้ต่อเดือน" content="ยอดเงินรวมทั้งหมดที่คุณพร้อมจ่ายหนี้ต่อเดือน (ต้องไม่น้อยกว่ายอดผ่อนขั้นต่ำรวม) ส่วนที่เกินขั้นต่ำจะถูกนำไปโปะตามกลยุทธ์ที่เลือก" align="end" /></Label>
             <div className="relative w-32">
               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
                 ฿

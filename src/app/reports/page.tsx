@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AppHeader } from "@/components/AppHeader";
+import { HelpTip } from "@/components/HelpTip";
 import { formatThaiDate } from "@/lib/utils";
 import {
   TrendingUp,
@@ -558,7 +559,7 @@ export default function Reports() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">กระแสเงินสดสุทธิ</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">กระแสเงินสดสุทธิ<HelpTip title="กระแสเงินสดสุทธิ" content="ส่วนต่างระหว่างรายรับรวมกับรายจ่ายรวมในช่วงเวลาที่เลือก ค่าเป็นบวกหมายถึงมีเงินเหลือเก็บหรือลงทุนเพิ่ม" align="start" /></span>
                 <Wallet className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (
@@ -586,7 +587,7 @@ export default function Reports() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">อัตราการออม</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">อัตราการออม<HelpTip title="อัตราการออม" content="เปอร์เซ็นต์ของรายรับที่เหลือเก็บหลังหักรายจ่ายทั้งหมดในช่วงเวลาที่เลือก ยิ่งสูงยิ่งช่วยให้ถึงเป้าหมายการเงินเร็วขึ้น" align="end" /></span>
                 <PiggyBank className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (
@@ -641,7 +642,7 @@ export default function Reports() {
                 <div className="flex items-center gap-2">
                   <Layers className="w-4 h-4 text-primary shrink-0" />
                   <div>
-                    <CardTitle className="text-base font-semibold">โครงสร้างรายจ่าย 4 กลุ่ม</CardTitle>
+                    <CardTitle className="text-base font-semibold inline-flex items-center gap-1.5">โครงสร้างรายจ่าย 4 กลุ่ม<HelpTip title="โครงสร้างรายจ่าย 4 กลุ่ม" content="จัดกลุ่มรายจ่ายตามหลัก 50/30/20 ได้แก่ ค่าใช้จ่ายจำเป็น (Needs) ค่าใช้จ่ายตามใจ (Wants) การออม/ลงทุน (Savings) และหนี้สิน (Debt)" align="start" /></CardTitle>
                     <CardDescription className="text-xs">
                       สัดส่วนการจัดสรรรายจ่ายเทียบกับยอดรายจ่ายทั้งหมด
                     </CardDescription>
@@ -733,7 +734,7 @@ export default function Reports() {
                   <BarChart3 className="w-4 h-4 text-primary shrink-0" />
                   <div>
                     <CardTitle className="text-base font-semibold">
-                      แนวโน้มการเงินปี พ.ศ. {selectedYear + 543}
+                      <span className="inline-flex items-center gap-1.5">แนวโน้มการเงินปี พ.ศ. {selectedYear + 543}<HelpTip title="แนวโน้มการเงินรายปี" content="กราฟเปรียบเทียบรายรับ รายจ่าย และเงินออมสุทธิรายเดือนตลอดทั้งปี เพื่อดูฤดูกาลใช้จ่ายและเดือนที่ออมได้มากที่สุด" align="start" /></span>
                     </CardTitle>
                     <CardDescription className="text-xs">
                       {chartView === "income_expense"

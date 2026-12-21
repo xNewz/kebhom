@@ -8,6 +8,7 @@ import { collection, query, where, onSnapshot, doc, setDoc } from "firebase/fire
 import type { Account, Debt, Transaction, UserSettings, AssetItem, AssetCategory } from "@/types";
 import { ASSET_CATEGORIES } from "@/types";
 import { AppHeader } from "@/components/AppHeader";
+import { HelpTip } from "@/components/HelpTip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -429,7 +430,7 @@ export default function NetWorthPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">มูลค่าสุทธิ (Net Worth)</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">มูลค่าสุทธิ (Net Worth)<HelpTip title="มูลค่าสุทธิ (Net Worth)" content="คำนวณจาก เงินสดและสินทรัพย์/พอร์ตการลงทุนรวม − หนี้สินคงเหลือทั้งหมด ใช้ดูฐานะการเงินภาพรวมที่แท้จริงของคุณ" align="start" /></span>
                 <Scale className="w-4 h-4 text-primary" />
               </div>
               {loadingData ? (
@@ -475,7 +476,7 @@ export default function NetWorthPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">พอร์ตการลงทุน / สินทรัพย์</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">พอร์ตการลงทุน / สินทรัพย์<HelpTip title="พอร์ตการลงทุน / สินทรัพย์" content="มูลค่ารวมของเงินสดในบัญชี กองทุน หุ้น ทองคำ คริปโต และทรัพย์สินอื่น ๆ ที่คุณบันทึกไว้" align="center" /></span>
                 <Briefcase className="w-4 h-4 text-blue-500" />
               </div>
               {loadingData ? (
@@ -506,7 +507,7 @@ export default function NetWorthPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">หนี้สินคงเหลือรวม</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">หนี้สินคงเหลือรวม<HelpTip title="หนี้สินคงเหลือรวม" content="ยอดเงินต้นคงเหลือทั้งหมดจากหน้าจัดการหนี้สิน เช่น บัตรเครดิต สินเชื่อบ้าน หรือสินเชื่อรถ" align="end" /></span>
                 <CreditCard className="w-4 h-4 text-rose-500" />
               </div>
               {loadingData ? (
@@ -536,7 +537,7 @@ export default function NetWorthPage() {
           <Card className="shadow-none xl:col-span-7">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <CardTitle className="text-sm sm:text-base font-semibold">
-                แนวโน้มมูลค่าสุทธิ (6 เดือนล่าสุด)
+                <span className="inline-flex items-center gap-1.5">แนวโน้มมูลค่าสุทธิ (6 เดือนล่าสุด)<HelpTip title="แนวโน้มมูลค่าสุทธิ" content="แสดงการเปลี่ยนแปลงของสินทรัพย์ หนี้สิน และมูลค่าสุทธิย้อนหลัง 6 เดือน เพื่อดูว่าฐานะการเงินเติบโตขึ้นต่อเนื่องหรือไม่" align="start" /></span>
               </CardTitle>
               <CardDescription className="text-xs">
                 คำนวณจากยอดเงินสดในบัญชี พอร์ตสินทรัพย์ และหนี้สินคงเหลือย้อนหลัง

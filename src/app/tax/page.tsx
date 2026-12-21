@@ -23,6 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AppHeader } from "@/components/AppHeader";
+import { HelpTip } from "@/components/HelpTip";
 import {
   Calculator,
   AlertCircle,
@@ -228,7 +229,7 @@ export default function TaxCalculator() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">เงินได้สุทธิ</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">เงินได้สุทธิ<HelpTip title="เงินได้สุทธิ" content="คำนวณจาก รายได้พึงประเมินรวม − ค่าใช้จ่าย − ค่าลดหย่อนทั้งหมด ยอดนี้คือฐานที่นำไปคำนวณภาษีเงินได้บุคคลธรรมดาแบบขั้นบันได" align="start" /></span>
                 <Receipt className="w-4 h-4 text-muted-foreground" />
               </div>
               <div className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums">
@@ -270,7 +271,7 @@ export default function TaxCalculator() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">ฐานภาษีสูงสุด</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ฐานภาษีสูงสุด<HelpTip title="ฐานภาษีสูงสุด (Marginal Tax Rate)" content="อัตราภาษีในขั้นสูงสุดที่เงินได้สุทธิของคุณตกอยู่ ใช้ดูว่าทุก 1 บาทที่ลดหย่อนเพิ่มได้จะช่วยประหยัดภาษีได้กี่เปอร์เซ็นต์" align="end" /></span>
                 <Percent className="w-4 h-4 text-muted-foreground" />
               </div>
               <div className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums">
@@ -534,7 +535,7 @@ export default function TaxCalculator() {
             {/* Tax Brackets Table */}
             <Card className="shadow-none overflow-hidden">
               <CardHeader className="p-4 sm:p-5 pb-2">
-                <CardTitle className="text-base font-semibold">ตารางคำนวณภาษีแบบขั้นบันได</CardTitle>
+                <CardTitle className="text-base font-semibold inline-flex items-center gap-1.5">ตารางคำนวณภาษีแบบขั้นบันได<HelpTip title="ภาษีแบบขั้นบันได" content="ภาษีไทยคิดเป็นช่วงรายได้ (0%–35%) ไม่ได้นำฐานสูงสุดไปคูณรายได้ทั้งหมด โดยเงินได้สุทธิ 150,000 บาทแรกได้รับยกเว้นภาษี" align="start" /></CardTitle>
                 <CardDescription className="text-xs">
                   แสดงอัตราภาษีและยอดภาษีในแต่ละช่วงเงินได้สุทธิ
                 </CardDescription>

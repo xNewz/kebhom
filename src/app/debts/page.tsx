@@ -31,6 +31,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { AppHeader } from "@/components/AppHeader";
+import { HelpTip } from "@/components/HelpTip";
 import { DebtModal } from "@/components/DebtModal";
 import { DebtPaymentModal } from "@/components/DebtPaymentModal";
 import { DebtPayoffPlanner } from "@/components/DebtPayoffPlanner";
@@ -267,7 +268,7 @@ export default function DebtsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">ยอดหนี้คงเหลือรวม</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ยอดหนี้คงเหลือรวม<HelpTip title="ยอดหนี้คงเหลือรวม" content="ผลรวมเงินต้นคงเหลือของหนี้สินทุกรายการที่ยังไม่ปิดยอด ใช้เชื่อมกับหน้ามูลค่าสุทธิ (Net Worth) โดยอัตโนมัติ" align="start" /></span>
                 <TrendingDown className="w-4 h-4 text-rose-500" />
               </div>
               {loadingData ? (
@@ -339,7 +340,7 @@ export default function DebtsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">ดอกเบี้ยเฉลี่ยถ่วงน้ำหนัก</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ดอกเบี้ยเฉลี่ยถ่วงน้ำหนัก<HelpTip title="ดอกเบี้ยเฉลี่ยถ่วงน้ำหนัก" content="อัตราดอกเบี้ยเฉลี่ยต่อปีของหนี้ทั้งหมดโดยถ่วงน้ำหนักตามยอดหนี้คงเหลือของแต่ละก้อน (หนี้ก้อนใหญ่มีผลต่อค่าเฉลี่ยมากกว่า)" align="end" /></span>
                 <Percent className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (

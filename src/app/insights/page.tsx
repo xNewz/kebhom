@@ -14,6 +14,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AppHeader } from "@/components/AppHeader";
+import { HelpTip } from "@/components/HelpTip";
 import { formatThaiDate } from "@/lib/utils";
 import {
   Sparkles,
@@ -499,7 +500,7 @@ export default function Insights() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">รายจ่ายรอบนี้</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">รายจ่ายรอบนี้<HelpTip title="รายจ่ายรอบนี้" content="ยอดรายจ่ายรวมในรอบบิลปัจจุบัน พร้อมเทียบเปอร์เซ็นต์กับรอบบิลก่อนหน้า (ไม่นับการโอนระหว่างบัญชีและเงินให้ยืม)" align="start" /></span>
                 <Wallet className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (
@@ -542,7 +543,7 @@ export default function Insights() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">รายจ่ายเฉลี่ยต่อวัน</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">รายจ่ายเฉลี่ยต่อวัน<HelpTip title="รายจ่ายเฉลี่ยต่อวัน" content="รายจ่ายรวมในรอบบิลนี้ หารด้วยจำนวนวันที่ผ่านมาแล้วในรอบบิล เพื่อช่วยประเมินจังหวะการใช้เงินรายวัน" align="center" /></span>
                 <CalendarDays className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (
@@ -565,7 +566,7 @@ export default function Insights() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">อัตราการออมสุทธิ</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">อัตราการออมสุทธิ<HelpTip title="อัตราการออมสุทธิ" content="สัดส่วนเงินคงเหลือเทียบกับรายรับทั้งหมดในรอบบิล: (รายรับ − รายจ่าย) ÷ รายรับ × 100% เป้าหมายทั่วไปแนะนำอย่างน้อย 20%" align="center" /></span>
                 <PiggyBank className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (
@@ -596,7 +597,7 @@ export default function Insights() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">ดัชนีสุขภาพการเงิน</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ดัชนีสุขภาพการเงิน<HelpTip title="ดัชนีสุขภาพการเงิน" content="คะแนนเต็ม 100 ประเมินจากอัตราการออม การคุมงบประมาณ สัดส่วนค่าใช้จ่ายจำเป็น และความสม่ำเสมอของการบันทึกบัญชี" align="end" /></span>
                 <Activity className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (

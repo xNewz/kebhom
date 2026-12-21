@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { AppHeader } from "@/components/AppHeader";
+import { HelpTip } from "@/components/HelpTip";
 import { formatThaiDate } from "@/lib/utils";
 import { toast } from "sonner";
 import {
@@ -272,7 +273,7 @@ export default function SubscriptionsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">เฉลี่ยต่อเดือน</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">เฉลี่ยต่อเดือน<HelpTip title="ค่าสมาชิกเฉลี่ยต่อเดือน" content="ค่าใช้จ่ายสมาชิกทั้งหมดที่แปลงเป็นต้นทุนเฉลี่ยต่อเดือน (รายการรายปีจะถูกหาร 12 และรายสัปดาห์จะคูณ 4.33)" align="start" /></span>
                 <Wallet className="w-4 h-4 text-primary" />
               </div>
               {loadingData ? (
@@ -293,7 +294,7 @@ export default function SubscriptionsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">ประมาณการต่อปี</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ประมาณการต่อปี<HelpTip title="ประมาณการต่อปี" content="ยอดค่าบริการสมาชิกรวมตลอด 12 เดือนหากยังใช้งานทุกรายการที่เปิดอยู่ต่อเนื่อง ช่วยเห็นต้นทุนแฝงระยะยาว" align="center" /></span>
                 <Calendar className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (
@@ -314,7 +315,7 @@ export default function SubscriptionsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">ตัดบิลใน 7 วัน</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ตัดบิลใน 7 วัน<HelpTip title="ตัดบิลใน 7 วัน" content="จำนวนและยอดรวมของค่าบริการที่จะถึงกำหนดตัดบัตรหรือชำระเงินภายใน 7 วันข้างหน้า" align="end" /></span>
                 <CalendarClock
                   className={`w-4 h-4 ${
                     upcoming7DaysCount > 0 ? "text-amber-500" : "text-muted-foreground"

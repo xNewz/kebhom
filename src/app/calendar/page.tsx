@@ -8,6 +8,7 @@ import { collection, query, where, onSnapshot, doc } from "firebase/firestore";
 import type { Account, Debt, Subscription, Transaction, UserSettings } from "@/types";
 import { isLendingExpense, isLendingIncome } from "@/types";
 import { AppHeader } from "@/components/AppHeader";
+import { HelpTip } from "@/components/HelpTip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -416,7 +417,7 @@ export default function CalendarPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">บิลประจำเดือนนี้</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">บิลประจำเดือนนี้<HelpTip title="บิลประจำเดือนนี้" content="ยอดรวมรายการประจำ (Recurring) และค่าบริการรายเดือนที่มีกำหนดตัดจ่ายภายในเดือนที่กำลังดูอยู่" align="start" /></span>
                 <MonitorPlay className="w-4 h-4 text-amber-500" />
               </div>
               {loadingData ? (
@@ -458,7 +459,7 @@ export default function CalendarPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">คาดการณ์อีก 30 วัน</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">คาดการณ์อีก 30 วัน<HelpTip title="คาดการณ์อีก 30 วัน" content="ยอดรายรับและรายจ่ายประจำที่คาดว่าจะเกิดขึ้นในช่วง 30 วันข้างหน้า เพื่อเตรียมเงินสดในบัญชีให้เพียงพอ" align="end" /></span>
                 {projected30DayBalance < 0 ? (
                   <AlertTriangle className="w-4 h-4 text-rose-500" />
                 ) : (
@@ -709,7 +710,7 @@ export default function CalendarPage() {
           <Card className="shadow-none">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <CardTitle className="text-sm sm:text-base font-semibold">
-                คาดการณ์กระแสเงินสด 30 วันข้างหน้า
+                <span className="inline-flex items-center gap-1.5">คาดการณ์กระแสเงินสด 30 วันข้างหน้า<HelpTip title="คาดการณ์กระแสเงินสด 30 วัน" content="จำลองยอดเงินคงเหลือรายวันล่วงหน้า 30 วัน โดยนำเงินสดปัจจุบันมารวมกับรายรับและหักบิลประจำตามวันที่กำหนด" align="start" /></span>
               </CardTitle>
               <CardDescription className="text-xs">
                 จำลองยอดเงินคงเหลือจากยอดปัจจุบัน หักด้วยบิลประจำตามรอบตัดจริงและค่าใช้จ่ายเฉลี่ย ({formatBaht(avgDailySpend)}/วัน)

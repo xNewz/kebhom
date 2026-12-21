@@ -81,6 +81,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { ModeToggle } from "@/components/ModeToggle";
+import { HelpTip } from "@/components/HelpTip";
 import { format } from "date-fns";
 import { formatThaiDate } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -1257,7 +1258,7 @@ export default function Dashboard() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">เงินคงเหลือรวม</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">เงินคงเหลือรวม<HelpTip title="เงินคงเหลือรวม" content="ยอดเงินตั้งต้นของทุกบัญชี + รายรับทั้งหมด − รายจ่ายทั้งหมดที่ผ่านมา (ไม่รวมหนี้สินในหน้าจัดการหนี้)" align="start" /></span>
                 <Wallet className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingTxs || loadingAccs ? (
@@ -1340,7 +1341,7 @@ export default function Dashboard() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">สุทธิรอบนี้</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">สุทธิรอบนี้<HelpTip title="สุทธิรอบนี้" content="รายรับรอบนี้ − รายจ่ายรอบนี้ พร้อมแสดงอัตราการออม (ไม่นับการโอนระหว่างบัญชีและเงินให้ยืม)" align="end" /></span>
                 <PiggyBank className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingTxs ? (
@@ -1461,7 +1462,7 @@ export default function Dashboard() {
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Target className="w-4 h-4 text-primary shrink-0" />
-                    <CardTitle className="text-sm sm:text-base font-semibold">งบประมาณรอบนี้</CardTitle>
+                    <CardTitle className="text-sm sm:text-base font-semibold inline-flex items-center gap-1.5">งบประมาณรอบนี้<HelpTip title="งบประมาณรอบนี้" content="ติดตามยอดใช้จ่ายรวมเทียบกับงบที่ตั้งไว้ พร้อมคำนวณโควตาเฉลี่ยต่อวันสำหรับวันที่เหลืออยู่ในรอบบิลนี้" align="start" /></CardTitle>
                   </div>
                   <Badge
                     variant="outline"
@@ -1558,7 +1559,7 @@ export default function Dashboard() {
                   <Target className="w-4 h-4 text-primary shrink-0" />
                   <div className="min-w-0">
                     <CardTitle className="text-sm sm:text-base font-semibold truncate">
-                      งบแยกตามหมวดหมู่
+                      <span className="inline-flex items-center gap-1.5">งบแยกตามหมวดหมู่<HelpTip title="งบแยกตามหมวดหมู่" content="เพดานงบรายหมวดที่ตั้งไว้ในหน้าตั้งงบ สามารถคลิกที่แต่ละการ์ดเพื่อกรองดูรายการของหมวดนั้นได้ทันที" align="start" /></span>
                     </CardTitle>
                     <CardDescription className="text-xs">
                       คลิกที่หมวดเพื่อกรองดูรายการในรอบนี้
@@ -2096,7 +2097,7 @@ export default function Dashboard() {
 
               <Card className="shadow-none col-span-7">
                 <CardHeader className="p-5 pb-2">
-                  <CardTitle className="text-base font-semibold">กระแสเงินสดรายวัน</CardTitle>
+                  <CardTitle className="text-base font-semibold inline-flex items-center gap-1.5">กระแสเงินสดรายวัน<HelpTip title="กระแสเงินสดรายวัน" content="กราฟแท่งเปรียบเทียบรายรับ (สีเขียว) และรายจ่าย (สีแดง) ในแต่ละวันของรอบบิลที่กำลังดูอยู่" align="start" /></CardTitle>
                   <CardDescription className="text-xs">
                     เปรียบเทียบรายรับและรายจ่ายในแต่ละวันของรอบนี้
                   </CardDescription>

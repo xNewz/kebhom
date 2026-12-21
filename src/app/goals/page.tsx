@@ -31,6 +31,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { AppHeader } from "@/components/AppHeader";
+import { HelpTip } from "@/components/HelpTip";
 import { GoalModal } from "@/components/GoalModal";
 import { GoalSaveModal } from "@/components/GoalSaveModal";
 import { formatThaiDate } from "@/lib/utils";
@@ -333,7 +334,7 @@ export default function GoalsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">ยอดออมสะสมรวม</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ยอดออมสะสมรวม<HelpTip title="ยอดออมสะสมรวม" content="ผลรวมเงินที่ออมได้แล้วจากทุกเป้าหมายที่เปิดใช้งานอยู่ เทียบกับยอดเป้าหมายรวมทั้งหมด" align="start" /></span>
                 <PiggyBank className="w-4 h-4 text-emerald-500" />
               </div>
               {loadingData ? (
@@ -379,7 +380,7 @@ export default function GoalsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">ความคืบหน้ารวม</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ความคืบหน้ารวม<HelpTip title="ความคืบหน้ารวม" content="เปอร์เซ็นต์ความสำเร็จเฉลี่ยของทุกเป้าหมาย คำนวณจาก ยอดออมสะสมรวม ÷ ยอดเป้าหมายรวม × 100%" align="center" /></span>
                 <Award className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (
@@ -403,7 +404,7 @@ export default function GoalsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">ออมเพิ่มเดือนนี้</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ออมเพิ่มเดือนนี้<HelpTip title="ออมเพิ่มเดือนนี้" content="ยอดเงินที่คุณเติมเข้าเป้าหมายการออมทั้งหมดในเดือนปัจจุบัน เพื่อติดตามวินัยการออมรายเดือน" align="end" /></span>
                 <Sparkles className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (
