@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuth } from "firebase-admin/auth";
 import { getAdminDb } from "@/lib/firebaseAdmin";
-import type { LineAlertSettings, UserSettings } from "@/types";
+import type { LineAlertSettings, LineSmartAlertConfig, UserSettings } from "@/types";
 import {
   deleteCronJob,
   getCronJob,
@@ -27,6 +27,15 @@ function maskSecret(value?: string): string | null {
   return `${clean.slice(0, 4)}••••${clean.slice(-4)}`;
 }
 
+const DEFAULT_SMART_ALERTS: LineSmartAlertConfig = {
+  budgetThresholdPercent: 80,
+  billAdvanceDays: 3,
+  notifyCategoryBudget: true,
+  notifyUpcomingBills: true,
+  notifyLendReminders: true,
+  instantBudgetAlert: true,
+};
+
 const DEFAULT_LINE_ALERT: LineAlertSettings = {
   enabled: true,
   lineChannelAccessToken: "",
@@ -38,6 +47,7 @@ const DEFAULT_LINE_ALERT: LineAlertSettings = {
   includeChart: true,
   appUrl: "",
   cronJobId: null,
+  smartAlerts: DEFAULT_SMART_ALERTS,
 };
 
 async function verifyUser(request: Request) {
@@ -160,6 +170,10 @@ export async function GET(request: Request) {
         appUrl: resolvedAppUrl,
         cronJobId: cronJob?.jobId ?? saved.cronJobId ?? null,
         lastSyncedAt: saved.lastSyncedAt ?? null,
+        smartAlerts: {
+          ...DEFAULT_SMART_ALERTS,
+          ...(saved.smartAlerts || {}),
+        },
       },
       cronJob: cronJob
         ? {
@@ -325,6 +339,30 @@ export async function POST(request: Request) {
     const mode: "daily" | "warnings" = body?.mode === "warnings" ? "warnings" : "daily";
     const includeChart = body?.includeChart !== false;
 
+    const rawSmart = body?.smartAlerts || {};
+    const smartAlerts: LineSmartAlertConfig = {
+      budgetThresholdPercent: Math.min(
+        100,
+        Math.max(50, Number(rawSmart.budgetThresholdPercent ?? current.smartAlerts?.budgetThresholdPercent ?? 80))
+      ),
+      billAdvanceDays: Math.min(
+        14,
+        Math.max(1, Number(rawSmart.billAdvanceDays ?? current.smartAlerts?.billAdvanceDays ?? 3))
+      ),
+      notifyCategoryBudget: Boolean(
+        rawSmart.notifyCategoryBudget ?? current.smartAlerts?.notifyCategoryBudget ?? true
+      ),
+      notifyUpcomingBills: Boolean(
+        rawSmart.notifyUpcomingBills ?? current.smartAlerts?.notifyUpcomingBills ?? true
+      ),
+      notifyLendReminders: Boolean(
+        rawSmart.notifyLendReminders ?? current.smartAlerts?.notifyLendReminders ?? true
+      ),
+      instantBudgetAlert: Boolean(
+        rawSmart.instantBudgetAlert ?? current.smartAlerts?.instantBudgetAlert ?? true
+      ),
+    };
+
     const resolvedAppUrl = resolvePublicAppUrl(
       request,
       typeof body?.appUrl === "string" && body.appUrl.trim() ? body.appUrl.trim() : current.appUrl
@@ -342,6 +380,7 @@ export async function POST(request: Request) {
       mode,
       includeChart,
       appUrl: resolvedAppUrl,
+      smartAlerts,
     };
     await settingsRef.set({ lineAlert: baseUpdated }, { merge: true });
 

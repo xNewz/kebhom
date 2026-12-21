@@ -17,6 +17,7 @@ import { format, addDays } from "date-fns";
 import { toast } from "sonner";
 import { ArrowRightLeft, Upload, BellRing, Hash, X } from "lucide-react";
 import { scanSlip } from "@/lib/scanSlip";
+import { triggerInstantBudgetAlert } from "@/lib/triggerInstantAlert";
 
 interface Props {
   scanMode?: boolean;
@@ -245,6 +246,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
         });
         toast.success("เพิ่มรายการสำเร็จ");
       }
+      void triggerInstantBudgetAlert(user, data.type, data.category);
       onClose();
     } catch (error) {
       console.error("Error saving document: ", error);

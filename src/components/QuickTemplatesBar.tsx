@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/select";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { triggerInstantBudgetAlert } from "@/lib/triggerInstantAlert";
 import { Zap, Plus, Trash2, Settings2, Check } from "lucide-react";
 
 interface QuickTemplatesBarProps {
@@ -90,6 +91,7 @@ export function QuickTemplatesBar({
         createdAt: Date.now(),
       });
 
+      void triggerInstantBudgetAlert(user, tpl.type, tpl.category);
       toast.success(`บันทึก “${tpl.name}” ฿${tpl.amount.toLocaleString("th-TH")} แล้ว`, {
         action: {
           label: "เลิกทำ",

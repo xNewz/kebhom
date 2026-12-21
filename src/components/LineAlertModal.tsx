@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Bell, Send, Trash2, Loader2, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { Bell, Send, Trash2, Loader2, Clock, CheckCircle2, XCircle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { HelpTip } from "@/components/HelpTip";
+import type { LineSmartAlertConfig } from "@/types";
 import {
   Dialog,
   DialogContent,
@@ -53,6 +55,15 @@ interface CronHistoryItem {
   httpStatus?: number;
 }
 
+const DEFAULT_SMART_ALERTS: LineSmartAlertConfig = {
+  budgetThresholdPercent: 80,
+  billAdvanceDays: 3,
+  notifyCategoryBudget: true,
+  notifyUpcomingBills: true,
+  notifyLendReminders: true,
+  instantBudgetAlert: true,
+};
+
 function formatThaiDateTime(sec?: number) {
   if (!sec) return "—";
   try {
@@ -88,6 +99,7 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
   const [mode, setMode] = useState<"daily" | "warnings">("daily");
   const [includeChart, setIncludeChart] = useState(true);
   const [appUrl, setAppUrl] = useState("");
+  const [smartAlerts, setSmartAlerts] = useState<LineSmartAlertConfig>(DEFAULT_SMART_ALERTS);
 
   const fetchStatus = useCallback(async () => {
     if (!user) return;
@@ -118,6 +130,10 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
       setLineUserId(cfg.lineUserId || "");
       setLineChannelAccessToken("");
       setCronJobApiKey("");
+      setSmartAlerts({
+        ...DEFAULT_SMART_ALERTS,
+        ...(cfg.smartAlerts || {}),
+      });
 
       const originUrl =
         typeof window !== "undefined" &&
@@ -166,6 +182,7 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
           dailyMinute,
           mode,
           includeChart,
+          smartAlerts,
           lineChannelAccessToken: lineChannelAccessToken.trim(),
           lineUserId: lineUserId.trim(),
           cronJobApiKey: cronJobApiKey.trim(),
@@ -270,7 +287,7 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
             แจ้งเตือน LINE
           </DialogTitle>
           <DialogDescription>
-            ตั้งเวลาส่งสรุปการเงินอัตโนมัติเข้า LINE
+            ตั้งเวลาส่งสรุปและเงื่อนไขแจ้งเตือนอัตโนมัติเข้า LINE
           </DialogDescription>
         </DialogHeader>
 
@@ -331,6 +348,123 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
                   id="line-alert-chart"
                   checked={includeChart}
                   onCheckedChange={setIncludeChart}
+                />
+              </div>
+            </div>
+
+            {/* Smart Alert Rules */}
+            <div className="rounded-lg border border-border p-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-foreground inline-flex items-center gap-1.5">
+                  <Sparkles className="size-3.5 text-amber-500" />
+                  เงื่อนไขแจ้งเตือนอัจฉริยะ
+                  <HelpTip
+                    title="แจ้งเตือนอัจฉริยะ (Smart Alerts)"
+                    content="ระบบจะเตือนอัตโนมัติเมื่อใช้เงินเกินเกณฑ์งบหมวดหมู่/งบรวม หรือใกล้ถึงวันตัดบิลและวันครบกำหนดจ่ายหนี้ โดยไม่ส่งซ้ำให้รำคาญในรอบบิลเดียวกัน"
+                    align="start"
+                  />
+                </span>
+              </div>
+
+              {/* Category/Overall Budget threshold */}
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Switch
+                    id="smart-cat-budget"
+                    checked={smartAlerts.notifyCategoryBudget}
+                    onCheckedChange={(v) =>
+                      setSmartAlerts((prev) => ({ ...prev, notifyCategoryBudget: v }))
+                    }
+                  />
+                  <Label htmlFor="smart-cat-budget" className="text-xs cursor-pointer truncate">
+                    เตือนเมื่อใช้งบถึง
+                  </Label>
+                </div>
+                <Select
+                  value={String(smartAlerts.budgetThresholdPercent)}
+                  disabled={!smartAlerts.notifyCategoryBudget}
+                  onValueChange={(v) =>
+                    setSmartAlerts((prev) => ({ ...prev, budgetThresholdPercent: Number(v) }))
+                  }
+                >
+                  <SelectTrigger className="h-7 w-[78px] text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="70">70%</SelectItem>
+                    <SelectItem value="80">80%</SelectItem>
+                    <SelectItem value="90">90%</SelectItem>
+                    <SelectItem value="100">100%</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Upcoming Bills & Debts */}
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Switch
+                    id="smart-bills"
+                    checked={smartAlerts.notifyUpcomingBills}
+                    onCheckedChange={(v) =>
+                      setSmartAlerts((prev) => ({ ...prev, notifyUpcomingBills: v }))
+                    }
+                  />
+                  <Label htmlFor="smart-bills" className="text-xs cursor-pointer truncate">
+                    เตือนบิลประจำ / จ่ายหนี้ล่วงหน้า
+                  </Label>
+                </div>
+                <Select
+                  value={String(smartAlerts.billAdvanceDays)}
+                  disabled={!smartAlerts.notifyUpcomingBills}
+                  onValueChange={(v) =>
+                    setSmartAlerts((prev) => ({ ...prev, billAdvanceDays: Number(v) }))
+                  }
+                >
+                  <SelectTrigger className="h-7 w-[78px] text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">1 วัน</SelectItem>
+                    <SelectItem value="3">3 วัน</SelectItem>
+                    <SelectItem value="5">5 วัน</SelectItem>
+                    <SelectItem value="7">7 วัน</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Instant alert on save */}
+              <div className="flex items-center justify-between gap-2 text-xs pt-0.5 border-t border-border/60">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Label htmlFor="smart-instant" className="text-xs cursor-pointer truncate">
+                    เตือนทันทีเมื่อบันทึกรายจ่ายเกินเกณฑ์
+                  </Label>
+                  <HelpTip
+                    title="เตือนทันที (Real-time)"
+                    content="ทันทีที่คุณบันทึกรายจ่ายแล้วทำให้งบหมวดหมู่หรืองบรวมแตะเกณฑ์ที่ตั้งไว้ (เช่น 80% หรือ 100%) ระบบจะส่งเข้า LINE ทันทีโดยไม่ต้องรอเวลารอบวัน"
+                    align="end"
+                  />
+                </div>
+                <Switch
+                  id="smart-instant"
+                  checked={smartAlerts.instantBudgetAlert}
+                  disabled={!smartAlerts.notifyCategoryBudget}
+                  onCheckedChange={(v) =>
+                    setSmartAlerts((prev) => ({ ...prev, instantBudgetAlert: v }))
+                  }
+                />
+              </div>
+
+              {/* Lend reminders */}
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <Label htmlFor="smart-lend" className="text-xs cursor-pointer truncate">
+                  รวมแจ้งเตือนทวงเงินคืน
+                </Label>
+                <Switch
+                  id="smart-lend"
+                  checked={smartAlerts.notifyLendReminders}
+                  onCheckedChange={(v) =>
+                    setSmartAlerts((prev) => ({ ...prev, notifyLendReminders: v }))
+                  }
                 />
               </div>
             </div>

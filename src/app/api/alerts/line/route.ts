@@ -11,6 +11,7 @@ import {
 } from "@/lib/lendReminders";
 import {
   buildDailySummaryFlexMessage,
+  buildSmartAlertFlexMessage,
   pushLineMessages,
   type LineAlertItem,
 } from "@/lib/lineMessaging";
@@ -256,11 +257,19 @@ async function handleAlertRequest(request: Request) {
     const remainingDailyBudget = averageBudgetPerDay - spentToday;
     const remainingMonthlyBudget = budget - totalExpense;
 
-    // Collect smart alerts
+    // Collect smart alerts (respecting user's smartAlerts config)
+    const smart = {
+      budgetThresholdPercent: settings.lineAlert?.smartAlerts?.budgetThresholdPercent ?? 80,
+      billAdvanceDays: settings.lineAlert?.smartAlerts?.billAdvanceDays ?? 3,
+      notifyCategoryBudget: settings.lineAlert?.smartAlerts?.notifyCategoryBudget ?? true,
+      notifyUpcomingBills: settings.lineAlert?.smartAlerts?.notifyUpcomingBills ?? true,
+      notifyLendReminders: settings.lineAlert?.smartAlerts?.notifyLendReminders ?? true,
+    };
+
     const alerts: LineAlertItem[] = [];
 
     // 1. Overall budget warning
-    if (budget > 0) {
+    if (smart.notifyCategoryBudget && budget > 0) {
       const pct = (totalExpense / budget) * 100;
       if (pct >= 100) {
         alerts.push({
@@ -268,7 +277,7 @@ async function handleAlertRequest(request: Request) {
           title: `งบรวมเกินกำหนดแล้ว (${pct.toFixed(0)}%)`,
           detail: `ใช้ไปแล้ว ${fmtBaht(totalExpense)} จากงบ ${fmtBaht(budget)}`,
         });
-      } else if (pct >= 80) {
+      } else if (pct >= smart.budgetThresholdPercent) {
         alerts.push({
           level: "warning",
           title: `งบรวมใกล้เต็มแล้ว (${pct.toFixed(0)}%)`,
@@ -278,91 +287,97 @@ async function handleAlertRequest(request: Request) {
     }
 
     // 2. Category budget warnings
-    const categoryBudgets = settings.categoryBudgets || {};
-    const expByCat: Record<string, number> = {};
-    currentCycleTxs
-      .filter((t) => t.type === "expense" && !isLendingExpense(t))
-      .forEach((t) => {
-        expByCat[t.category] = (expByCat[t.category] || 0) + t.amount;
+    if (smart.notifyCategoryBudget) {
+      const categoryBudgets = settings.categoryBudgets || {};
+      const expByCat: Record<string, number> = {};
+      currentCycleTxs
+        .filter((t) => t.type === "expense" && !isLendingExpense(t))
+        .forEach((t) => {
+          expByCat[t.category] = (expByCat[t.category] || 0) + t.amount;
+        });
+
+      Object.entries(categoryBudgets).forEach(([cat, cap]) => {
+        if (cap <= 0) return;
+        const spent = expByCat[cat] || 0;
+        const pct = (spent / cap) * 100;
+        if (pct >= 100) {
+          alerts.push({
+            level: "danger",
+            title: `หมวด “${cat}” เกินงบ (${pct.toFixed(0)}%)`,
+            detail: `ใช้ไป ${fmtBaht(spent)} / ${fmtBaht(cap)}`,
+          });
+        } else if (pct >= smart.budgetThresholdPercent) {
+          alerts.push({
+            level: "warning",
+            title: `หมวด “${cat}” ใกล้เต็มงบ (${pct.toFixed(0)}%)`,
+            detail: `ใช้ไป ${fmtBaht(spent)} / ${fmtBaht(cap)}`,
+          });
+        }
+      });
+    }
+
+    // 3. Upcoming subscriptions (within billAdvanceDays)
+    if (smart.notifyUpcomingBills) {
+      subscriptions.forEach((sub) => {
+        const [sy, sm, sd] = sub.nextBillingDate.split("-").map(Number);
+        if (!sy || !sm || !sd) return;
+        const due = new Date(sy, sm - 1, sd);
+        const diffDays = Math.round((due.getTime() - todayStart.getTime()) / 86400000);
+        if (diffDays >= 0 && diffDays <= smart.billAdvanceDays) {
+          alerts.push({
+            level: diffDays === 0 ? "warning" : "info",
+            title:
+              diffDays === 0
+                ? `บิลประจำตัดวันนี้: ${sub.name}`
+                : `บิลประจำในอีก ${diffDays} วัน: ${sub.name}`,
+            detail: `ยอด ${fmtBaht(sub.amount)} (${sub.category})`,
+          });
+        }
       });
 
-    Object.entries(categoryBudgets).forEach(([cat, cap]) => {
-      if (cap <= 0) return;
-      const spent = expByCat[cat] || 0;
-      const pct = (spent / cap) * 100;
-      if (pct >= 100) {
-        alerts.push({
-          level: "danger",
-          title: `หมวด “${cat}” เกินงบ (${pct.toFixed(0)}%)`,
-          detail: `ใช้ไป ${fmtBaht(spent)} / ${fmtBaht(cap)}`,
-        });
-      } else if (pct >= 80) {
-        alerts.push({
-          level: "warning",
-          title: `หมวด “${cat}” ใกล้เต็มงบ (${pct.toFixed(0)}%)`,
-          detail: `ใช้ไป ${fmtBaht(spent)} / ${fmtBaht(cap)}`,
-        });
-      }
-    });
+      // 4. Upcoming debt due dates (within billAdvanceDays)
+      debts.forEach((debt) => {
+        const paid = transactions
+          .filter((t) => t.debtId === debt.id && t.type === "expense")
+          .reduce((s, t) => s + t.amount, 0);
+        const outstanding = Math.max(0, debt.remainingAmount - paid);
+        if (outstanding <= 0 || !debt.dueDate) return;
 
-    // 3. Upcoming subscriptions (within 3 days)
-    subscriptions.forEach((sub) => {
-      const [sy, sm, sd] = sub.nextBillingDate.split("-").map(Number);
-      if (!sy || !sm || !sd) return;
-      const due = new Date(sy, sm - 1, sd);
-      const diffDays = Math.round((due.getTime() - todayStart.getTime()) / 86400000);
-      if (diffDays >= 0 && diffDays <= 3) {
-        alerts.push({
-          level: diffDays === 0 ? "warning" : "info",
-          title:
-            diffDays === 0
-              ? `บิลประจำตัดวันนี้: ${sub.name}`
-              : `บิลประจำในอีก ${diffDays} วัน: ${sub.name}`,
-          detail: `ยอด ${fmtBaht(sub.amount)} (${sub.category})`,
-        });
-      }
-    });
-
-    // 4. Upcoming debt due dates (within 3 days)
-    debts.forEach((debt) => {
-      const paid = transactions
-        .filter((t) => t.debtId === debt.id && t.type === "expense")
-        .reduce((s, t) => s + t.amount, 0);
-      const outstanding = Math.max(0, debt.remainingAmount - paid);
-      if (outstanding <= 0 || !debt.dueDate) return;
-
-      const daysInCurrentMonth = new Date(nowBkk.year, nowBkk.month + 1, 0).getDate();
-      const clampedDay = Math.min(debt.dueDate, daysInCurrentMonth);
-      let due = new Date(nowBkk.year, nowBkk.month, clampedDay);
-      if (due < todayStart) {
-        const nextMonthDays = new Date(nowBkk.year, nowBkk.month + 2, 0).getDate();
-        due = new Date(nowBkk.year, nowBkk.month + 1, Math.min(debt.dueDate, nextMonthDays));
-      }
-      const diffDays = Math.round((due.getTime() - todayStart.getTime()) / 86400000);
-      if (diffDays >= 0 && diffDays <= 3) {
-        alerts.push({
-          level: diffDays === 0 ? "danger" : "warning",
-          title:
-            diffDays === 0
-              ? `ครบกำหนดจ่ายหนี้วันนี้: ${debt.name}`
-              : `ครบกำหนดจ่ายหนี้ในอีก ${diffDays} วัน: ${debt.name}`,
-          detail: `ยอดคงเหลือ ${fmtBaht(outstanding)}`,
-        });
-      }
-    });
+        const daysInCurrentMonth = new Date(nowBkk.year, nowBkk.month + 1, 0).getDate();
+        const clampedDay = Math.min(debt.dueDate, daysInCurrentMonth);
+        let due = new Date(nowBkk.year, nowBkk.month, clampedDay);
+        if (due < todayStart) {
+          const nextMonthDays = new Date(nowBkk.year, nowBkk.month + 2, 0).getDate();
+          due = new Date(nowBkk.year, nowBkk.month + 1, Math.min(debt.dueDate, nextMonthDays));
+        }
+        const diffDays = Math.round((due.getTime() - todayStart.getTime()) / 86400000);
+        if (diffDays >= 0 && diffDays <= smart.billAdvanceDays) {
+          alerts.push({
+            level: diffDays === 0 ? "danger" : "warning",
+            title:
+              diffDays === 0
+                ? `ครบกำหนดจ่ายหนี้วันนี้: ${debt.name}`
+                : `ครบกำหนดจ่ายหนี้ในอีก ${diffDays} วัน: ${debt.name}`,
+            detail: `ยอดคงเหลือ ${fmtBaht(outstanding)}`,
+          });
+        }
+      });
+    }
 
     // 5. Lending reminders (overdue or due today)
-    const lendReminderDays = settings.lendReminderDays || DEFAULT_LEND_REMINDER_DAYS;
-    const lendReminders = computeLendReminders(transactions, lendReminderDays).filter(
-      (r) => r.status === "overdue" || r.status === "today"
-    );
-    lendReminders.slice(0, 3).forEach((r) => {
-      alerts.push({
-        level: r.status === "overdue" ? "warning" : "info",
-        title: `ทวงเงินคืน: ${r.note}`,
-        detail: `ค้าง ${fmtBaht(r.balance)} · ${describeReminder(r)}`,
+    if (smart.notifyLendReminders) {
+      const lendReminderDays = settings.lendReminderDays || DEFAULT_LEND_REMINDER_DAYS;
+      const lendReminders = computeLendReminders(transactions, lendReminderDays).filter(
+        (r) => r.status === "overdue" || r.status === "today"
+      );
+      lendReminders.slice(0, 3).forEach((r) => {
+        alerts.push({
+          level: r.status === "overdue" ? "warning" : "info",
+          title: `ทวงเงินคืน: ${r.note}`,
+          detail: `ค้าง ${fmtBaht(r.balance)} · ${describeReminder(r)}`,
+        });
       });
-    });
+    }
 
     // In warnings-only mode, skip pushing when there are no alerts
     if (mode === "warnings" && alerts.length === 0) {
@@ -504,21 +519,29 @@ async function handleAlertRequest(request: Request) {
       cycleEndDate.getDate()
     )}`;
 
-    const flexMessage = buildDailySummaryFlexMessage({
-      dateLabel,
-      cycleLabel,
-      overallBalance,
-      budget,
-      totalIncome,
-      totalExpense,
-      spentToday,
-      averageBudgetPerDay,
-      remainingDailyBudget,
-      remainingMonthlyBudget,
-      alerts,
-      chartImageUrl,
-      appUrl: isPublicHttps ? appUrl : undefined,
-    });
+    const flexMessage =
+      mode === "warnings"
+        ? buildSmartAlertFlexMessage({
+            heading: `Kebhom · แจ้งเตือนสำคัญ (${alerts.length})`,
+            subtitle: `${dateLabel} · รอบบิล ${cycleLabel}`,
+            alerts,
+            appUrl: isPublicHttps ? appUrl : undefined,
+          })
+        : buildDailySummaryFlexMessage({
+            dateLabel,
+            cycleLabel,
+            overallBalance,
+            budget,
+            totalIncome,
+            totalExpense,
+            spentToday,
+            averageBudgetPerDay,
+            remainingDailyBudget,
+            remainingMonthlyBudget,
+            alerts,
+            chartImageUrl,
+            appUrl: isPublicHttps ? appUrl : undefined,
+          });
 
     if (!dryRun) {
       await pushLineMessages(lineToken!, targetLineUserId!, [flexMessage]);

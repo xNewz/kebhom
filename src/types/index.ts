@@ -124,6 +124,15 @@ export const INCOME_CATEGORIES = [
   "อื่นๆ",
 ];
 
+export interface LineSmartAlertConfig {
+  budgetThresholdPercent: number; // default 80 (70 | 80 | 90 | 100)
+  billAdvanceDays: number; // default 3 (1 | 3 | 5 | 7)
+  notifyCategoryBudget: boolean; // default true
+  notifyUpcomingBills: boolean; // default true (subscriptions + debts)
+  notifyLendReminders: boolean; // default true
+  instantBudgetAlert: boolean; // default true (push LINE immediately when saving expense crosses threshold)
+}
+
 export interface LineAlertSettings {
   enabled: boolean;
   lineChannelAccessToken?: string;
@@ -136,6 +145,8 @@ export interface LineAlertSettings {
   appUrl?: string;
   cronJobId?: number | null;
   lastSyncedAt?: number;
+  smartAlerts?: Partial<LineSmartAlertConfig>;
+  sentInstantAlerts?: Record<string, number>;
 }
 
 export interface PlanningSettings {

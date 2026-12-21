@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
-import type { Transaction } from "@/types";
+import type { Account, Transaction } from "@/types";
 import { EXPENSE_CATEGORY_GROUPS, isLendingExpense, isLendingIncome } from "@/types";
 import { getLendingIncomeExcessMap } from "@/lib/lendingIncome";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +25,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AppHeader } from "@/components/AppHeader";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { exportReportToExcel, exportReportToPdf } from "@/lib/reportExport";
+import { toast } from "sonner";
 import { HelpTip } from "@/components/HelpTip";
 import { formatThaiDate } from "@/lib/utils";
 import {
@@ -41,6 +49,8 @@ import {
   BarChart3,
   Layers,
   Download,
+  FileSpreadsheet,
+  FileText,
   ChevronRight,
   CalendarRange,
 } from "lucide-react";
@@ -123,6 +133,7 @@ export default function Reports() {
   }, [user, loading, router]);
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [loadingData, setLoadingData] = useState(true);
 
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
@@ -141,8 +152,16 @@ export default function Reports() {
       setLoadingData(false);
     });
 
+    const qAccs = query(collection(db, "accounts"), where("userId", "==", user.uid));
+    const unsubAccs = onSnapshot(qAccs, (snapshot) => {
+      const accs: Account[] = [];
+      snapshot.forEach((docSnap) => accs.push({ id: docSnap.id, ...docSnap.data() } as Account));
+      setAccounts(accs);
+    });
+
     return () => {
       unsubTxs();
+      unsubAccs();
     };
   }, [user]);
 
@@ -338,6 +357,57 @@ export default function Reports() {
     [outstandingLends]
   );
 
+  const periodTransactions = useMemo(() => {
+    return transactions.filter((tx) => {
+      const d = new Date(tx.date);
+      const y = d.getFullYear();
+      const m = d.getMonth();
+      return viewMode === "yearly" ? y === selectedYear : y === selectedYear && m === selectedMonth;
+    });
+  }, [transactions, viewMode, selectedYear, selectedMonth]);
+
+  const buildExportPayload = () => {
+    const periodTitle =
+      viewMode === "yearly"
+        ? `ปี พ.ศ. ${selectedYear + 543} (มกราคม – ธันวาคม)`
+        : `เดือน${MONTHS_FULL[selectedMonth]} พ.ศ. ${selectedYear + 543}`;
+    const periodFileSlug =
+      viewMode === "yearly"
+        ? `${selectedYear}`
+        : `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}`;
+
+    return {
+      viewMode,
+      selectedYear,
+      selectedMonth,
+      periodTitle,
+      periodFileSlug,
+      userEmail: user?.email,
+      periodIncome: report.periodIncome,
+      periodExpense: report.periodExpense,
+      netBalance: report.netBalance,
+      savingsRate: report.savingsRate,
+      periodTxCount: report.periodTxCount,
+      groupMap: report.groupMap,
+      yearlyData: report.yearlyData,
+      sortedIncomeCategories: report.sortedIncomeCategories,
+      sortedExpenseCategories: report.sortedExpenseCategories,
+      periodTransactions,
+      accounts,
+      outstandingLends,
+    };
+  };
+
+  const handleExportExcel = () => {
+    exportReportToExcel(buildExportPayload());
+    toast.success("ดาวน์โหลดไฟล์ Excel (.xlsx) แล้ว");
+  };
+
+  const handleExportPdf = () => {
+    exportReportToPdf(buildExportPayload());
+    toast.success("เปิดหน้าต่างพิมพ์ / บันทึกเป็น PDF แล้ว");
+  };
+
   const handleExportCSV = () => {
     const lines: string[] = [];
     const periodLabel =
@@ -454,16 +524,33 @@ export default function Reports() {
                   ))}
                 </SelectContent>
               </Select>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportCSV}
-                disabled={loadingData || report.periodTxCount === 0}
-                className="h-9 px-2.5 text-xs hidden sm:inline-flex"
-              >
-                <Download className="w-3.5 h-3.5 mr-1.5" />
-                CSV
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={loadingData || report.periodTxCount === 0}
+                    className="h-9 px-2.5 text-xs gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>ส่งออก</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem onClick={handleExportPdf} className="gap-2 cursor-pointer">
+                    <FileText className="w-4 h-4 text-rose-500" />
+                    <span>รายงาน PDF (พร้อมพิมพ์)</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleExportExcel} className="gap-2 cursor-pointer">
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                    <span>ไฟล์ Excel (.xlsx)</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleExportCSV} className="gap-2 cursor-pointer">
+                    <Download className="w-4 h-4 text-muted-foreground" />
+                    <span>ไฟล์ CSV</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           }
         />
