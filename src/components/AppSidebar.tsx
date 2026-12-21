@@ -19,6 +19,8 @@ import {
   Trash2,
   LogOut,
   ChevronsUpDown,
+  Landmark,
+  CalendarDays,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -53,6 +55,8 @@ const MAIN_NAV = [
   { title: "หน้าหลัก", href: "/", icon: LayoutDashboard },
   { title: "ผู้ช่วยวิเคราะห์ (AI)", href: "/insights", icon: Sparkles },
   { title: "รายงานเชิงลึก", href: "/reports", icon: BarChart2 },
+  { title: "มูลค่าสุทธิ & พอร์ต", href: "/net-worth", icon: Landmark },
+  { title: "ปฏิทินการเงิน", href: "/calendar", icon: CalendarDays },
   { title: "เป้าหมายการออม", href: "/goals", icon: Target },
   { title: "รายจ่ายประจำ", href: "/subscriptions", icon: MonitorPlay },
   { title: "จัดการหนี้สิน", href: "/debts", icon: CreditCard },

@@ -64,6 +64,28 @@ export interface QuickTemplate {
   tags?: string[];
 }
 
+export const ASSET_CATEGORIES = [
+  "หุ้น",
+  "กองทุนรวม",
+  "ทองคำ",
+  "คริปโต",
+  "เงินฝาก/พันธบัตร",
+  "อสังหาฯ",
+  "อื่นๆ",
+] as const;
+
+export type AssetCategory = (typeof ASSET_CATEGORIES)[number];
+
+export interface AssetItem {
+  id: string;
+  name: string;
+  category: AssetCategory;
+  costBasis: number;
+  currentValue: number;
+  note?: string;
+  updatedAt: number;
+}
+
 export interface Subscription {
   id: string;
   userId: string;
@@ -109,6 +131,7 @@ export interface UserSettings {
   lendReminderDays?: number; // เตือนทวงเมื่อค้างเกินกี่วัน (กรณีไม่ได้ตั้งวันนัดคืน)
   categoryBudgets?: Record<string, number>;
   quickTemplates?: QuickTemplate[];
+  assets?: AssetItem[];
 }
 
 import { bankLists } from "thai-banks-logo";

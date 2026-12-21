@@ -33,6 +33,7 @@ import {
 import { AppHeader } from "@/components/AppHeader";
 import { DebtModal } from "@/components/DebtModal";
 import { DebtPaymentModal } from "@/components/DebtPaymentModal";
+import { DebtPayoffPlanner } from "@/components/DebtPayoffPlanner";
 import { formatThaiDate } from "@/lib/utils";
 import { toast } from "sonner";
 import {
@@ -358,6 +359,23 @@ export default function DebtsPage() {
             </CardContent>
           </Card>
         </section>
+
+        {/* Interactive Debt Payoff Planner (Avalanche vs Snowball) */}
+        {!loadingData && activeCount > 0 && (
+          <section>
+            <DebtPayoffPlanner
+              debts={enrichedDebts
+                .filter((d) => !d.isPaidOff)
+                .map((d) => ({
+                  id: d.id,
+                  name: d.name,
+                  currentOutstanding: d.currentOutstanding,
+                  interestRate: d.interestRate,
+                  color: d.color,
+                }))}
+            />
+          </section>
+        )}
 
         {/* Filter & Sort Toolbar */}
         {!loadingData && enrichedDebts.length > 0 && (
