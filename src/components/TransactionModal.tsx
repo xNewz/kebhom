@@ -19,13 +19,14 @@ import { ArrowRightLeft, Upload, BellRing } from "lucide-react";
 import { scanSlip } from "@/lib/scanSlip";
 
 interface Props {
+  scanMode?: boolean;
   isOpen: boolean;
   onClose: () => void;
   existingTransaction?: Transaction;
   accounts: Account[];
 }
 
-export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTransaction, accounts }) => {
+export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTransaction, accounts, scanMode }) => {
   const { user } = useAuth();
   const [type, setType] = useState<TransactionType>("expense");
   const [amount, setAmount] = useState("");
@@ -241,7 +242,8 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
               <div className="text-sm font-medium">สแกนข้อมูลจากสลิป (Auto-Fill)</div>
               <Button
                 type="button"
-                variant="outline"
+                autoFocus={scanMode}
+                variant={scanMode ? "default" : "outline"}
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isProcessingSlip || loading}

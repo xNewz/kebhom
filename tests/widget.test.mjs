@@ -1,0 +1,83 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { compileFunction } from "node:vm";
+import ts from "typescript";
+
+const require = createRequire(import.meta.url);
+const owner = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8")
+  .match(/request.auth.uid == '([^']+)'/)[1];
+
+function fixture() {
+  let record;
+  const state = {
+    get: () => ({ data: () => record }),
+    set: data => { record = { ...record, ...data }; },
+    delete: () => { record = undefined; },
+  };
+  const query = label => ({
+    where(field, op, value) {
+      assert.equal(op, "==");
+      if (field === "userId") assert.equal(value, owner);
+      return query(field === "type" ? value : label);
+    },
+    aggregate: () => ({ get: () => ({ data: () => ({
+      total: { accounts: 10, income: 20, expense: 4.75 }[label],
+    }) }) }),
+  });
+  const db = {
+    collection: name => name === "widgetAccess" ? { doc: () => state } : query(name),
+    runTransaction: fn => fn({
+      get: () => state.get(),
+      set: (_, data) => { record = data; },
+    }),
+  };
+  const modules = {
+    "@/lib/firebaseAdmin": { getAdminDb: () => db },
+    "firebase-admin/auth": { getAuth: () => ({
+      verifyIdToken: async token => ({ uid: token === "owner" ? owner : "other" }),
+    }) },
+  };
+  // Run the actual route with an in-memory Admin SDK boundary, without real credentials.
+  const source = readFileSync(new URL("../src/app/api/widget/route.ts", import.meta.url), "utf8");
+  const exports = {};
+  compileFunction(ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }),
+    ["require", "exports"])(name => modules[name] ?? require(name), exports);
+  const call = (action, token) => exports.POST(new Request("https://example.test/api/widget?action=" + action, {
+    method: "POST", headers: { Authorization: "Bearer " + token },
+  }));
+  return { call, state };
+}
+
+test("owner-only pairing, single use, two devices, read-only balance and revocation", async () => {
+  const { call } = fixture();
+  assert.equal((await call("issue", "other")).status, 403);
+  const keys = [];
+  for (let i = 0; i < 2; i++) {
+    const { code } = await (await call("issue", "owner")).json();
+    const { key } = await (await call("pair", code)).json();
+    assert.equal((await call("pair", code)).status, 401);
+    assert.equal((await call("issue", key)).status, 403);
+    keys.push(key);
+  }
+  for (const key of keys) {
+    const result = await call("balance", key);
+    assert.equal(result.headers.get("cache-control"), "private, no-store");
+    assert.equal((await result.json()).balance, "25.25");
+  }
+  await call("revoke", "owner");
+  for (const key of keys) assert.equal((await call("balance", key)).status, 401);
+});
+
+test("expired pairing code and session are denied", async () => {
+  const { call, state } = fixture();
+  const issue = async () => (await (await call("issue", "owner")).json()).code;
+  const code = await issue();
+  state.set({ until: 1 });
+  assert.equal((await call("pair", code)).status, 401);
+  const { key } = await (await call("pair", await issue())).json();
+  const keys = state.get().data().keys;
+  keys[Object.keys(keys)[0]] = 1;
+  assert.equal((await call("balance", key)).status, 401);
+});

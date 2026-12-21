@@ -31,3 +31,9 @@ dist-ssr
 
 # Env
 .env*
+# Native widget builds
+/mobile/android/.gradle/
+/mobile/android/build/
+/mobile/android/local.properties
+/mobile/ios/build/
+xcuserdata/

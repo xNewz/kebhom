@@ -10,6 +10,7 @@ import { EXPENSE_CATEGORY_GROUPS, EXTENDED_BANK_LISTS, isLendingExpense, isLendi
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Plus, PlusCircle, LogOut, TrendingUp, TrendingDown, Wallet, MoreVertical, Edit2, Trash2, Download, CreditCard, Filter, ArrowRight, ArrowRightLeft, Target, Calculator, Menu, BarChart2, Sparkles, MonitorPlay, Users, Clock, Eye, EyeOff, History, HeartHandshake, UserCircle, ChevronDown } from "lucide-react";
+import { WidgetSetup } from "@/components/WidgetSetup";
 import { TransactionModal } from "@/components/TransactionModal";
 import { TransactionDetailsModal } from "@/components/TransactionDetailsModal";
 import { TransactionIcon } from "@/components/TransactionIcon";
@@ -91,6 +92,24 @@ export default function Dashboard() {
   const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
   
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [widgetSetup, setWidgetSetup] = useState(false);
+  const [scanMode, setScanMode] = useState(false);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const action = url.searchParams.get("widget");
+    if (action === "add" || action === "scan") {
+      sessionStorage.setItem("widgetAction", action);
+      url.searchParams.delete("widget");
+      window.history.replaceState(window.history.state, "", url);
+    }
+    if (!user) return;
+    const pending = sessionStorage.getItem("widgetAction");
+    if (pending === "add" || pending === "scan") {
+      sessionStorage.removeItem("widgetAction");
+      setScanMode(pending === "scan");
+      setIsModalOpen(true);
+    }
+  }, [user]);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
@@ -539,6 +558,7 @@ export default function Dashboard() {
   };
 
   const handleCloseTxModal = () => {
+    setScanMode(false);
     setIsModalOpen(false);
     setTimeout(() => setTransactionToEdit(undefined), 300);
   };
@@ -798,6 +818,9 @@ export default function Dashboard() {
                 <DropdownMenuItem onClick={() => setIsLendingHistoryOpen(true)} className="py-2">
                   <History />
                   <span>ประวัติให้ยืม-คืนเงิน</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setWidgetSetup(true)} className="py-2">
+                  <Wallet /><span>วิดเจ็ตหน้าจอหลัก</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleExport} className="py-2">
                   <Download />
@@ -1609,7 +1632,9 @@ export default function Dashboard() {
         </section>
       </main>
 
+        {widgetSetup && <WidgetSetup close={() => setWidgetSetup(false)} />}
         <TransactionModal
+          scanMode={scanMode}
           isOpen={isModalOpen}
           onClose={handleCloseTxModal}
           existingTransaction={transactionToEdit}
