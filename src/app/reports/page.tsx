@@ -3,9 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { db } from "@/lib/firebase";
-import { collection, query, where, onSnapshot } from "firebase/firestore";
-import type { Account, Transaction } from "@/types";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { EXPENSE_CATEGORY_GROUPS, isLendingExpense, isLendingIncome } from "@/types";
 import { getLendingIncomeExcessMap } from "@/lib/lendingIncome";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -132,38 +130,13 @@ export default function Reports() {
     }
   }, [user, loading, router]);
 
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
+  const { transactions, accounts, ready } = useFinanceData();
+  const loadingData = !ready.transactions;
 
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [viewMode, setViewMode] = useState<"yearly" | "monthly">("yearly");
   const [chartView, setChartView] = useState<ChartView>("income_expense");
-
-  useEffect(() => {
-    if (!user) return;
-
-    const qTxs = query(collection(db, "transactions"), where("userId", "==", user.uid));
-    const unsubTxs = onSnapshot(qTxs, (snapshot) => {
-      const txs: Transaction[] = [];
-      snapshot.forEach((docSnap) => txs.push({ id: docSnap.id, ...docSnap.data() } as Transaction));
-      setTransactions(txs);
-      setLoadingData(false);
-    });
-
-    const qAccs = query(collection(db, "accounts"), where("userId", "==", user.uid));
-    const unsubAccs = onSnapshot(qAccs, (snapshot) => {
-      const accs: Account[] = [];
-      snapshot.forEach((docSnap) => accs.push({ id: docSnap.id, ...docSnap.data() } as Account));
-      setAccounts(accs);
-    });
-
-    return () => {
-      unsubTxs();
-      unsubAccs();
-    };
-  }, [user]);
 
   const lendingExcessMap = useMemo(() => getLendingIncomeExcessMap(transactions), [transactions]);
 

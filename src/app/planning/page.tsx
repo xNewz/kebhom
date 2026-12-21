@@ -4,9 +4,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { db } from "@/lib/firebase";
-import { collection, doc, onSnapshot, query, setDoc, where } from "firebase/firestore";
-import type { Account, PlanningSettings, Transaction, UserSettings } from "@/types";
+import { doc, setDoc } from "firebase/firestore";
+import type { PlanningSettings } from "@/types";
 import { isLendingExpense, isLendingIncome } from "@/types";
 import { getLendingIncomeExcessMap } from "@/lib/lendingIncome";
 import { AppHeader } from "@/components/AppHeader";
@@ -77,10 +78,8 @@ export default function PlanningPage() {
     if (!loading && !user) router.push("/login");
   }, [user, loading, router]);
 
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
-  const [loadingData, setLoadingData] = useState(true);
+  const { accounts, transactions, userSettings, ready } = useFinanceData();
+  const loadingData = !(ready.accounts && ready.transactions && ready.settings);
   const [initializedFromSettings, setInitializedFromSettings] = useState(false);
 
   // Interactive parameters
@@ -97,54 +96,7 @@ export default function PlanningPage() {
   const [adjustForInflation, setAdjustForInflation] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!user) return;
 
-    let accLoaded = false;
-    let txLoaded = false;
-    let settingsLoaded = false;
-    const markReady = () => {
-      if (accLoaded && txLoaded && settingsLoaded) setLoadingData(false);
-    };
-
-    const unsubAccs = onSnapshot(
-      query(collection(db, "accounts"), where("userId", "==", user.uid)),
-      (snap) => {
-        const list: Account[] = [];
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as Account));
-        setAccounts(list);
-        accLoaded = true;
-        markReady();
-      }
-    );
-
-    const unsubTxs = onSnapshot(
-      query(collection(db, "transactions"), where("userId", "==", user.uid)),
-      (snap) => {
-        const list: Transaction[] = [];
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as Transaction));
-        setTransactions(list);
-        txLoaded = true;
-        markReady();
-      }
-    );
-
-    const unsubSettings = onSnapshot(doc(db, "settings", user.uid), (snap) => {
-      if (snap.exists()) {
-        setUserSettings({ id: snap.id, ...snap.data() } as UserSettings);
-      } else {
-        setUserSettings(null);
-      }
-      settingsLoaded = true;
-      markReady();
-    });
-
-    return () => {
-      unsubAccs();
-      unsubTxs();
-      unsubSettings();
-    };
-  }, [user]);
 
   // Compute real financial metrics from Firestore
   const realStats = useMemo(() => {

@@ -3,9 +3,10 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { db } from "@/lib/firebase";
-import { collection, query, where, onSnapshot, doc, setDoc } from "firebase/firestore";
-import type { Account, Debt, Transaction, UserSettings, AssetItem, AssetCategory } from "@/types";
+import { doc, setDoc } from "firebase/firestore";
+import type { AssetItem, AssetCategory } from "@/types";
 import { ASSET_CATEGORIES } from "@/types";
 import { AppHeader } from "@/components/AppHeader";
 import { HelpTip } from "@/components/HelpTip";
@@ -109,11 +110,8 @@ export default function NetWorthPage() {
     if (!loading && !user) router.push("/login");
   }, [user, loading, router]);
 
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [debts, setDebts] = useState<Debt[]>([]);
-  const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
-  const [loadingData, setLoadingData] = useState(true);
+  const { accounts, transactions, debts, userSettings, ready } = useFinanceData();
+  const loadingData = !(ready.accounts && ready.transactions);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState<AssetItem | null>(null);
@@ -127,61 +125,7 @@ export default function NetWorthPage() {
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!user) return;
 
-    let accLoaded = false;
-    let txLoaded = false;
-    const markReady = () => {
-      if (accLoaded && txLoaded) setLoadingData(false);
-    };
-
-    const unsubAccs = onSnapshot(
-      query(collection(db, "accounts"), where("userId", "==", user.uid)),
-      (snap) => {
-        const list: Account[] = [];
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as Account));
-        setAccounts(list);
-        accLoaded = true;
-        markReady();
-      }
-    );
-
-    const unsubTxs = onSnapshot(
-      query(collection(db, "transactions"), where("userId", "==", user.uid)),
-      (snap) => {
-        const list: Transaction[] = [];
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as Transaction));
-        setTransactions(list);
-        txLoaded = true;
-        markReady();
-      }
-    );
-
-    const unsubDebts = onSnapshot(
-      query(collection(db, "debts"), where("userId", "==", user.uid)),
-      (snap) => {
-        const list: Debt[] = [];
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as Debt));
-        setDebts(list);
-      }
-    );
-
-    const unsubSettings = onSnapshot(doc(db, "settings", user.uid), (snap) => {
-      if (snap.exists()) {
-        setUserSettings({ id: snap.id, ...snap.data() } as UserSettings);
-      } else {
-        setUserSettings(null);
-      }
-    });
-
-    return () => {
-      unsubAccs();
-      unsubTxs();
-      unsubDebts();
-      unsubSettings();
-    };
-  }, [user]);
 
   const assets = useMemo(() => userSettings?.assets || [], [userSettings?.assets]);
 

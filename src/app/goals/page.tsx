@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { db } from "@/lib/firebase";
-import { collection, query, where, onSnapshot, deleteDoc, doc } from "firebase/firestore";
+import { deleteDoc, doc } from "firebase/firestore";
 import type { Goal, Transaction } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -99,9 +100,8 @@ export default function GoalsPage() {
     }
   }, [user, loading, router]);
 
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
+  const { goals, transactions, ready } = useFinanceData();
+  const loadingData = !(ready.goals && ready.transactions);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [goalToEdit, setGoalToEdit] = useState<Goal | undefined>(undefined);
@@ -111,29 +111,7 @@ export default function GoalsPage() {
   const [filter, setFilter] = useState<GoalFilter>("all");
   const [sortBy, setSortBy] = useState<GoalSort>("progress");
 
-  useEffect(() => {
-    if (!user) return;
 
-    const qGoals = query(collection(db, "goals"), where("userId", "==", user.uid));
-    const unsubGoals = onSnapshot(qGoals, (snapshot) => {
-      const g: Goal[] = [];
-      snapshot.forEach((docSnap) => g.push({ id: docSnap.id, ...docSnap.data() } as Goal));
-      setGoals(g);
-    });
-
-    const qTxs = query(collection(db, "transactions"), where("userId", "==", user.uid));
-    const unsubTxs = onSnapshot(qTxs, (snapshot) => {
-      const txs: Transaction[] = [];
-      snapshot.forEach((docSnap) => txs.push({ id: docSnap.id, ...docSnap.data() } as Transaction));
-      setTransactions(txs);
-      setLoadingData(false);
-    });
-
-    return () => {
-      unsubGoals();
-      unsubTxs();
-    };
-  }, [user]);
 
   const confirmDeleteGoal = async () => {
     if (!goalToDelete) return;

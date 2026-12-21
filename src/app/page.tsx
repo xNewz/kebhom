@@ -3,13 +3,12 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { db } from "@/lib/firebase";
 import {
   collection,
   query,
   where,
-  orderBy,
-  onSnapshot,
   deleteDoc,
   doc,
   addDoc,
@@ -180,10 +179,10 @@ export default function Dashboard() {
     }
   }, [user, loading, router]);
 
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [debts, setDebts] = useState<Debt[]>([]);
-  const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
+  const { transactions, accounts, debts, userSettings, ready } = useFinanceData();
+  const loadingTxs = !ready.transactions;
+  const loadingAccs = !ready.accounts;
+  const settingsLoaded = ready.settings;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [widgetSetup, setWidgetSetup] = useState(false);
@@ -249,8 +248,7 @@ export default function Dashboard() {
   const [txIdToDelete, setTxIdToDelete] = useState<string | null>(null);
   const [accountIdToDelete, setAccountIdToDelete] = useState<string | null>(null);
 
-  const [loadingTxs, setLoadingTxs] = useState(true);
-  const [loadingAccs, setLoadingAccs] = useState(true);
+
 
   // Keep native widgets fresh after data changes
   useEffect(() => {
@@ -269,7 +267,7 @@ export default function Dashboard() {
     userSettings?.paydayDate,
   ]);
 
-  const [settingsLoaded, setSettingsLoaded] = useState(false);
+
   const [hasSetInitialCycle, setHasSetInitialCycle] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("cycle");
 
@@ -343,82 +341,7 @@ export default function Dashboard() {
     }
   }, [settingsLoaded, userSettings, hasSetInitialCycle, selectedMonth, selectedYear]);
 
-  useEffect(() => {
-    if (!user) return;
 
-    const qTxs = query(
-      collection(db, "transactions"),
-      where("userId", "==", user.uid),
-      orderBy("date", "desc"),
-      orderBy("createdAt", "desc")
-    );
-    const unsubTxs = onSnapshot(
-      qTxs,
-      (snapshot) => {
-        const txs: Transaction[] = [];
-        snapshot.forEach((docSnap) => {
-          txs.push({ id: docSnap.id, ...docSnap.data() } as Transaction);
-        });
-        txs.sort((a, b) => {
-          const diff = new Date(b.date).getTime() - new Date(a.date).getTime();
-          if (diff !== 0) return diff;
-          return (b.createdAt || 0) - (a.createdAt || 0);
-        });
-        setTransactions(txs);
-        setLoadingTxs(false);
-      },
-      (error) => {
-        console.error("Transactions fetch error:", error);
-        setLoadingTxs(false);
-        toast.error("กำลังเตรียมฐานข้อมูล รายการธุรกรรมจะปรากฏขึ้นในไม่ช้า");
-      }
-    );
-
-    const qAccs = query(
-      collection(db, "accounts"),
-      where("userId", "==", user.uid),
-      orderBy("createdAt", "asc")
-    );
-    const unsubAccs = onSnapshot(
-      qAccs,
-      (snapshot) => {
-        const accs: Account[] = [];
-        snapshot.forEach((docSnap) => {
-          accs.push({ id: docSnap.id, ...docSnap.data() } as Account);
-        });
-        setAccounts(accs);
-        setLoadingAccs(false);
-      },
-      (error) => {
-        console.error("Accounts fetch error:", error);
-        setLoadingAccs(false);
-        toast.error("กำลังเตรียมฐานข้อมูล บัญชีของคุณจะปรากฏขึ้นในไม่ช้า");
-      }
-    );
-
-    const qDebts = query(collection(db, "debts"), where("userId", "==", user.uid));
-    const unsubDebts = onSnapshot(qDebts, (snapshot) => {
-      const d: Debt[] = [];
-      snapshot.forEach((docSnap) => d.push({ id: docSnap.id, ...docSnap.data() } as Debt));
-      setDebts(d);
-    });
-
-    const unsubSettings = onSnapshot(doc(db, "settings", user.uid), (docSnap) => {
-      if (docSnap.exists()) {
-        setUserSettings({ id: docSnap.id, ...docSnap.data() } as UserSettings);
-      } else {
-        setUserSettings(null);
-      }
-      setSettingsLoaded(true);
-    });
-
-    return () => {
-      unsubTxs();
-      unsubAccs();
-      unsubSettings();
-      unsubDebts();
-    };
-  }, [user]);
 
   // Subscription Auto-Processor
   useEffect(() => {

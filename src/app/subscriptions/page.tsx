@@ -3,9 +3,10 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { db } from "@/lib/firebase";
-import { collection, query, where, onSnapshot, deleteDoc, doc, orderBy, updateDoc } from "firebase/firestore";
-import type { Subscription, Account } from "@/types";
+import { deleteDoc, doc, updateDoc } from "firebase/firestore";
+import type { Subscription } from "@/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -90,9 +91,8 @@ export default function SubscriptionsPage() {
     }
   }, [user, loading, router]);
 
-  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
+  const { subscriptions, accounts, ready } = useFinanceData();
+  const loadingData = !(ready.subscriptions && ready.accounts);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [subToEdit, setSubToEdit] = useState<Subscription | undefined>(undefined);
@@ -101,33 +101,7 @@ export default function SubscriptionsPage() {
   const [filter, setFilter] = useState<SubFilter>("all");
   const [sortBy, setSortBy] = useState<SubSort>("next_billing");
 
-  useEffect(() => {
-    if (!user) return;
 
-    const qSubs = query(collection(db, "subscriptions"), where("userId", "==", user.uid));
-    const unsubSubs = onSnapshot(qSubs, (snapshot) => {
-      const subs: Subscription[] = [];
-      snapshot.forEach((docSnap) => subs.push({ id: docSnap.id, ...docSnap.data() } as Subscription));
-      setSubscriptions(subs);
-    });
-
-    const qAccs = query(
-      collection(db, "accounts"),
-      where("userId", "==", user.uid),
-      orderBy("createdAt", "asc")
-    );
-    const unsubAccs = onSnapshot(qAccs, (snapshot) => {
-      const accs: Account[] = [];
-      snapshot.forEach((docSnap) => accs.push({ id: docSnap.id, ...docSnap.data() } as Account));
-      setAccounts(accs);
-      setLoadingData(false);
-    });
-
-    return () => {
-      unsubSubs();
-      unsubAccs();
-    };
-  }, [user]);
 
   const confirmDelete = async () => {
     if (!subToDelete) return;

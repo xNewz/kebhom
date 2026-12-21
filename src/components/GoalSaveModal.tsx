@@ -11,8 +11,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { db } from "@/lib/firebase";
-import { collection, addDoc, query, where, onSnapshot } from "firebase/firestore";
+import { collection, addDoc } from "firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { type Goal, type Account, EXTENDED_BANK_LISTS } from "@/types";
@@ -25,7 +26,7 @@ interface Props {
 
 export const GoalSaveModal: React.FC<Props> = ({ isOpen, onClose, goal }) => {
   const { user } = useAuth();
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const { accounts } = useFinanceData();
   const [accountId, setAccountId] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
@@ -33,18 +34,10 @@ export const GoalSaveModal: React.FC<Props> = ({ isOpen, onClose, goal }) => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!user) return;
-    const q = query(collection(db, "accounts"), where("userId", "==", user.uid));
-    const unsub = onSnapshot(q, (snapshot) => {
-      const a: Account[] = [];
-      snapshot.forEach((doc) => a.push({ id: doc.id, ...doc.data() } as Account));
-      setAccounts(a);
-      if (a.length > 0 && !accountId) {
-        setAccountId(a[0].id);
-      }
-    });
-    return () => unsub();
-  }, [user, accountId]);
+    if (accounts.length > 0 && !accountId) {
+      setAccountId(accounts[0].id);
+    }
+  }, [accounts, accountId]);
 
   useEffect(() => {
     if (isOpen) {

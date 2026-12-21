@@ -3,10 +3,8 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { db } from "@/lib/firebase";
-import { collection, query, where, onSnapshot, doc } from "firebase/firestore";
-import type { Account, Debt, Subscription, Transaction, UserSettings } from "@/types";
-import { isLendingExpense, isLendingIncome } from "@/types";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
+import { isLendingExpense, isLendingIncome, type Transaction } from "@/types";
 import { AppHeader } from "@/components/AppHeader";
 import { HelpTip } from "@/components/HelpTip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,12 +71,8 @@ export default function CalendarPage() {
     if (!loading && !user) router.push("/login");
   }, [user, loading, router]);
 
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
-  const [debts, setDebts] = useState<Debt[]>([]);
-  const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
-  const [loadingData, setLoadingData] = useState(true);
+  const { accounts, transactions, subscriptions, debts, userSettings, ready } = useFinanceData();
+  const loadingData = !(ready.accounts && ready.transactions);
 
   const today = useMemo(() => {
     const d = new Date();
@@ -90,67 +84,7 @@ export default function CalendarPage() {
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [selectedDateKey, setSelectedDateKey] = useState<string>(format(today, "yyyy-MM-dd"));
 
-  useEffect(() => {
-    if (!user) return;
 
-    let txReady = false;
-    let accReady = false;
-    const check = () => {
-      if (txReady && accReady) setLoadingData(false);
-    };
-
-    const unsubAccs = onSnapshot(
-      query(collection(db, "accounts"), where("userId", "==", user.uid)),
-      (snap) => {
-        const list: Account[] = [];
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as Account));
-        setAccounts(list);
-        accReady = true;
-        check();
-      }
-    );
-
-    const unsubTxs = onSnapshot(
-      query(collection(db, "transactions"), where("userId", "==", user.uid)),
-      (snap) => {
-        const list: Transaction[] = [];
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as Transaction));
-        setTransactions(list);
-        txReady = true;
-        check();
-      }
-    );
-
-    const unsubSubs = onSnapshot(
-      query(collection(db, "subscriptions"), where("userId", "==", user.uid)),
-      (snap) => {
-        const list: Subscription[] = [];
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as Subscription));
-        setSubscriptions(list);
-      }
-    );
-
-    const unsubDebts = onSnapshot(
-      query(collection(db, "debts"), where("userId", "==", user.uid)),
-      (snap) => {
-        const list: Debt[] = [];
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as Debt));
-        setDebts(list);
-      }
-    );
-
-    const unsubSettings = onSnapshot(doc(db, "settings", user.uid), (snap) => {
-      if (snap.exists()) setUserSettings({ id: snap.id, ...snap.data() } as UserSettings);
-    });
-
-    return () => {
-      unsubAccs();
-      unsubTxs();
-      unsubSubs();
-      unsubDebts();
-      unsubSettings();
-    };
-  }, [user]);
 
   const currentCashBalance = useMemo(() => {
     const init = accounts.reduce((s, a) => s + a.initialBalance, 0);

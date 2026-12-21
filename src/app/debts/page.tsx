@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { db } from "@/lib/firebase";
-import { collection, query, where, onSnapshot, deleteDoc, doc } from "firebase/firestore";
+import { deleteDoc, doc } from "firebase/firestore";
 import type { Debt, Transaction } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -78,9 +79,8 @@ export default function DebtsPage() {
     }
   }, [user, loading, router]);
 
-  const [debts, setDebts] = useState<Debt[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
+  const { debts, transactions, ready } = useFinanceData();
+  const loadingData = !(ready.debts && ready.transactions);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [debtToEdit, setDebtToEdit] = useState<Debt | undefined>(undefined);
@@ -90,29 +90,7 @@ export default function DebtsPage() {
   const [filter, setFilter] = useState<DebtFilter>("all");
   const [sortBy, setSortBy] = useState<DebtSort>("outstanding_desc");
 
-  useEffect(() => {
-    if (!user) return;
 
-    const qDebts = query(collection(db, "debts"), where("userId", "==", user.uid));
-    const unsubDebts = onSnapshot(qDebts, (snapshot) => {
-      const d: Debt[] = [];
-      snapshot.forEach((docSnap) => d.push({ id: docSnap.id, ...docSnap.data() } as Debt));
-      setDebts(d);
-    });
-
-    const qTxs = query(collection(db, "transactions"), where("userId", "==", user.uid));
-    const unsubTxs = onSnapshot(qTxs, (snapshot) => {
-      const txs: Transaction[] = [];
-      snapshot.forEach((docSnap) => txs.push({ id: docSnap.id, ...docSnap.data() } as Transaction));
-      setTransactions(txs);
-      setLoadingData(false);
-    });
-
-    return () => {
-      unsubDebts();
-      unsubTxs();
-    };
-  }, [user]);
 
   const confirmDeleteDebt = async () => {
     if (!debtToDelete) return;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   Dialog,
   DialogContent,
@@ -9,10 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { EXPENSE_CATEGORY_GROUPS, INCOME_CATEGORIES, type TransactionType, type Transaction, type Account, type Debt, type Goal, EXTENDED_BANK_LISTS } from "@/types";
+import { EXPENSE_CATEGORY_GROUPS, INCOME_CATEGORIES, type TransactionType, type Transaction, type Account, EXTENDED_BANK_LISTS } from "@/types";
 import { db } from "@/lib/firebase";
-import { collection, addDoc, doc, updateDoc, query, where, onSnapshot } from "firebase/firestore";
+import { collection, addDoc, doc, updateDoc } from "firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { format, addDays } from "date-fns";
 import { toast } from "sonner";
 import { ArrowRightLeft, Upload, BellRing, Hash, X } from "lucide-react";
@@ -36,79 +37,52 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
   const [toAccountId, setToAccountId] = useState("");
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
   const [note, setNote] = useState("");
+  const { debts, goals, transactions: allTransactions } = useFinanceData();
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
-  const [existingTags, setExistingTags] = useState<string[]>([]);
   const [repayDueDate, setRepayDueDate] = useState("");
   const [debtId, setDebtId] = useState("");
-  const [debts, setDebts] = useState<Debt[]>([]);
   const [goalId, setGoalId] = useState("");
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [outstandingLends, setOutstandingLends] = useState<{note: string, balance: number}[]>([]);
   const [loading, setLoading] = useState(false);
   const [isProcessingSlip, setIsProcessingSlip] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!user) return;
-    const q = query(collection(db, "debts"), where("userId", "==", user.uid));
-    const unsub = onSnapshot(q, (snapshot) => {
-      const d: Debt[] = [];
-      snapshot.forEach(doc => d.push({ id: doc.id, ...doc.data() } as Debt));
-      setDebts(d);
-    });
-    
-    const qGoals = query(collection(db, "goals"), where("userId", "==", user.uid));
-    const unsubGoals = onSnapshot(qGoals, (snapshot) => {
-      const g: Goal[] = [];
-      snapshot.forEach(doc => g.push({ id: doc.id, ...doc.data() } as Goal));
-      setGoals(g);
-    });
-
-    const qTxs = query(collection(db, "transactions"), where("userId", "==", user.uid));
-    const unsubTxs = onSnapshot(qTxs, (snapshot) => {
-      const lentOutBalances: Record<string, { totalLent: number, totalReceived: number, totalForgiven: number }> = {};
-      const tagFreq: Record<string, number> = {};
-      snapshot.forEach(docSnap => {
-        const t = docSnap.data() as Transaction;
-        if (Array.isArray(t.tags)) {
-          t.tags.forEach((tg) => {
-            const clean = tg.trim();
-            if (clean) tagFreq[clean] = (tagFreq[clean] || 0) + 1;
-          });
+  const { outstandingLends, existingTags } = useMemo(() => {
+    const lentOutBalances: Record<string, { totalLent: number; totalReceived: number; totalForgiven: number }> = {};
+    const tagFreq: Record<string, number> = {};
+    allTransactions.forEach((t) => {
+      if (Array.isArray(t.tags)) {
+        t.tags.forEach((tg) => {
+          const clean = tg.trim();
+          if (clean) tagFreq[clean] = (tagFreq[clean] || 0) + 1;
+        });
+      }
+      if (t.type === "expense" && t.category === "ให้ยืม") {
+        const key = t.note?.trim() || "ไม่ระบุ";
+        if (!lentOutBalances[key]) lentOutBalances[key] = { totalLent: 0, totalReceived: 0, totalForgiven: 0 };
+        lentOutBalances[key].totalLent += t.amount;
+        if (t.isForgiven) {
+          lentOutBalances[key].totalForgiven += t.amount;
         }
-        if (t.type === 'expense' && t.category === 'ให้ยืม') {
-            const key = t.note?.trim() || 'ไม่ระบุ';
-            if (!lentOutBalances[key]) lentOutBalances[key] = { totalLent: 0, totalReceived: 0, totalForgiven: 0 };
-            lentOutBalances[key].totalLent += t.amount;
-            if (t.isForgiven) {
-              lentOutBalances[key].totalForgiven += t.amount;
-            }
-        } else if (t.type === 'income' && t.category === 'ได้รับคืน') {
-            const key = t.note?.trim() || 'ไม่ระบุ';
-            if (!lentOutBalances[key]) lentOutBalances[key] = { totalLent: 0, totalReceived: 0, totalForgiven: 0 };
-            lentOutBalances[key].totalReceived += t.amount;
-        }
-      });
-      const outstanding = Object.entries(lentOutBalances)
-        .map(([note, data]) => ({ note, balance: Math.max(0, data.totalLent - data.totalReceived - data.totalForgiven) }))
-        .filter(item => item.balance > 0)
-        .sort((a, b) => b.balance - a.balance);
-      setOutstandingLends(outstanding);
-      setExistingTags(
-        Object.entries(tagFreq)
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 8)
-          .map(([k]) => k)
-      );
+      } else if (t.type === "income" && t.category === "ได้รับคืน") {
+        const key = t.note?.trim() || "ไม่ระบุ";
+        if (!lentOutBalances[key]) lentOutBalances[key] = { totalLent: 0, totalReceived: 0, totalForgiven: 0 };
+        lentOutBalances[key].totalReceived += t.amount;
+      }
     });
-
-    return () => {
-      unsub();
-      unsubGoals();
-      unsubTxs();
-    };
-  }, [user]);
+    const outstanding = Object.entries(lentOutBalances)
+      .map(([note, data]) => ({
+        note,
+        balance: Math.max(0, data.totalLent - data.totalReceived - data.totalForgiven),
+      }))
+      .filter((item) => item.balance > 0)
+      .sort((a, b) => b.balance - a.balance);
+    const topTags = Object.entries(tagFreq)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([k]) => k);
+    return { outstandingLends: outstanding, existingTags: topTags };
+  }, [allTransactions]);
 
   useEffect(() => {
     if (existingTransaction) {

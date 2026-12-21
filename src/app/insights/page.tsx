@@ -3,9 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { db } from "@/lib/firebase";
-import { collection, query, where, onSnapshot, doc } from "firebase/firestore";
-import type { Transaction, UserSettings } from "@/types";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { isLendingExpense, isLendingIncome } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -89,39 +87,13 @@ export default function Insights() {
     }
   }, [user, loading, router]);
 
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
-  const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
+  const { transactions, userSettings, ready } = useFinanceData();
+  const loadingData = !ready.transactions;
   const [insightFilter, setInsightFilter] = useState<InsightFilter>("all");
 
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const YEARS = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i);
-
-  useEffect(() => {
-    if (!user) return;
-
-    const qTxs = query(collection(db, "transactions"), where("userId", "==", user.uid));
-    const unsubTxs = onSnapshot(qTxs, (snapshot) => {
-      const txs: Transaction[] = [];
-      snapshot.forEach((docSnap) => txs.push({ id: docSnap.id, ...docSnap.data() } as Transaction));
-      setTransactions(txs);
-      setLoadingData(false);
-    });
-
-    const unsubSettings = onSnapshot(doc(db, "settings", user.uid), (docSnap) => {
-      if (docSnap.exists()) {
-        setUserSettings({ id: docSnap.id, ...docSnap.data() } as UserSettings);
-      } else {
-        setUserSettings(null);
-      }
-    });
-
-    return () => {
-      unsubTxs();
-      unsubSettings();
-    };
-  }, [user]);
 
   const analysis = useMemo(() => {
     const paydayDate = userSettings?.paydayDate || 1;

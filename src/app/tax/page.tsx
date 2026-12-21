@@ -2,9 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { db } from "@/lib/firebase";
-import { collection, query, where, onSnapshot } from "firebase/firestore";
-import type { Transaction } from "@/types";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { isLendingIncome } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -60,7 +58,7 @@ function formatBaht(value: number): string {
 
 export default function TaxCalculator() {
   const { user } = useAuth();
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const { transactions } = useFinanceData();
   const [dataSource, setDataSource] = useState<"manual" | "auto">("manual");
 
   const [salary, setSalary] = useState<string>("");
@@ -69,18 +67,7 @@ export default function TaxCalculator() {
   const [maritalStatus, setMaritalStatus] = useState<"single" | "married">("single");
   const [deductions, setDeductions] = useState<string>("60000");
 
-  useEffect(() => {
-    if (!user) return;
-    const qTxs = query(collection(db, "transactions"), where("userId", "==", user.uid));
-    const unsub = onSnapshot(qTxs, (snapshot) => {
-      const txs: Transaction[] = [];
-      snapshot.forEach((docSnap) => {
-        txs.push({ id: docSnap.id, ...docSnap.data() } as Transaction);
-      });
-      setTransactions(txs);
-    });
-    return () => unsub();
-  }, [user]);
+
 
   const currentYear = new Date().getFullYear();
 
