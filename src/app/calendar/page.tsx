@@ -350,7 +350,14 @@ export default function CalendarPage() {
     setSelectedDateKey(format(today, "yyyy-MM-dd"));
   };
 
-  const selectedDayTxs = dayTxMap[selectedDateKey]?.items || [];
+  const selectedDayTxs = useMemo(() => {
+    const items = dayTxMap[selectedDateKey]?.items || [];
+    return [...items].sort((a, b) => {
+      const diff = new Date(b.date).getTime() - new Date(a.date).getTime();
+      if (diff !== 0) return diff;
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+  }, [dayTxMap, selectedDateKey]);
   const selectedDayEvents = dayEventsMap[selectedDateKey] || [];
 
   if (loading || !user) {

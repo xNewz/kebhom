@@ -358,6 +358,11 @@ export default function Dashboard() {
         snapshot.forEach((docSnap) => {
           txs.push({ id: docSnap.id, ...docSnap.data() } as Transaction);
         });
+        txs.sort((a, b) => {
+          const diff = new Date(b.date).getTime() - new Date(a.date).getTime();
+          if (diff !== 0) return diff;
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
         setTransactions(txs);
         setLoadingTxs(false);
       },

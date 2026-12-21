@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { format } from "date-fns";
 import { toast } from "sonner";
 import { Zap, Plus, Trash2, Settings2, Check } from "lucide-react";
 
@@ -83,7 +84,7 @@ export function QuickTemplatesBar({
         amount: Math.round((tpl.amount + Number.EPSILON) * 100) / 100,
         type: tpl.type,
         category: tpl.category,
-        date: new Date().toISOString(),
+        date: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
         note: tpl.note || tpl.name,
         tags: tpl.tags && tpl.tags.length > 0 ? tpl.tags : [],
         createdAt: Date.now(),
