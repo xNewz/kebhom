@@ -126,6 +126,36 @@ export async function upsertLineAlertCronJob(input: UpsertCronJobInput): Promise
   return { jobId: created.jobId };
 }
 
+export interface CronJobHistoryItem {
+  jobLogId?: number;
+  date: number; // unix timestamp (seconds)
+  datePlanned?: number;
+  duration?: number; // ms
+  status: number; // 1 = OK
+  statusText?: string;
+  httpStatus?: number;
+}
+
+export async function getCronJobHistory(
+  apiKey: string,
+  jobId: number
+): Promise<{ history: CronJobHistoryItem[]; predictions: number[] }> {
+  try {
+    const data = await cronFetch<{
+      history?: CronJobHistoryItem[];
+      predictions?: number[];
+    }>(`/jobs/${jobId}/history`, apiKey, { method: "GET" });
+
+    const history = Array.isArray(data.history)
+      ? [...data.history].sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, 5)
+      : [];
+    const predictions = Array.isArray(data.predictions) ? data.predictions : [];
+    return { history, predictions };
+  } catch {
+    return { history: [], predictions: [] };
+  }
+}
+
 export async function deleteCronJob(apiKey: string, jobId: number): Promise<void> {
   await cronFetch(`/jobs/${jobId}`, apiKey, {
     method: "DELETE",

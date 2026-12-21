@@ -1,17 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  Bell,
-  CheckCircle2,
-  AlertCircle,
-  Send,
-  RefreshCw,
-  Trash2,
-  Clock,
-  Loader2,
-  KeyRound,
-} from "lucide-react";
+import { Bell, Send, Trash2, Loader2, Clock, CheckCircle2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -26,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -42,30 +31,37 @@ interface LineAlertModalProps {
 
 interface ConnectionStatus {
   hasCronJobApiKey: boolean;
-  cronJobApiKeyMask: string | null;
   hasLineChannelToken: boolean;
-  lineChannelTokenMask: string | null;
   hasLineUserId: boolean;
-  hasApiSecretKey: boolean;
   resolvedAppUrl: string;
 }
 
 interface CronJobSummary {
   jobId: number;
   enabled: boolean;
-  title?: string;
-  url?: string;
   lastStatus?: number;
   lastExecution?: number;
   nextExecution?: number;
 }
 
-function formatUnixTime(sec?: number) {
+interface CronHistoryItem {
+  jobLogId?: number;
+  date: number;
+  duration?: number;
+  status: number;
+  statusText?: string;
+  httpStatus?: number;
+}
+
+function formatThaiDateTime(sec?: number) {
   if (!sec) return "—";
   try {
     return new Date(sec * 1000).toLocaleString("th-TH", {
-      dateStyle: "medium",
-      timeStyle: "short",
+      day: "numeric",
+      month: "short",
+      year: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   } catch {
     return "—";
@@ -75,20 +71,18 @@ function formatUnixTime(sec?: number) {
 export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [testing, setTesting] = useState<null | "test" | "daily">(null);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
   const [cronJob, setCronJob] = useState<CronJobSummary | null>(null);
-  const [cronError, setCronError] = useState<string | null>(null);
+  const [history, setHistory] = useState<CronHistoryItem[]>([]);
 
-  // 3 user-provided credentials
   const [lineChannelAccessToken, setLineChannelAccessToken] = useState("");
   const [lineUserId, setLineUserId] = useState("");
   const [cronJobApiKey, setCronJobApiKey] = useState("");
 
-  // Schedule & preferences
   const [enabled, setEnabled] = useState(true);
   const [timeValue, setTimeValue] = useState("20:00");
   const [mode, setMode] = useState<"daily" | "warnings">("daily");
@@ -98,7 +92,6 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
   const fetchStatus = useCallback(async () => {
     if (!user) return;
     setLoading(true);
-    setCronError(null);
     try {
       const token = await user.getIdToken();
       const res = await fetch("/api/alerts/cron", {
@@ -107,14 +100,14 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
       });
       const data = await res.json();
       if (!res.ok || !data?.success) {
-        throw new Error(data?.error || "โหลดสถานะไม่สำเร็จ");
+        throw new Error(data?.error || "โหลดการตั้งค่าไม่สำเร็จ");
       }
 
       const cfg = data.config;
       const st: ConnectionStatus = data.status;
       setStatus(st);
       setCronJob(data.cronJob || null);
-      setCronError(data.cronError || null);
+      setHistory(Array.isArray(data.history) ? data.history : []);
 
       setEnabled(cfg.enabled ?? true);
       const hh = String(cfg.dailyHour ?? 20).padStart(2, "0");
@@ -123,7 +116,6 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
       setMode(cfg.mode === "warnings" ? "warnings" : "daily");
       setIncludeChart(cfg.includeChart !== false);
       setLineUserId(cfg.lineUserId || "");
-      // Keep secret inputs empty; masked badges show if already saved
       setLineChannelAccessToken("");
       setCronJobApiKey("");
 
@@ -135,7 +127,7 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
           : "";
       setAppUrl(cfg.appUrl || st.resolvedAppUrl || originUrl);
     } catch (err: any) {
-      toast.error(err?.message || "ไม่สามารถโหลดข้อมูลการแจ้งเตือนได้");
+      toast.error(err?.message || "ไม่สามารถโหลดข้อมูลได้");
     } finally {
       setLoading(false);
     }
@@ -147,7 +139,7 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
     }
   }, [isOpen, fetchStatus]);
 
-  const handleSync = async () => {
+  const handleSave = async () => {
     if (!user) return;
     const [hStr, mStr] = timeValue.split(":");
     const dailyHour = Number(hStr);
@@ -158,7 +150,7 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
       return;
     }
 
-    setSyncing(true);
+    setSaving(true);
     try {
       const token = await user.getIdToken();
       const res = await fetch("/api/alerts/cron", {
@@ -183,25 +175,25 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
       });
       const data = await res.json();
       if (!res.ok || !data?.success) {
-        throw new Error(data?.error || "ซิงก์ cron-job.org ไม่สำเร็จ");
+        throw new Error(data?.error || "บันทึกไม่สำเร็จ");
       }
 
       if (data.status) setStatus(data.status);
-      setCronJob(data.cronJob || null);
-      setCronError(null);
+      if (data.cronJob) setCronJob(data.cronJob);
       setLineChannelAccessToken("");
       setCronJobApiKey("");
-      toast.success("บันทึกและซิงก์งานไปที่ cron-job.org เรียบร้อยแล้ว");
+      toast.success("บันทึกการตั้งค่าแจ้งเตือนแล้ว");
+      await fetchStatus();
     } catch (err: any) {
-      toast.error(err?.message || "ซิงก์ไม่สำเร็จ");
+      toast.error(err?.message || "บันทึกไม่สำเร็จ");
     } finally {
-      setSyncing(false);
+      setSaving(false);
     }
   };
 
-  const handleTest = async (testType: "test" | "daily") => {
+  const handleTest = async () => {
     if (!user) return;
-    setTesting(testType);
+    setTesting(true);
     try {
       const token = await user.getIdToken();
       const res = await fetch("/api/alerts/cron", {
@@ -212,7 +204,7 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
         },
         body: JSON.stringify({
           action: "test",
-          testType,
+          testType: "daily",
           lineChannelAccessToken: lineChannelAccessToken.trim(),
           lineUserId: lineUserId.trim(),
           cronJobApiKey: cronJobApiKey.trim(),
@@ -221,21 +213,17 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
       });
       const data = await res.json();
       if (!res.ok || !data?.success) {
-        throw new Error(data?.error || "ส่งข้อความทดสอบ LINE ไม่สำเร็จ");
+        throw new Error(data?.error || "ส่งข้อความทดสอบไม่สำเร็จ");
       }
 
       if (data.status) setStatus(data.status);
       setLineChannelAccessToken("");
       setCronJobApiKey("");
-      toast.success(
-        testType === "daily"
-          ? "ส่งการ์ดสรุปรายวันเข้า LINE แล้ว"
-          : "ส่งข้อความทดสอบเข้า LINE แล้ว"
-      );
+      toast.success("ส่งข้อความทดสอบเข้า LINE แล้ว");
     } catch (err: any) {
       toast.error(err?.message || "ส่งข้อความทดสอบไม่สำเร็จ");
     } finally {
-      setTesting(null);
+      setTesting(false);
     }
   };
 
@@ -258,125 +246,118 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
       });
       const data = await res.json();
       if (!res.ok || !data?.success) {
-        throw new Error(data?.error || "ลบงานบน cron-job.org ไม่สำเร็จ");
+        throw new Error(data?.error || "ยกเลิกการตั้งเวลาไม่สำเร็จ");
       }
       setCronJob(null);
+      setHistory([]);
       setEnabled(false);
-      toast.success("ลบงานบน cron-job.org เรียบร้อยแล้ว");
+      toast.success("ยกเลิกการแจ้งเตือนอัตโนมัติแล้ว");
     } catch (err: any) {
-      toast.error(err?.message || "ลบงานไม่สำเร็จ");
+      toast.error(err?.message || "ยกเลิกไม่สำเร็จ");
     } finally {
       setDeleting(false);
     }
   };
 
-  const statusPill = (ok: boolean, label: string) => (
-    <Badge
-      variant={ok ? "secondary" : "destructive"}
-      className="gap-1 font-normal text-xs px-2 py-0.5"
-    >
-      {ok ? <CheckCircle2 className="size-3 text-emerald-600" /> : <AlertCircle className="size-3" />}
-      {label}
-    </Badge>
-  );
-
   const needsManualAppUrl = !status?.resolvedAppUrl;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Bell className="size-4 text-primary" />
-            แจ้งเตือนผ่าน LINE Messaging API
+            แจ้งเตือน LINE
           </DialogTitle>
-          {/* <DialogDescription>
-            กรอก LINE Access Token, LINE User ID และ cron-job.org API Key ระบบจะดึงข้อมูลการเงินของบัญชีคุณ ({user?.email || "บัญชีปัจจุบัน"}) มาสรุปส่งให้อัตโนมัติ
-          </DialogDescription> */}
+          <DialogDescription>
+            ตั้งเวลาส่งสรุปการเงินอัตโนมัติเข้า LINE
+          </DialogDescription>
         </DialogHeader>
 
         {loading ? (
-          <div className="flex items-center justify-center py-10 text-sm text-muted-foreground gap-2">
+          <div className="flex items-center justify-center py-8 text-sm text-muted-foreground gap-2">
             <Loader2 className="size-4 animate-spin" />
-            กำลังตรวจสอบการเชื่อมต่อ...
+            กำลังโหลด...
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Readiness Badges */}
-            {status && (
-              <div className="rounded-lg border border-border p-3 space-y-2">
-                <div className="text-xs font-medium text-muted-foreground">สถานะการเชื่อมต่อ</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {statusPill(
-                    status.hasLineChannelToken || Boolean(lineChannelAccessToken.trim()),
-                    "LINE Access Token"
-                  )}
-                  {statusPill(
-                    status.hasLineUserId || Boolean(lineUserId.trim()),
-                    "LINE User ID"
-                  )}
-                  {statusPill(
-                    status.hasCronJobApiKey || Boolean(cronJobApiKey.trim()),
-                    "cron-job.org API Key"
-                  )}
-                </div>
-                {cronError && <p className="text-xs text-destructive">{cronError}</p>}
+            {/* Enable + Time */}
+            <div className="grid grid-cols-2 gap-3 items-end">
+              <div className="flex items-center justify-between rounded-lg border border-border px-3 h-10">
+                <Label htmlFor="line-alert-enabled" className="text-sm cursor-pointer">
+                  เปิดแจ้งเตือน
+                </Label>
+                <Switch
+                  id="line-alert-enabled"
+                  checked={enabled}
+                  onCheckedChange={setEnabled}
+                />
               </div>
-            )}
 
-            {/* Existing Cron Job Status */}
-            {cronJob && (
-              <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs space-y-1">
+              <div className="space-y-1">
+                <Label htmlFor="line-alert-time" className="text-xs text-muted-foreground">
+                  เวลาส่งประจำวัน
+                </Label>
+                <Input
+                  id="line-alert-time"
+                  type="time"
+                  value={timeValue}
+                  onChange={(e) => setTimeValue(e.target.value)}
+                  className="tabular-nums h-10"
+                />
+              </div>
+            </div>
+
+            {/* Mode + Chart */}
+            <div className="grid grid-cols-2 gap-3 items-end">
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">รูปแบบ</Label>
+                <Select value={mode} onValueChange={(v) => setMode(v as "daily" | "warnings")}>
+                  <SelectTrigger className="h-10">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="daily">สรุปรายวัน</SelectItem>
+                    <SelectItem value="warnings">เฉพาะแจ้งเตือน</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg border border-border px-3 h-10">
+                <Label htmlFor="line-alert-chart" className="text-sm cursor-pointer">
+                  แนบกราฟ
+                </Label>
+                <Switch
+                  id="line-alert-chart"
+                  checked={includeChart}
+                  onCheckedChange={setIncludeChart}
+                />
+              </div>
+            </div>
+
+            {/* 3 Essential Inputs */}
+            <div className="space-y-3 pt-1">
+              <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium text-foreground flex items-center gap-1.5">
-                    <Clock className="size-3.5 text-primary" />
-                    งานบน cron-job.org (#{cronJob.jobId})
-                  </span>
-                  <Badge variant={cronJob.enabled ? "default" : "outline"} className="text-[11px]">
-                    {cronJob.enabled ? "ทำงานอยู่" : "หยุดชั่วคราว"}
-                  </Badge>
-                </div>
-                <div className="text-muted-foreground grid grid-cols-2 gap-2 pt-1 tabular-nums">
-                  <div>รันล่าสุด: {formatUnixTime(cronJob.lastExecution)}</div>
-                  <div>รันถัดไป: {formatUnixTime(cronJob.nextExecution)}</div>
-                </div>
-              </div>
-            )}
-
-            {/* 3 Required User Inputs */}
-            <div className="rounded-lg border border-border p-3.5 space-y-3">
-              <div className="text-xs font-medium text-foreground flex items-center gap-1.5">
-                <KeyRound className="size-3.5 text-primary" />
-                ข้อมูลเชื่อมต่อ (LINE & cron-job.org)
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="line-channel-token" className="text-xs">
-                    LINE Channel Access Token
+                  <Label htmlFor="line-channel-token" className="text-xs text-muted-foreground">
+                    LINE Access Token
                   </Label>
-                  {status?.lineChannelTokenMask && (
-                    <span className="text-[11px] text-emerald-600 font-mono">
-                      บันทึกแล้ว ({status.lineChannelTokenMask})
-                    </span>
+                  {status?.hasLineChannelToken && (
+                    <span className="text-[11px] text-emerald-600">บันทึกแล้ว</span>
                   )}
                 </div>
                 <Input
                   id="line-channel-token"
                   type="password"
                   autoComplete="off"
-                  placeholder={
-                    status?.hasLineChannelToken
-                      ? "เว้นว่างไว้หากใช้ค่าเดิม หรือวางค่าใหม่เพื่อเปลี่ยน"
-                      : "วาง Channel Access Token (long-lived)"
-                  }
+                  placeholder={status?.hasLineChannelToken ? "••••••••••••" : "วาง Access Token"}
                   value={lineChannelAccessToken}
                   onChange={(e) => setLineChannelAccessToken(e.target.value)}
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="line-user-id" className="text-xs">
+              <div className="space-y-1">
+                <Label htmlFor="line-user-id" className="text-xs text-muted-foreground">
                   LINE User ID
                 </Label>
                 <Input
@@ -388,174 +369,156 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="cron-job-api-key" className="text-xs">
-                    cron-job.org API Key
+                  <Label htmlFor="cron-job-api-key" className="text-xs text-muted-foreground">
+                    Cron API Key
                   </Label>
-                  {status?.cronJobApiKeyMask && (
-                    <span className="text-[11px] text-emerald-600 font-mono">
-                      บันทึกแล้ว ({status.cronJobApiKeyMask})
-                    </span>
+                  {status?.hasCronJobApiKey && (
+                    <span className="text-[11px] text-emerald-600">บันทึกแล้ว</span>
                   )}
                 </div>
                 <Input
                   id="cron-job-api-key"
                   type="password"
                   autoComplete="off"
-                  placeholder={
-                    status?.hasCronJobApiKey
-                      ? "เว้นว่างไว้หากใช้ค่าเดิม หรือวางค่าใหม่เพื่อเปลี่ยน"
-                      : "วาง API Key จาก cron-job.org > Settings > API"
-                  }
+                  placeholder={status?.hasCronJobApiKey ? "••••••••••••" : "วาง API Key"}
                   value={cronJobApiKey}
                   onChange={(e) => setCronJobApiKey(e.target.value)}
                 />
               </div>
-            </div>
 
-            {/* Schedule & Preferences */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
-                <div className="space-y-0.5">
-                  <Label htmlFor="line-alert-enabled" className="text-sm">
-                    เปิดแจ้งเตือนอัตโนมัติ
+              {needsManualAppUrl && (
+                <div className="space-y-1">
+                  <Label htmlFor="line-alert-url" className="text-xs text-muted-foreground">
+                    URL เว็บ (HTTPS)
                   </Label>
-                  <p className="text-xs text-muted-foreground">รันทุกวันเวลาไทย</p>
+                  <Input
+                    id="line-alert-url"
+                    type="url"
+                    placeholder="https://your-app.vercel.app"
+                    value={appUrl}
+                    onChange={(e) => setAppUrl(e.target.value)}
+                  />
                 </div>
-                <Switch
-                  id="line-alert-enabled"
-                  checked={enabled}
-                  onCheckedChange={setEnabled}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="line-alert-time" className="text-xs">
-                  เวลาส่งประจำวัน (Asia/Bangkok)
-                </Label>
-                <Input
-                  id="line-alert-time"
-                  type="time"
-                  value={timeValue}
-                  onChange={(e) => setTimeValue(e.target.value)}
-                  className="tabular-nums"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs">รูปแบบการแจ้งเตือน</Label>
-                <Select value={mode} onValueChange={(v) => setMode(v as "daily" | "warnings")}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="daily">สรุปรายวัน + เตือนงบ/บิล</SelectItem>
-                    <SelectItem value="warnings">ส่งเฉพาะเมื่อมีแจ้งเตือน</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5 self-end">
-                <Label htmlFor="line-alert-chart" className="text-sm">
-                  แนบกราฟรายเดือน
-                </Label>
-                <Switch
-                  id="line-alert-chart"
-                  checked={includeChart}
-                  onCheckedChange={setIncludeChart}
-                />
-              </div>
-            </div>
-
-            {/* Only ask for Public HTTPS URL when running on localhost without NEXT_PUBLIC_APP_URL */}
-            {needsManualAppUrl && (
-              <div className="space-y-1.5">
-                <Label htmlFor="line-alert-url" className="text-xs">
-                  Public HTTPS URL ของเว็บ (แสดงเฉพาะตอนรันบน localhost)
-                </Label>
-                <Input
-                  id="line-alert-url"
-                  type="url"
-                  placeholder="https://your-app.vercel.app"
-                  value={appUrl}
-                  onChange={(e) => setAppUrl(e.target.value)}
-                />
-              </div>
-            )}
-
-            {/* Quick Test Actions */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleTest("test")}
-                disabled={testing !== null}
-                className="gap-1.5"
-              >
-                {testing === "test" ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Send className="size-3.5" />
-                )}
-                ทดสอบส่งข้อความ
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleTest("daily")}
-                disabled={testing !== null}
-                className="gap-1.5"
-              >
-                {testing === "daily" ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Bell className="size-3.5" />
-                )}
-                ทดสอบส่งการ์ดสรุปรายวัน
-              </Button>
-              {cronJob && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleDelete}
-                  disabled={deleting}
-                  className="gap-1.5 text-destructive hover:text-destructive ml-auto"
-                >
-                  {deleting ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : (
-                    <Trash2 className="size-3.5" />
-                  )}
-                  ลบงาน Cron
-                </Button>
               )}
             </div>
+
+            {/* Cron Job ID, Next Run & Run History */}
+            {cronJob && (
+              <div className="rounded-lg border border-border p-3 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-foreground flex items-center gap-1.5 tabular-nums">
+                    <Clock className="size-3.5 text-primary" />
+                    Cron Job #{cronJob.jobId}
+                  </span>
+                  <span
+                    className={
+                      cronJob.enabled
+                        ? "text-emerald-600 font-medium"
+                        : "text-muted-foreground"
+                    }
+                  >
+                    {cronJob.enabled ? "ทำงานอยู่" : "หยุดชั่วคราว"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-muted-foreground tabular-nums">
+                  <div>
+                    <div className="text-[11px]">รันล่าสุด</div>
+                    <div className="text-foreground font-medium">
+                      {formatThaiDateTime(cronJob.lastExecution)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px]">รอบถัดไป</div>
+                    <div className="text-foreground font-medium">
+                      {formatThaiDateTime(cronJob.nextExecution)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-border pt-2 space-y-1.5">
+                  <div className="text-[11px] font-medium text-muted-foreground">
+                    ประวัติการรันล่าสุด
+                  </div>
+                  {history.length === 0 ? (
+                    <div className="text-[11px] text-muted-foreground">ยังไม่มีประวัติการรัน</div>
+                  ) : (
+                    <div className="space-y-1">
+                      {history.map((item, idx) => {
+                        const isOk = item.status === 1;
+                        return (
+                          <div
+                            key={item.jobLogId ?? `${item.date}-${idx}`}
+                            className="flex items-center justify-between gap-2 text-[11px] tabular-nums"
+                          >
+                            <span className="flex items-center gap-1.5 text-foreground truncate">
+                              {isOk ? (
+                                <CheckCircle2 className="size-3 text-emerald-600 shrink-0" />
+                              ) : (
+                                <XCircle className="size-3 text-destructive shrink-0" />
+                              )}
+                              {formatThaiDateTime(item.date)}
+                            </span>
+                            <span className="text-muted-foreground shrink-0">
+                              {item.httpStatus ? `${item.httpStatus} ` : ""}
+                              {isOk ? "สำเร็จ" : item.statusText || "ล้มเหลว"}
+                              {item.duration ? ` · ${item.duration}ms` : ""}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        <DialogFooter className="gap-2 sm:gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            ปิด
-          </Button>
-          <Button
-            type="button"
-            onClick={handleSync}
-            disabled={loading || syncing}
-            className="gap-1.5"
-          >
-            {syncing ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <RefreshCw className="size-4" />
+        <DialogFooter className="flex-row items-center justify-between sm:justify-between gap-2 pt-2">
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleTest}
+              disabled={loading || testing}
+              className="gap-1.5"
+            >
+              {testing ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+              ทดสอบส่ง
+            </Button>
+            {cronJob && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={handleDelete}
+                disabled={deleting}
+                title="ยกเลิกการตั้งเวลา"
+                className="size-8 text-muted-foreground hover:text-destructive"
+              >
+                {deleting ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+              </Button>
             )}
-            บันทึก & ซิงก์ cron-job.org
-          </Button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+              ปิด
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSave}
+              disabled={loading || saving}
+            >
+              {saving && <Loader2 className="size-3.5 animate-spin mr-1.5" />}
+              บันทึก
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

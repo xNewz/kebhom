@@ -5,8 +5,10 @@ import type { LineAlertSettings, UserSettings } from "@/types";
 import {
   deleteCronJob,
   getCronJob,
+  getCronJobHistory,
   listCronJobs,
   upsertLineAlertCronJob,
+  type CronJobHistoryItem,
   type CronJobItem,
 } from "@/lib/cronJobOrg";
 import { POST as triggerLineAlert } from "@/app/api/alerts/line/route";
@@ -110,6 +112,8 @@ export async function GET(request: Request) {
     const resolvedAppUrl = resolvePublicAppUrl(request, saved.appUrl);
 
     let cronJob: CronJobItem | null = null;
+    let cronHistory: CronJobHistoryItem[] = [];
+    let predictedNext: number | undefined;
     let cronError: string | null = null;
 
     if (creds.cronJobApiKey) {
@@ -123,6 +127,11 @@ export async function GET(request: Request) {
             jobs.find(
               (j) => j.url?.includes("/api/alerts/line") || j.title?.toLowerCase().includes("kebhom")
             ) || null;
+        }
+        if (cronJob?.jobId) {
+          const hist = await getCronJobHistory(creds.cronJobApiKey, cronJob.jobId);
+          cronHistory = hist.history;
+          predictedNext = hist.predictions[0];
         }
       } catch (err: any) {
         cronError = err?.message || "ไม่สามารถดึงสถานะจาก cron-job.org ได้";
@@ -160,9 +169,10 @@ export async function GET(request: Request) {
             url: cronJob.url,
             lastStatus: cronJob.lastStatus,
             lastExecution: cronJob.lastExecution,
-            nextExecution: cronJob.nextExecution,
+            nextExecution: cronJob.nextExecution || predictedNext,
           }
         : null,
+      history: cronHistory,
       cronError,
     });
   } catch (error: any) {
