@@ -1,27 +1,67 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChevronLeft, Calculator, AlertCircle, CheckCircle2 } from "lucide-react";
-import { AppHeader } from "@/components/AppHeader";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import React, { useState, useMemo, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 import type { Transaction } from "@/types";
-import { useEffect } from "react";
+import { isLendingIncome } from "@/types";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { AppHeader } from "@/components/AppHeader";
+import {
+  Calculator,
+  AlertCircle,
+  CheckCircle2,
+  Wallet,
+  Receipt,
+  Percent,
+  RotateCcw,
+  Landmark,
+  Lightbulb,
+} from "lucide-react";
+
+const TAX_BRACKETS = [
+  { min: 0, limit: 150000, rate: 0, label: "0 – 150,000" },
+  { min: 150000, limit: 300000, rate: 0.05, label: "150,001 – 300,000" },
+  { min: 300000, limit: 500000, rate: 0.1, label: "300,001 – 500,000" },
+  { min: 500000, limit: 750000, rate: 0.15, label: "500,001 – 750,000" },
+  { min: 750000, limit: 1000000, rate: 0.2, label: "750,001 – 1,000,000" },
+  { min: 1000000, limit: 2000000, rate: 0.25, label: "1,000,001 – 2,000,000" },
+  { min: 2000000, limit: 5000000, rate: 0.3, label: "2,000,001 – 5,000,000" },
+  { min: 5000000, limit: Infinity, rate: 0.35, label: "5,000,001 ขึ้นไป" },
+] as const;
+
+const DEDUCTION_PRESETS = [
+  { label: "ส่วนตัว 60,000", mode: "set" as const, amount: 60000 },
+  { label: "+ ประกันสังคม 9,000", mode: "add" as const, amount: 9000 },
+  { label: "+ ประกันชีวิต 100,000", mode: "add" as const, amount: 100000 },
+  { label: "+ กองทุนลดหย่อน 50,000", mode: "add" as const, amount: 50000 },
+];
+
+function formatBaht(value: number): string {
+  return `฿${Math.max(0, Math.round(value)).toLocaleString("th-TH")}`;
+}
 
 export default function TaxCalculator() {
-  const router = useRouter();
   const { user } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [dataSource, setDataSource] = useState<"manual" | "auto">("manual");
-  
+
   const [salary, setSalary] = useState<string>("");
   const [salaryType, setSalaryType] = useState<"monthly" | "yearly">("monthly");
   const [otherIncome, setOtherIncome] = useState<string>("");
@@ -30,14 +70,11 @@ export default function TaxCalculator() {
 
   useEffect(() => {
     if (!user) return;
-    const qTxs = query(
-      collection(db, "transactions"),
-      where("userId", "==", user.uid)
-    );
+    const qTxs = query(collection(db, "transactions"), where("userId", "==", user.uid));
     const unsub = onSnapshot(qTxs, (snapshot) => {
       const txs: Transaction[] = [];
-      snapshot.forEach((doc) => {
-        txs.push({ id: doc.id, ...doc.data() } as Transaction);
+      snapshot.forEach((docSnap) => {
+        txs.push({ id: docSnap.id, ...docSnap.data() } as Transaction);
       });
       setTransactions(txs);
     });
@@ -45,279 +82,510 @@ export default function TaxCalculator() {
   }, [user]);
 
   const currentYear = new Date().getFullYear();
-  const currentYearTxs = transactions.filter(t => new Date(t.date).getFullYear() === currentYear);
-  const autoIncome = currentYearTxs.filter(t => t.type === 'income').reduce((acc, t) => acc + t.amount, 0);
 
-  const numSalary = parseFloat(salary) || 0;
-  const numOtherIncome = parseFloat(otherIncome) || 0;
-  const numDeductions = parseFloat(deductions) || 0;
+  const autoIncome = useMemo(
+    () =>
+      transactions
+        .filter(
+          (t) =>
+            new Date(t.date).getFullYear() === currentYear &&
+            t.type === "income" &&
+            !isLendingIncome(t)
+        )
+        .reduce((acc, t) => acc + t.amount, 0),
+    [transactions, currentYear]
+  );
+
+  const numSalary = Math.max(0, parseFloat(salary) || 0);
+  const numOtherIncome = Math.max(0, parseFloat(otherIncome) || 0);
+  const numDeductions = Math.max(0, parseFloat(deductions) || 0);
 
   const activeSalary = dataSource === "auto" ? 0 : numSalary;
   const activeOtherIncome = dataSource === "auto" ? autoIncome : numOtherIncome;
 
-  const totalSalaryYearly = dataSource === "auto" ? 0 : (salaryType === "monthly" ? activeSalary * 12 : activeSalary);
+  const totalSalaryYearly =
+    dataSource === "auto" ? 0 : salaryType === "monthly" ? activeSalary * 12 : activeSalary;
   const totalIncome = totalSalaryYearly + activeOtherIncome;
 
   const mustFile = useMemo(() => {
+    const hasOther = activeOtherIncome > 0;
     if (maritalStatus === "single") {
-      if (numOtherIncome > 0) return totalIncome > 60000;
-      return totalIncome > 120000;
-    } else {
-      if (numOtherIncome > 0) return totalIncome > 120000;
-      return totalIncome > 220000;
+      return hasOther ? totalIncome > 60000 : totalIncome > 120000;
     }
-  }, [totalIncome, numOtherIncome, maritalStatus]);
+    return hasOther ? totalIncome > 120000 : totalIncome > 220000;
+  }, [totalIncome, activeOtherIncome, maritalStatus]);
 
   const expenseDeduction = Math.min(totalIncome * 0.5, 100000);
-  const netIncome = Math.max(0, totalIncome - expenseDeduction - numDeductions);
+  const totalDeducted = expenseDeduction + numDeductions;
+  const netIncome = Math.max(0, totalIncome - totalDeducted);
 
   const taxCalculation = useMemo(() => {
     let tax = 0;
-    const brackets = [
-      { limit: 150000, rate: 0, label: "0 - 150,000" },
-      { limit: 300000, rate: 0.05, label: "150,001 - 300,000" },
-      { limit: 500000, rate: 0.10, label: "300,001 - 500,000" },
-      { limit: 750000, rate: 0.15, label: "500,001 - 750,000" },
-      { limit: 1000000, rate: 0.20, label: "750,001 - 1,000,000" },
-      { limit: 2000000, rate: 0.25, label: "1,000,001 - 2,000,000" },
-      { limit: 5000000, rate: 0.30, label: "2,000,001 - 5,000,000" },
-      { limit: Infinity, rate: 0.35, label: "5,000,001 ขึ้นไป" },
-    ];
+    let marginalRate = 0;
+    let currentBracketMin = 0;
+    const breakdown: { label: string; amount: number; rate: number; tax: number }[] = [];
 
-    let previousLimit = 0;
-    const breakdown = [];
-
-    for (const b of brackets) {
-      if (netIncome > previousLimit) {
-        const taxableInThisBracket = Math.min(netIncome - previousLimit, b.limit - previousLimit);
+    for (const b of TAX_BRACKETS) {
+      if (netIncome > b.min) {
+        const taxableInThisBracket = Math.min(netIncome - b.min, b.limit - b.min);
         const taxInThisBracket = taxableInThisBracket * b.rate;
         tax += taxInThisBracket;
-        
+        marginalRate = b.rate;
+        currentBracketMin = b.min;
+
         breakdown.push({
           label: b.label,
           amount: taxableInThisBracket,
           rate: b.rate,
-          tax: taxInThisBracket
+          tax: taxInThisBracket,
         });
       }
-      previousLimit = b.limit;
       if (netIncome <= b.limit) break;
     }
 
-    // Default first bracket if 0 income
     if (breakdown.length === 0) {
       breakdown.push({
-        label: "0 - 150,000",
+        label: TAX_BRACKETS[0].label,
         amount: 0,
         rate: 0,
-        tax: 0
+        tax: 0,
       });
     }
 
-    return { tax, breakdown };
-  }, [netIncome]);
+    const effectiveRate = totalIncome > 0 ? (tax / totalIncome) * 100 : 0;
+    const amountToLowerBracket =
+      tax > 0 && currentBracketMin > 0 ? Math.max(0, netIncome - currentBracketMin) : 0;
+
+    return { tax, breakdown, marginalRate, effectiveRate, amountToLowerBracket };
+  }, [netIncome, totalIncome]);
+
+  const handleReset = () => {
+    setSalary("");
+    setSalaryType("monthly");
+    setOtherIncome("");
+    setMaritalStatus("single");
+    setDeductions("60000");
+    setDataSource("manual");
+  };
+
+  const applyDeductionPreset = (mode: "set" | "add", amount: number) => {
+    if (mode === "set") {
+      setDeductions(String(amount));
+    } else {
+      setDeductions(String(numDeductions + amount));
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 p-3 sm:p-4 md:p-8 transition-colors font-sans">
       <div className="w-full space-y-5 sm:space-y-6">
-        
         <AppHeader
-          title="คำนวณภาษี"
-          subtitle="ประเมินภาษีเงินได้เบื้องต้น"
+          title="คำนวณภาษีเงินได้"
+          subtitle={`ประเมินภาษีเงินได้บุคคลธรรมดา ปีภาษี พ.ศ. ${currentYear + 543}`}
           icon={<Calculator className="w-4 h-4" />}
+          actions={
+            <div className="flex items-center gap-1.5">
+              <Tabs value={dataSource} onValueChange={(v) => setDataSource(v as "manual" | "auto")}>
+                <TabsList className="h-9">
+                  <TabsTrigger value="manual" className="text-xs px-2.5">
+                    กรอกเอง
+                  </TabsTrigger>
+                  <TabsTrigger value="auto" className="text-xs px-2.5">
+                    ดึงจากระบบ ({currentYear})
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleReset}
+                className="h-9 px-2.5 text-xs hidden sm:inline-flex"
+              >
+                <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+                รีเซ็ต
+              </Button>
+            </div>
+          }
         />
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-          {/* Inputs Section */}
-          <div className="lg:col-span-5 space-y-4 sm:space-y-6">
-            <Card className="shadow-none">
-              <CardHeader className="pb-4 border-b border-border">
-                <CardTitle className="text-lg">ข้อมูลรายได้และลดหย่อน</CardTitle>
-                <CardDescription>กรอกข้อมูลตลอดทั้งปีเพื่อการคำนวณที่แม่นยำ</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-5 pt-6">
-                
-                {/* Data Source Toggle */}
-                <Tabs value={dataSource} onValueChange={(v) => setDataSource(v as "manual" | "auto")}>
-                  <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="manual" className="text-xs sm:text-sm">กรอกข้อมูลเอง</TabsTrigger>
-                    <TabsTrigger value="auto" className="text-xs sm:text-sm">ดึงจากระบบปีนี้ ({currentYear})</TabsTrigger>
-                  </TabsList>
-                </Tabs>
+        {/* KPI Overview Strip */}
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+          <Card className="shadow-none">
+            <CardContent className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">เงินได้รวมทั้งปี</span>
+                <Wallet className="w-4 h-4 text-muted-foreground" />
+              </div>
+              <div className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums">
+                {formatBaht(totalIncome)}
+              </div>
+              <p className="text-xs text-muted-foreground tabular-nums truncate">
+                เฉลี่ย {formatBaht(totalIncome / 12)} / เดือน
+              </p>
+            </CardContent>
+          </Card>
 
+          <Card className="shadow-none">
+            <CardContent className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">เงินได้สุทธิ</span>
+                <Receipt className="w-4 h-4 text-muted-foreground" />
+              </div>
+              <div className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums">
+                {formatBaht(netIncome)}
+              </div>
+              <p className="text-xs text-muted-foreground tabular-nums truncate">
+                หักค่าใช้จ่ายและลดหย่อน {formatBaht(totalDeducted)}
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardContent className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">ภาษีที่ต้องชำระ</span>
+                <Landmark
+                  className={`w-4 h-4 ${
+                    taxCalculation.tax > 0 ? "text-amber-500" : "text-emerald-500"
+                  }`}
+                />
+              </div>
+              <div
+                className={`text-xl sm:text-2xl font-bold tracking-tight tabular-nums ${
+                  taxCalculation.tax > 0
+                    ? "text-foreground"
+                    : "text-emerald-600 dark:text-emerald-400"
+                }`}
+              >
+                {formatBaht(taxCalculation.tax)}
+              </div>
+              <p className="text-xs text-muted-foreground tabular-nums truncate">
+                {taxCalculation.tax > 0
+                  ? `เฉลี่ย ${formatBaht(taxCalculation.tax / 12)} / เดือน`
+                  : "ได้รับการยกเว้นภาษี"}
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardContent className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">ฐานภาษีสูงสุด</span>
+                <Percent className="w-4 h-4 text-muted-foreground" />
+              </div>
+              <div className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums">
+                {(taxCalculation.marginalRate * 100).toFixed(0)}%
+              </div>
+              <p className="text-xs text-muted-foreground tabular-nums truncate">
+                อัตราภาษีแท้จริง {taxCalculation.effectiveRate.toFixed(1)}% ของรายได้
+              </p>
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* Filing Status Banner */}
+        <Card
+          className={`shadow-none border-l-[3px] ${
+            mustFile ? "border-l-amber-500" : "border-l-emerald-500"
+          }`}
+        >
+          <CardContent className="p-4 flex items-start gap-3">
+            <div
+              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                mustFile
+                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                  : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              }`}
+            >
+              {mustFile ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+            </div>
+            <div className="flex-1 min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-foreground">
+                  {mustFile ? "ถึงเกณฑ์ต้องยื่นแบบแสดงรายการภาษี" : "ยังไม่ถึงเกณฑ์ขั้นต่ำที่ต้องยื่นภาษี"}
+                </h2>
+                <Badge
+                  variant="outline"
+                  className={`text-[11px] font-medium ${
+                    mustFile
+                      ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
+                      : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+                  }`}
+                >
+                  {mustFile ? "ต้องยื่นแบบ" : "ไม่ต้องยื่นแบบ"}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {mustFile
+                  ? "แม้คำนวณแล้วภาษีที่ต้องชำระเป็น ฿0 แต่หากมีรายได้ถึงเกณฑ์ตามกฎหมายยังคงต้องยื่นแบบแสดงรายการภายในกำหนด"
+                  : "รายได้รวมทั้งปีของคุณยังไม่ถึงเกณฑ์ขั้นต่ำที่กรมสรรพากรกำหนดสำหรับสถานภาพที่เลือก"}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Main Content Grid */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+          {/* Left: Inputs */}
+          <div className="lg:col-span-5 space-y-4">
+            <Card className="shadow-none">
+              <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border/70">
+                <CardTitle className="text-base font-semibold">ข้อมูลรายได้และค่าลดหย่อน</CardTitle>
+                <CardDescription className="text-xs">
+                  กรอกรายได้ทั้งปีและรายการลดหย่อนเพื่อคำนวณภาษีแบบเรียลไทม์
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-4 sm:p-5 space-y-4">
                 {/* Salary */}
-                <div className={`space-y-2 sm:space-y-3 transition-opacity ${dataSource === 'auto' ? 'opacity-50 pointer-events-none' : ''}`}>
-                  <div className="flex justify-between items-center">
-                    <Label className="text-xs sm:text-sm font-semibold">รายได้ประจำ (เงินเดือน)</Label>
-                    <Select value={salaryType} onValueChange={(val: any) => setSalaryType(val)}>
-                      <SelectTrigger className="h-6 w-[90px] sm:w-[120px] text-[10px] sm:text-xs border-none bg-muted/50 rounded-full px-2 sm:px-3">
+                <div
+                  className={`space-y-2 transition-opacity ${
+                    dataSource === "auto" ? "opacity-50 pointer-events-none" : ""
+                  }`}
+                >
+                  <div className="flex justify-between items-center gap-2">
+                    <Label className="text-xs font-medium">รายได้ประจำ (เงินเดือน)</Label>
+                    <Select
+                      value={salaryType}
+                      onValueChange={(val) => setSalaryType(val as "monthly" | "yearly")}
+                    >
+                      <SelectTrigger className="h-7 w-[95px] text-xs bg-muted/40">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="rounded-xl">
-                        <SelectItem value="monthly" className="text-xs rounded-lg">ต่อเดือน</SelectItem>
-                        <SelectItem value="yearly" className="text-xs rounded-lg">ต่อปี</SelectItem>
+                      <SelectContent>
+                        <SelectItem value="monthly" className="text-xs">
+                          ต่อเดือน
+                        </SelectItem>
+                        <SelectItem value="yearly" className="text-xs">
+                          ต่อปี
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">฿</span>
-                    <Input 
-                      type="number" 
-                      placeholder="0" 
-                      value={dataSource === 'auto' ? 0 : salary} 
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
+                      ฿
+                    </span>
+                    <Input
+                      type="number"
+                      min={0}
+                      placeholder="0"
+                      value={dataSource === "auto" ? 0 : salary}
                       onChange={(e) => setSalary(e.target.value)}
-                      className="pl-8 rounded-xl h-10 sm:h-11 text-sm sm:text-base"
-                      disabled={dataSource === 'auto'}
+                      className="pl-8 h-10 text-sm tabular-nums"
+                      disabled={dataSource === "auto"}
                     />
                   </div>
-                  <p className="text-[10px] sm:text-xs text-muted-foreground text-right">รวมทั้งปี: ฿{totalSalaryYearly.toLocaleString()}</p>
+                  <p className="text-[11px] text-muted-foreground text-right tabular-nums">
+                    รวมทั้งปี: {formatBaht(totalSalaryYearly)}
+                  </p>
                 </div>
 
                 {/* Other Income */}
-                <div className={`space-y-2 sm:space-y-3 transition-opacity ${dataSource === 'auto' ? 'opacity-100 pointer-events-none' : ''}`}>
-                  <Label className="text-xs sm:text-sm font-semibold">รายได้ทางอื่น (ค้าขาย, ฟรีแลนซ์ ฯลฯ)</Label>
+                <div
+                  className={`space-y-2 transition-opacity ${
+                    dataSource === "auto" ? "pointer-events-none" : ""
+                  }`}
+                >
+                  <Label className="text-xs font-medium">
+                    รายได้ทางอื่น (ฟรีแลนซ์ ค้าขาย โบนัส ฯลฯ)
+                  </Label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">฿</span>
-                    <Input 
-                      type="number" 
-                      placeholder="0" 
-                      value={dataSource === 'auto' ? autoIncome : otherIncome} 
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
+                      ฿
+                    </span>
+                    <Input
+                      type="number"
+                      min={0}
+                      placeholder="0"
+                      value={dataSource === "auto" ? Math.round(autoIncome) : otherIncome}
                       onChange={(e) => setOtherIncome(e.target.value)}
-                      className={`pl-8 rounded-xl h-10 sm:h-11 text-sm sm:text-base ${dataSource === 'auto' ? 'bg-primary/5 border-primary/20 text-primary font-semibold' : ''}`}
-                      disabled={dataSource === 'auto'}
+                      className={`pl-8 pr-14 h-10 text-sm tabular-nums ${
+                        dataSource === "auto"
+                          ? "bg-primary/5 border-primary/30 text-primary font-semibold"
+                          : ""
+                      }`}
+                      disabled={dataSource === "auto"}
                     />
-                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-[10px] sm:text-sm">ต่อปี</span>
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
+                      / ปี
+                    </span>
                   </div>
-                  {dataSource === 'auto' && (
-                    <p className="text-[10px] sm:text-xs text-primary font-medium mt-1">
-                      * ดึงรวมรายรับทั้งหมดจากรายการธุรกรรมในปี {currentYear}
+                  {dataSource === "auto" && (
+                    <p className="text-[11px] text-primary font-medium">
+                      ดึงยอดรายรับรวมจากธุรกรรมปี {currentYear} อัตโนมัติ (ไม่รวมเงินรับคืนหนี้)
                     </p>
                   )}
                 </div>
 
-
-
                 {/* Marital Status */}
-                <div className="space-y-2 sm:space-y-3">
-                  <Label className="text-xs sm:text-sm font-semibold">สถานภาพการสมรส (เพื่อเช็คเกณฑ์ยื่นภาษี)</Label>
-                  <Select value={maritalStatus} onValueChange={(val: any) => setMaritalStatus(val)}>
-                    <SelectTrigger className="rounded-xl h-10 sm:h-11 text-xs sm:text-sm">
+                <div className="space-y-2">
+                  <Label className="text-xs font-medium">สถานภาพ (ใช้เช็คเกณฑ์ยื่นภาษี)</Label>
+                  <Select
+                    value={maritalStatus}
+                    onValueChange={(val) => setMaritalStatus(val as "single" | "married")}
+                  >
+                    <SelectTrigger className="h-10 text-xs sm:text-sm">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="rounded-xl">
-                      <SelectItem value="single" className="text-xs sm:text-sm rounded-lg">โสด / ยื่นแยก</SelectItem>
-                      <SelectItem value="married" className="text-xs sm:text-sm rounded-lg">สมรส (ยื่นรวม)</SelectItem>
+                    <SelectContent>
+                      <SelectItem value="single" className="text-xs sm:text-sm">
+                        โสด / ยื่นแยก
+                      </SelectItem>
+                      <SelectItem value="married" className="text-xs sm:text-sm">
+                        สมรส (ยื่นรวม)
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
                 {/* Deductions */}
-                <div className="space-y-2 sm:space-y-3">
-                  <Label className="text-xs sm:text-sm font-semibold">รวมค่าลดหย่อนภาษี</Label>
+                <div className="space-y-2">
+                  <Label className="text-xs font-medium">รวมค่าลดหย่อนภาษีทั้งปี</Label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">฿</span>
-                    <Input 
-                      type="number" 
-                      value={deductions} 
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
+                      ฿
+                    </span>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={deductions}
                       onChange={(e) => setDeductions(e.target.value)}
-                      className="pl-8 rounded-xl h-10 sm:h-11 text-sm sm:text-base bg-primary/5 border-primary/20 focus-visible:ring-primary/30"
+                      className="pl-8 h-10 text-sm tabular-nums"
                     />
                   </div>
-                  <p className="text-[10px] sm:text-xs text-muted-foreground">
-                    * ระบบใส่ค่าเริ่มต้น 60,000 บาท ให้แล้ว สามารถบวกประกัน กองทุน ฯลฯ เพิ่มได้เลย
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {DEDUCTION_PRESETS.map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => applyDeductionPreset(preset.mode, preset.amount)}
+                        className="text-[11px] px-2 py-1 rounded-md border border-border bg-muted/30 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    ค่าเริ่มต้น 60,000 บาท (ลดหย่อนส่วนตัว) กดปุ่มด้านบนเพื่อบวกเพิ่มอย่างรวดเร็วได้
                   </p>
                 </div>
-
               </CardContent>
             </Card>
           </div>
 
-          {/* Results Section */}
-          <div className="lg:col-span-7 space-y-3 sm:space-y-6">
-            
-            {/* Filing Alert */}
-            <Card className={`rounded-xl sm:rounded-2xl border ${mustFile ? 'bg-amber-500/10 border-amber-500/20' : 'bg-emerald-500/10 border-emerald-500/20'} shadow-sm`}>
-              <CardContent className="p-3 sm:p-4 flex gap-2.5 sm:gap-4 items-start">
-                {mustFile ? (
-                  <AlertCircle className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
-                ) : (
-                  <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
-                )}
-                <div>
-                  <h3 className={`font-semibold text-xs sm:text-base ${mustFile ? 'text-amber-700 dark:text-amber-500' : 'text-emerald-700 dark:text-emerald-500'}`}>
-                    {mustFile ? "ถึงเกณฑ์ต้องยื่นภาษี" : "ยังไม่ถึงเกณฑ์ต้องยื่นภาษี"}
-                  </h3>
-                  <p className={`text-[11px] sm:text-sm mt-0.5 sm:mt-1 ${mustFile ? 'text-amber-600/80 dark:text-amber-500/80' : 'text-emerald-600/80 dark:text-emerald-500/80'}`}>
-                    {mustFile 
-                      ? "ถึงแม้ว่าจะคำนวณแล้วไม่ต้องเสียภาษี (ยอดภาษีเป็น 0) แต่คุณมีหน้าที่ต้องยื่นแบบแสดงรายการตามกฎหมาย" 
-                      : "รายได้ตลอดปีของคุณยังไม่ถึงเกณฑ์ขั้นต่ำที่สรรพากรกำหนด จึงไม่ต้องยื่นแบบแสดงรายการ"}
-                  </p>
+          {/* Right: Summary Waterfall & Bracket Table */}
+          <div className="lg:col-span-7 space-y-4">
+            {/* Calculation Waterfall */}
+            <Card className="shadow-none">
+              <CardHeader className="p-4 sm:p-5 pb-3">
+                <CardTitle className="text-base font-semibold">สรุปการคำนวณเงินได้สุทธิ</CardTitle>
+                <CardDescription className="text-xs">
+                  หักค่าใช้จ่ายเหมา 50% (ไม่เกิน ฿100,000) และค่าลดหย่อนที่ระบุ
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-4 sm:p-5 pt-0">
+                <div className="divide-y divide-border/70 text-sm">
+                  <div className="py-2.5 flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">เงินได้พึงประเมินรวมทั้งปี</span>
+                    <span className="font-semibold tabular-nums">{formatBaht(totalIncome)}</span>
+                  </div>
+                  <div className="py-2.5 flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">หัก ค่าใช้จ่าย (50% สูงสุด 100,000)</span>
+                    <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
+                      -{formatBaht(expenseDeduction)}
+                    </span>
+                  </div>
+                  <div className="py-2.5 flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">หัก ค่าลดหย่อนรวม</span>
+                    <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
+                      -{formatBaht(numDeductions)}
+                    </span>
+                  </div>
+                  <div className="pt-3 pb-1 flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">เงินได้สุทธิที่นำไปคำนวณภาษี</span>
+                    <span className="text-base font-bold tabular-nums text-foreground">
+                      {formatBaht(netIncome)}
+                    </span>
+                  </div>
                 </div>
+
+                {taxCalculation.tax > 0 && taxCalculation.amountToLowerBracket > 0 && (
+                  <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3 flex items-start gap-2.5 text-xs">
+                    <Lightbulb className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    <p className="text-muted-foreground leading-relaxed">
+                      หากลดหย่อนเพิ่มอีก{" "}
+                      <span className="font-semibold text-foreground tabular-nums">
+                        {formatBaht(taxCalculation.amountToLowerBracket)}
+                      </span>{" "}
+                      จะช่วยลดฐานภาษีสูงสุดของคุณลงจาก{" "}
+                      <span className="font-semibold text-foreground tabular-nums">
+                        {(taxCalculation.marginalRate * 100).toFixed(0)}%
+                      </span>{" "}
+                      และประหยัดภาษีได้ราว{" "}
+                      <span className="font-semibold text-primary tabular-nums">
+                        {formatBaht(taxCalculation.amountToLowerBracket * taxCalculation.marginalRate)}
+                      </span>
+                    </p>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
-            {/* Summary Cards */}
-            <div className="grid grid-cols-2 gap-2 sm:gap-4">
-              <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50 bg-card">
-                <CardContent className="p-3 sm:p-5 flex flex-col justify-center items-center text-center space-y-1 sm:space-y-1.5 h-full">
-                  <span className="text-[10px] sm:text-sm font-medium text-muted-foreground">เงินได้สุทธิ</span>
-                  <span className="text-lg sm:text-3xl font-bold tracking-tight">฿{netIncome.toLocaleString()}</span>
-                  <span className="text-[9px] sm:text-xs text-muted-foreground leading-tight px-1">
-                    (หักใช้จ่าย ฿{expenseDeduction.toLocaleString()} & ลดหย่อน ฿{numDeductions.toLocaleString()})
-                  </span>
-                </CardContent>
-              </Card>
-              
-              <Card className="rounded-xl sm:rounded-2xl shadow-sm border-primary/20 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent">
-                <CardContent className="p-3 sm:p-5 flex flex-col justify-center items-center text-center space-y-1 sm:space-y-1.5 h-full">
-                  <span className="text-[10px] sm:text-sm font-medium text-primary">ภาษีที่ต้องชำระ</span>
-                  <span className="text-xl sm:text-3xl font-bold tracking-tight text-foreground">
-                    ฿{taxCalculation.tax.toLocaleString(undefined, {maximumFractionDigits: 0})}
-                  </span>
-                  {taxCalculation.tax > 0 && totalIncome > 0 && (
-                    <span className="text-[9px] sm:text-xs text-primary font-medium mt-1 bg-primary/10 px-2 py-0.5 rounded-full">
-                      คิดเป็น {((taxCalculation.tax / totalIncome) * 100).toFixed(1)}% ของรายได้
-                    </span>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Tax Brackets Breakdown */}
-            <Card className="rounded-xl sm:rounded-2xl shadow-sm border-muted/50 overflow-hidden">
-              <CardHeader className="bg-muted/30 border-b border-muted/50 py-3 sm:py-4 px-3 sm:px-6">
-                <CardTitle className="text-sm sm:text-base font-semibold">คำนวณขั้นบันได</CardTitle>
+            {/* Tax Brackets Table */}
+            <Card className="shadow-none overflow-hidden">
+              <CardHeader className="p-4 sm:p-5 pb-2">
+                <CardTitle className="text-base font-semibold">ตารางคำนวณภาษีแบบขั้นบันได</CardTitle>
+                <CardDescription className="text-xs">
+                  แสดงอัตราภาษีและยอดภาษีในแต่ละช่วงเงินได้สุทธิ
+                </CardDescription>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-[10px] sm:text-sm text-left">
-                    <thead className="text-[9px] sm:text-xs text-muted-foreground bg-muted/20 uppercase">
-                      <tr>
-                        <th className="px-2 py-2 sm:px-4 sm:py-3 font-medium">ช่วงเงินได้สุทธิ (บาท)</th>
-                        <th className="px-2 py-2 sm:px-4 sm:py-3 font-medium text-right">อัตรา</th>
-                        <th className="px-2 py-2 sm:px-4 sm:py-3 font-medium text-right">เงินได้ในขั้นนี้</th>
-                        <th className="px-2 py-2 sm:px-4 sm:py-3 font-medium text-right">ภาษีขั้นนี้</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-muted/30">
-                      {taxCalculation.breakdown.map((b, i) => (
-                        <tr key={i} className={`hover:bg-muted/10 transition-colors ${b.tax > 0 ? 'bg-primary/5' : ''}`}>
-                          <td className="px-2 py-2 sm:px-4 sm:py-3 whitespace-nowrap">{b.label}</td>
-                          <td className="px-2 py-2 sm:px-4 sm:py-3 text-right">{(b.rate * 100).toFixed(0)}%</td>
-                          <td className="px-2 py-2 sm:px-4 sm:py-3 text-right font-medium text-foreground">฿{b.amount.toLocaleString()}</td>
-                          <td className={`px-2 py-2 sm:px-4 sm:py-3 text-right font-semibold ${b.tax > 0 ? 'text-primary' : 'text-muted-foreground'}`}>
-                            ฿{b.tax.toLocaleString()}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="h-10 px-4 sm:px-5 text-xs">ช่วงเงินได้สุทธิ (บาท)</TableHead>
+                      <TableHead className="h-10 px-3 text-right text-xs">อัตรา</TableHead>
+                      <TableHead className="h-10 px-3 text-right text-xs">เงินได้ในขั้นนี้</TableHead>
+                      <TableHead className="h-10 px-4 sm:px-5 text-right text-xs">ภาษีขั้นนี้</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {taxCalculation.breakdown.map((b, i) => (
+                      <TableRow key={i} className={b.tax > 0 ? "bg-primary/[0.04]" : ""}>
+                        <TableCell className="py-2.5 px-4 sm:px-5 text-xs sm:text-sm whitespace-nowrap tabular-nums">
+                          {b.label}
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 text-right text-xs sm:text-sm tabular-nums text-muted-foreground">
+                          {b.rate === 0 ? "ยกเว้น" : `${(b.rate * 100).toFixed(0)}%`}
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 text-right text-xs sm:text-sm font-medium tabular-nums">
+                          {formatBaht(b.amount)}
+                        </TableCell>
+                        <TableCell
+                          className={`py-2.5 px-4 sm:px-5 text-right text-xs sm:text-sm font-semibold tabular-nums ${
+                            b.tax > 0 ? "text-primary" : "text-muted-foreground"
+                          }`}
+                        >
+                          {formatBaht(b.tax)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow>
+                      <TableCell colSpan={3} className="py-3 px-4 sm:px-5 font-semibold text-xs sm:text-sm">
+                        รวมภาษีเงินได้ที่ต้องชำระ
+                      </TableCell>
+                      <TableCell className="py-3 px-4 sm:px-5 text-right font-bold text-sm sm:text-base tabular-nums text-primary">
+                        {formatBaht(taxCalculation.tax)}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
+                </Table>
               </CardContent>
             </Card>
-
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
