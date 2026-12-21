@@ -3,6 +3,7 @@ import { Inter, Outfit, Prompt } from "next/font/google";
 import "@/index.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { AppShell } from "@/components/AppShell";
 import { Toaster } from "@/components/ui/sonner";
 
 const inter = Inter({
@@ -58,7 +59,7 @@ export default function RootLayout({
       <body className={`${inter.variable} ${outfit.variable} ${prompt.variable} font-sans`}>
         <ThemeProvider defaultTheme="system" storageKey="money-saving-theme">
           <AuthProvider>
-            {children}
+            <AppShell>{children}</AppShell>
             <Toaster />
           </AuthProvider>
         </ThemeProvider>

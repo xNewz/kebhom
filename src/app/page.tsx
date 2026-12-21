@@ -40,6 +40,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { LendReminderBell, LendReminderBanner } from "@/components/LendReminders";
 import { computeLendReminders, describeReminder, DEFAULT_LEND_REMINDER_DAYS } from "@/lib/lendReminders";
 import { getLendingIncomeExcessMap } from "@/lib/lendingIncome";
@@ -647,6 +648,35 @@ export default function Dashboard() {
     toast.success("ส่งออกข้อมูลสำเร็จ");
   };
 
+  const handleExportRef = React.useRef(handleExport);
+  handleExportRef.current = handleExport;
+
+  useEffect(() => {
+    const onBudget = () => setIsBudgetModalOpen(true);
+    const onLending = () => setIsLendingHistoryOpen(true);
+    const onExport = () => handleExportRef.current();
+
+    window.addEventListener("kebhom:open-budget", onBudget);
+    window.addEventListener("kebhom:open-lending", onLending);
+    window.addEventListener("kebhom:open-export", onExport);
+
+    const url = new URL(window.location.href);
+    const openParam = url.searchParams.get("open");
+    if (openParam === "budget" || openParam === "lending" || openParam === "export") {
+      url.searchParams.delete("open");
+      window.history.replaceState(window.history.state, "", url);
+      if (openParam === "budget") setIsBudgetModalOpen(true);
+      else if (openParam === "lending") setIsLendingHistoryOpen(true);
+      else if (openParam === "export") setTimeout(() => handleExportRef.current(), 600);
+    }
+
+    return () => {
+      window.removeEventListener("kebhom:open-budget", onBudget);
+      window.removeEventListener("kebhom:open-lending", onLending);
+      window.removeEventListener("kebhom:open-export", onExport);
+    };
+  }, []);
+
   const MONTHS = [
     "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
     "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"
@@ -758,30 +788,17 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-24 md:pb-10 transition-colors font-sans">
-      {/* Header */}
+      {/* Top Bar */}
       <header className="sticky top-0 z-40 w-full border-b border-border bg-card">
         <div className="max-w-5xl mx-auto flex justify-between items-center px-3 py-2.5 sm:px-4 md:px-8 sm:py-3">
-          <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0 pr-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setIsProfileModalOpen(true)}
-              className="rounded-full w-9 h-9 sm:w-10 sm:h-10 p-0 shrink-0"
-              aria-label="โปรไฟล์"
-            >
-              <Avatar className="w-9 h-9 sm:w-10 sm:h-10 border border-border">
-                <AvatarImage src={user?.photoURL || undefined} alt="Profile" referrerPolicy="no-referrer" />
-                <AvatarFallback className="bg-secondary text-secondary-foreground text-xs font-semibold">
-                  {(user?.displayName || "U").slice(0, 1).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-            </Button>
+          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 pr-2">
+            <SidebarTrigger className="-ml-1" />
+            <Separator orientation="vertical" className="h-5" />
             <div className="flex flex-col min-w-0 flex-1 justify-center">
               <div className="flex items-center gap-2">
-                <img src="/icon.svg" alt="Kebhom" className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
-                <h1 className="text-base sm:text-xl font-semibold tracking-tight text-foreground truncate">
-                  Kebhom
+                <img src="/icon.svg" alt="Kebhom" className="w-5 h-5 md:hidden shrink-0" />
+                <h1 className="text-base sm:text-lg font-semibold tracking-tight text-foreground truncate">
+                  ภาพรวมการเงิน
                 </h1>
               </div>
               <p className="text-muted-foreground text-xs truncate w-full">
@@ -810,76 +827,6 @@ export default function Dashboard() {
               <PlusCircle className="w-4 h-4" />
               <span>เพิ่มรายการ</span>
             </Button>
-            
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="w-9 h-9">
-                  <Menu className="w-4 h-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel className="font-semibold text-muted-foreground">เมนูเพิ่มเติม</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setIsProfileModalOpen(true)} className="py-2">
-                  <UserCircle />
-                  <span>แก้ไขโปรไฟล์</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/insights")} className="py-2">
-                  <Sparkles />
-                  <span>ผู้ช่วยวิเคราะห์ (AI)</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/reports")} className="py-2">
-                  <BarChart2 />
-                  <span>รายงานเชิงลึก</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/goals")} className="py-2">
-                  <Target />
-                  <span>เป้าหมายการออม</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/subscriptions")} className="py-2">
-                  <MonitorPlay />
-                  <span>รายจ่ายประจำ</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/debts")} className="py-2">
-                  <CreditCard />
-                  <span>จัดการหนี้สิน</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/tax")} className="py-2">
-                  <Calculator />
-                  <span>คำนวณภาษี</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setIsBudgetModalOpen(true)} className="py-2">
-                  <Target />
-                  <span>ตั้งงบประมาณ</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setIsLendingHistoryOpen(true)} className="py-2">
-                  <History />
-                  <span>ประวัติให้ยืม-คืนเงิน</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => {
-                  if (window.webkit?.messageHandlers?.kebhom) {
-                    window.webkit.messageHandlers.kebhom.postMessage({ type: "openWidgetSettings" });
-                  } else {
-                    setWidgetSetup(true);
-                  }
-                }} className="py-2">
-                  <Wallet /><span>วิดเจ็ตหน้าจอหลัก</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleExport} className="py-2">
-                  <Download />
-                  <span>ส่งออกข้อมูล (CSV)</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setIsClearDataModalOpen(true)} className="text-destructive focus:text-destructive py-2">
-                  <Trash2 />
-                  <span>ล้างข้อมูลทั้งหมด</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive py-2">
-                  <LogOut />
-                  <span>ออกจากระบบ</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
         </div>
       </header>
