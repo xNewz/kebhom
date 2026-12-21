@@ -9,7 +9,7 @@ import type { Transaction, Account, UserSettings, Debt, Subscription } from "@/t
 import { EXPENSE_CATEGORY_GROUPS, EXTENDED_BANK_LISTS, isLendingExpense, isLendingIncome, isLendingTransaction } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, PlusCircle, LogOut, TrendingUp, TrendingDown, Wallet, MoreVertical, Edit2, Trash2, Download, CreditCard, Filter, ArrowRightLeft, Target, Calculator, Menu, BarChart2, Sparkles, MonitorPlay, Users, Clock, Eye, EyeOff, History, HeartHandshake, UserCircle, ChevronDown } from "lucide-react";
+import { Plus, PlusCircle, LogOut, TrendingUp, TrendingDown, Wallet, MoreVertical, Edit2, Trash2, Download, CreditCard, Filter, ArrowRight, ArrowRightLeft, Target, Calculator, Menu, BarChart2, Sparkles, MonitorPlay, Users, Clock, Eye, EyeOff, History, HeartHandshake, UserCircle, ChevronDown } from "lucide-react";
 import { TransactionModal } from "@/components/TransactionModal";
 import { TransactionDetailsModal } from "@/components/TransactionDetailsModal";
 import { TransactionIcon } from "@/components/TransactionIcon";
@@ -763,53 +763,53 @@ export default function Dashboard() {
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel className="font-semibold text-muted-foreground">เมนูเพิ่มเติม</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setIsProfileModalOpen(true)} className="cursor-pointer py-2">
-                  <UserCircle className="w-4 h-4 mr-2 text-primary" />
-                  <span className="font-medium">แก้ไขโปรไฟล์</span>
+                <DropdownMenuItem onClick={() => setIsProfileModalOpen(true)} className="py-2">
+                  <UserCircle />
+                  <span>แก้ไขโปรไฟล์</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/insights")} className="cursor-pointer py-2">
-                  <Sparkles className="w-4 h-4 mr-2 text-primary" />
-                  <span className="font-medium">ผู้ช่วยวิเคราะห์ (AI)</span>
+                <DropdownMenuItem onClick={() => router.push("/insights")} className="py-2">
+                  <Sparkles />
+                  <span>ผู้ช่วยวิเคราะห์ (AI)</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/reports")} className="cursor-pointer py-2">
-                  <BarChart2 className="w-4 h-4 mr-2" />
+                <DropdownMenuItem onClick={() => router.push("/reports")} className="py-2">
+                  <BarChart2 />
                   <span>รายงานเชิงลึก</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/goals")} className="cursor-pointer py-2">
-                  <Target className="w-4 h-4 mr-2" />
+                <DropdownMenuItem onClick={() => router.push("/goals")} className="py-2">
+                  <Target />
                   <span>เป้าหมายการออม</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/subscriptions")} className="cursor-pointer py-2">
-                  <MonitorPlay className="w-4 h-4 mr-2" />
+                <DropdownMenuItem onClick={() => router.push("/subscriptions")} className="py-2">
+                  <MonitorPlay />
                   <span>รายจ่ายประจำ</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/debts")} className="cursor-pointer py-2">
-                  <CreditCard className="w-4 h-4 mr-2" />
+                <DropdownMenuItem onClick={() => router.push("/debts")} className="py-2">
+                  <CreditCard />
                   <span>จัดการหนี้สิน</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/tax")} className="cursor-pointer py-2">
-                  <Calculator className="w-4 h-4 mr-2" />
+                <DropdownMenuItem onClick={() => router.push("/tax")} className="py-2">
+                  <Calculator />
                   <span>คำนวณภาษี</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setIsBudgetModalOpen(true)} className="cursor-pointer py-2">
-                  <Target className="w-4 h-4 mr-2" />
+                <DropdownMenuItem onClick={() => setIsBudgetModalOpen(true)} className="py-2">
+                  <Target />
                   <span>ตั้งงบประมาณ</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setIsLendingHistoryOpen(true)} className="cursor-pointer py-2">
-                  <History className="w-4 h-4 mr-2" />
+                <DropdownMenuItem onClick={() => setIsLendingHistoryOpen(true)} className="py-2">
+                  <History />
                   <span>ประวัติให้ยืม-คืนเงิน</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleExport} className="cursor-pointer py-2">
-                  <Download className="w-4 h-4 mr-2" />
+                <DropdownMenuItem onClick={handleExport} className="py-2">
+                  <Download />
                   <span>ส่งออกข้อมูล (CSV)</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setIsClearDataModalOpen(true)} className="text-destructive focus:text-destructive cursor-pointer py-2">
-                  <Trash2 className="w-4 h-4 mr-2" />
+                <DropdownMenuItem onClick={() => setIsClearDataModalOpen(true)} className="text-destructive focus:text-destructive py-2">
+                  <Trash2 />
                   <span>ล้างข้อมูลทั้งหมด</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive cursor-pointer py-2">
-                  <LogOut className="w-4 h-4 mr-2" />
+                <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive py-2">
+                  <LogOut />
                   <span>ออกจากระบบ</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -864,8 +864,8 @@ export default function Dashboard() {
               {accounts.map(acc => {
                 const bal = getAccountBalance(acc.id);
                 return (
-                  <Card key={acc.id} className="w-44 sm:w-64 shrink-0 snap-start shadow-none hover:shadow-sm hover:border-primary/60 active:scale-[0.99] transition-all duration-150 relative overflow-hidden group cursor-pointer" onClick={() => handleEditAccount(acc)}>
-                    <div className="absolute top-0 left-0 w-1 h-full" style={{ backgroundColor: acc.color }} />
+                  <Card key={acc.id} className="w-44 sm:w-64 shrink-0 snap-start shadow-none interactive-card hover:border-primary/60 relative overflow-hidden group cursor-pointer" onClick={() => handleEditAccount(acc)}>
+                    <div className="absolute top-0 left-0 w-1 h-full transition-all duration-150 group-hover:w-1.5" style={{ backgroundColor: acc.color }} />
                     <CardHeader className="py-2.5 sm:py-4 px-3.5 sm:px-5 flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2">
                       <CardTitle className="text-xs sm:text-sm font-semibold truncate flex items-center gap-1.5 sm:gap-2 text-muted-foreground">
                         {acc.bankSymbol && EXTENDED_BANK_LISTS[acc.bankSymbol] ? (
@@ -877,8 +877,8 @@ export default function Dashboard() {
                       </CardTitle>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-5 w-5 sm:h-6 sm:w-6 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                            <MoreVertical className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-muted-foreground" />
+                          <Button variant="ghost" size="icon" className="h-6 w-6 card-actions" onClick={(e) => e.stopPropagation()} aria-label={`จัดการบัญชี ${acc.name}`}>
+                            <MoreVertical className="h-3.5 w-3.5 text-muted-foreground" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="rounded-xl">
@@ -1250,7 +1250,7 @@ export default function Dashboard() {
                 <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${mobileChartsOpen ? 'rotate-180' : ''}`} />
               </Button>
               {mobileChartsOpen && (
-                <div className="border-t p-3 space-y-3">
+                <div className="border-t p-3 space-y-3 ui-reveal">
                   <Tabs value={mobileChartTab} onValueChange={(v) => setMobileChartTab(v as MobileChartTab)}>
                     <TabsList className="grid w-full grid-cols-2">
                       <TabsTrigger value="pie" className="text-xs">หมวดหมู่</TabsTrigger>
@@ -1472,7 +1472,7 @@ export default function Dashboard() {
                         <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0 pl-1 sm:pl-2">
                           <TransactionIcon 
                             transaction={tx} 
-                            className="w-8 h-8 sm:w-10 sm:h-10 text-xs sm:text-sm" 
+                            className="w-8 h-8 sm:w-10 sm:h-10 text-xs sm:text-sm transition-transform duration-150 group-hover:scale-105" 
                             iconClassName="w-3.5 h-3.5 sm:w-4 sm:h-4" 
                           />
                           
@@ -1504,8 +1504,10 @@ export default function Dashboard() {
                             {/* Desktop: full detail subtitle */}
                             <div className="hidden sm:flex items-center gap-2 mt-0.5 flex-wrap min-w-0">
                               {isTransfer ? (
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-medium truncate max-w-[200px]">
-                                  {acc?.name} ➡️ {toAcc?.name}
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-medium inline-flex items-center gap-1 truncate max-w-[200px]">
+                                  <span className="truncate">{acc?.name}</span>
+                                  <ArrowRight className="w-3 h-3 shrink-0" />
+                                  <span className="truncate">{toAcc?.name}</span>
                                 </span>
                               ) : acc ? (
                                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-background border text-muted-foreground font-medium truncate max-w-[100px]">

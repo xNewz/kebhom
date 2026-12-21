@@ -104,6 +104,82 @@
   summary {
     cursor: pointer;
   }
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+}
+
+/* Micro-interactions (compositor-friendly & reduced-motion safe) */
+@keyframes ui-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ui-fade-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.interactive-card {
+  transition: transform 160ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+.interactive-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.06);
+}
+.interactive-card:active {
+  transform: scale(0.985);
+}
+
+.interactive-card .card-actions {
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.interactive-card:hover .card-actions,
+.interactive-card:focus-within .card-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .interactive-card .card-actions {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-radix-popper-content-wrapper] [data-state="open"] {
+    animation: ui-pop-in 180ms ease-out both;
+    animation-timing-function: linear(0, 0.45 15%, 1.08 35%, 0.97 55%, 1.01 75%, 1);
+  }
+
+  [role="dialog"][data-state="open"] {
+    animation: ui-pop-in 200ms ease-out both;
+  }
+
+  .ui-reveal {
+    animation: ui-fade-slide 180ms ease-out both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interactive-card,
+  .interactive-card:hover,
+  .interactive-card:active {
+    transition: none;
+    transform: none;
+  }
 }
 
 .scroller {
