@@ -405,7 +405,7 @@ export default function Reports() {
 
   const handleExportPdf = () => {
     exportReportToPdf(buildExportPayload());
-    toast.success("เปิดหน้าต่างพิมพ์ / บันทึกเป็น PDF แล้ว");
+    toast.success("ดาวน์โหลดไฟล์ PDF (.pdf) แล้ว");
   };
 
   const handleExportCSV = () => {
@@ -539,7 +539,7 @@ export default function Reports() {
                 <DropdownMenuContent align="end" className="w-48">
                   <DropdownMenuItem onClick={handleExportPdf} className="gap-2 cursor-pointer">
                     <FileText className="w-4 h-4 text-rose-500" />
-                    <span>รายงาน PDF (พร้อมพิมพ์)</span>
+                    <span>ไฟล์ PDF (.pdf)</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={handleExportExcel} className="gap-2 cursor-pointer">
                     <FileSpreadsheet className="w-4 h-4 text-emerald-600" />

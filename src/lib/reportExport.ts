@@ -195,18 +195,83 @@ type CellSpec =
 // 5 = percent (0.0%)
 // 6 = integer (#,##0)
 
-function buildWorksheetXml(rows: CellSpec[][], colWidths: number[]): string {
+// Thai combining marks occupy 0 horizontal advance width in Excel/Numbers
+const THAI_COMBINING_RE = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g;
+
+function estimateCellVisualWidth(cell: CellSpec): number {
+  let display: string;
+  if (cell.type === "num") {
+    const val = Number.isFinite(cell.value) ? cell.value : 0;
+    if (cell.style === 5) {
+      display = `${(val * 100).toFixed(1)}%`;
+    } else if (cell.style === 6) {
+      display = Math.round(val).toLocaleString("en-US");
+    } else {
+      display = val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+  } else {
+    display = cell.value;
+  }
+
+  const stripped = display.replace(THAI_COMBINING_RE, "");
+  let width = 0;
+  for (const ch of stripped) {
+    const code = ch.charCodeAt(0);
+    // Thai glyphs in Tahoma 11pt render slightly wider than narrow ASCII digits/letters
+    if (code >= 0x0e01 && code <= 0x0e5b) width += 1.25;
+    else if (code >= 0x41 && code <= 0x5a) width += 1.15;
+    else width += 1.05;
+  }
+  if (cell.style === 1 || cell.style === 2 || cell.style === 4) {
+    width *= 1.08;
+  }
+  return width;
+}
+
+function computeAutoColWidths(
+  rows: CellSpec[][],
+  colCount: number,
+  options?: { skipRowIndices?: number[]; minWidth?: number; maxWidth?: number; padding?: number }
+): number[] {
+  const skip = new Set(options?.skipRowIndices ?? []);
+  const minW = options?.minWidth ?? 10;
+  const maxW = options?.maxWidth ?? 48;
+  const pad = options?.padding ?? 4;
+
+  const maxLens = new Array<number>(colCount).fill(minW - pad);
+  rows.forEach((row, rIdx) => {
+    if (skip.has(rIdx)) return;
+    row.forEach((cell, cIdx) => {
+      if (cIdx >= colCount) return;
+      const w = estimateCellVisualWidth(cell);
+      if (w > maxLens[cIdx]) maxLens[cIdx] = w;
+    });
+  });
+
+  return maxLens.map((len) => Math.min(maxW, Math.max(minW, Math.ceil(len + pad))));
+}
+
+function buildWorksheetXml(
+  rows: CellSpec[][],
+  colWidths: number[],
+  mergedRanges: string[] = []
+): string {
   const colsXml = colWidths
-    .map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`)
+    .map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" bestFit="1" customWidth="1"/>`)
     .join("");
 
   const rowsXml = rows
     .map((cells, rIdx) => {
       const rowNum = rIdx + 1;
+      const hasTitle = cells.some((c) => c.style === 2);
+      const hasHeader = cells.some((c) => c.style === 1);
+      // Generous row heights so stacked Thai vowels & tone marks never clip or overlap
+      const rowHeight = hasTitle ? 32 : hasHeader ? 28 : cells.length === 0 ? 12 : 24;
+
       const cellsXml = cells
         .map((cell, cIdx) => {
           const ref = `${colLetter(cIdx)}${rowNum}`;
-          const styleAttr = cell.style ? ` s="${cell.style}"` : "";
+          const styleAttr = cell.style !== undefined ? ` s="${cell.style}"` : ' s="0"';
           if (cell.type === "num") {
             const val = Number.isFinite(cell.value) ? cell.value : 0;
             return `<c r="${ref}"${styleAttr}><v>${val}</v></c>`;
@@ -216,29 +281,39 @@ function buildWorksheetXml(rows: CellSpec[][], colWidths: number[]): string {
           )}</t></is></c>`;
         })
         .join("");
-      return `<row r="${rowNum}">${cellsXml}</row>`;
+      return `<row r="${rowNum}" ht="${rowHeight}" customHeight="1">${cellsXml}</row>`;
     })
     .join("");
 
+  const mergeXml =
+    mergedRanges.length > 0
+      ? `<mergeCells count="${mergedRanges.length}">${mergedRanges
+          .map((ref) => `<mergeCell ref="${ref}"/>`)
+          .join("")}</mergeCells>`
+      : "";
+
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetFormatPr defaultRowHeight="24" customHeight="1"/>
   <cols>${colsXml}</cols>
   <sheetData>${rowsXml}</sheetData>
+  ${mergeXml}
 </worksheet>`;
 }
 
 function buildStylesXml(): string {
+  // Use TH Sarabun New (same Sarabun typography as TH SarabunPSK, with Arabic 0-9 numerals)
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <numFmts count="3">
-    <numFmt numFmtId="164" formatCode="#,##0.00"/>
-    <numFmt numFmtId="165" formatCode="0.0%"/>
-    <numFmt numFmtId="166" formatCode="#,##0"/>
+    <numFmt numFmtId="164" formatCode="[$-409]#,##0.00"/>
+    <numFmt numFmtId="165" formatCode="[$-409]0.0%"/>
+    <numFmt numFmtId="166" formatCode="[$-409]#,##0"/>
   </numFmts>
   <fonts count="3">
-    <font><sz val="11"/><name val="Sarabun"/></font>
-    <font><b/><sz val="11"/><color rgb="FF065F46"/><name val="Sarabun"/></font>
-    <font><b/><sz val="13"/><color rgb="FF0F172A"/><name val="Sarabun"/></font>
+    <font><sz val="16"/><name val="TH Sarabun New"/></font>
+    <font><b/><sz val="16"/><color rgb="FF065F46"/><name val="TH Sarabun New"/></font>
+    <font><b/><sz val="18"/><color rgb="FF0F172A"/><name val="TH Sarabun New"/></font>
   </fonts>
   <fills count="3">
     <fill><patternFill patternType="none"/></fill>
@@ -257,13 +332,13 @@ function buildStylesXml(): string {
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
   <cellXfs count="7">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
-    <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-    <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-    <xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/>
-    <xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-    <xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
   </cellXfs>
 </styleSheet>`;
 }
@@ -276,25 +351,34 @@ function numCell(value: number, style = 3): CellSpec {
   return { type: "num", value, style };
 }
 
+const THAI_DIGITS = "๐๑๒๓๔๕๖๗๘๙";
+function toArabicDigits(str: string): string {
+  return str.replace(/[๐-๙]/g, (d) => String(THAI_DIGITS.indexOf(d)));
+}
+
 function formatThaiDateTimeShort(iso: string): string {
   try {
-    return new Date(iso).toLocaleString("th-TH", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    return toArabicDigits(
+      new Date(iso).toLocaleString("th-TH-u-nu-latn", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    );
   } catch {
-    return iso;
+    return toArabicDigits(iso);
   }
 }
 
 function formatBahtText(value: number, withSign = false): string {
-  const abs = Math.abs(Math.round(value * 100) / 100).toLocaleString("th-TH", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  });
+  const abs = toArabicDigits(
+    Math.abs(Math.round(value * 100) / 100).toLocaleString("en-US", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    })
+  );
   if (!withSign) return `฿${abs}`;
   if (value > 0) return `+฿${abs}`;
   if (value < 0) return `-฿${abs}`;
@@ -304,10 +388,12 @@ function formatBahtText(value: number, withSign = false): string {
 export function exportReportToExcel(payload: ReportExportPayload) {
   const encoder = new TextEncoder();
   const accountNameById = new Map(payload.accounts.map((a) => [a.id, a.name]));
-  const exportedAt = new Date().toLocaleString("th-TH", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const exportedAt = toArabicDigits(
+    new Date().toLocaleString("th-TH-u-nu-latn", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    })
+  );
 
   // Sheet 1: สรุปภาพรวม
   const summaryRows: CellSpec[][] = [
@@ -415,10 +501,30 @@ export function exportReportToExcel(payload: ReportExportPayload) {
     }),
   ];
 
+  const summaryColWidths = computeAutoColWidths(summaryRows, 5, {
+    skipRowIndices: [0, 1, 2],
+    minWidth: 12,
+    maxWidth: 40,
+    padding: 4,
+  });
+  const categoryColWidths = computeAutoColWidths(categoryRows, 6, {
+    minWidth: 11,
+    maxWidth: 42,
+    padding: 4,
+  });
+  const ledgerColWidths = computeAutoColWidths(ledgerRows, 7, {
+    minWidth: 11,
+    maxWidth: 46,
+    padding: 4,
+  });
+
   const sheets: Array<{ name: string; xml: string }> = [
-    { name: "สรุปภาพรวม", xml: buildWorksheetXml(summaryRows, [28, 18, 18, 18, 15]) },
-    { name: "สรุปตามหมวดหมู่", xml: buildWorksheetXml(categoryRows, [14, 24, 20, 14, 18, 14]) },
-    { name: "รายการทั้งหมด", xml: buildWorksheetXml(ledgerRows, [22, 12, 20, 18, 16, 30, 18]) },
+    {
+      name: "สรุปภาพรวม",
+      xml: buildWorksheetXml(summaryRows, summaryColWidths, ["A1:E1", "A2:E2", "A3:E3"]),
+    },
+    { name: "สรุปตามหมวดหมู่", xml: buildWorksheetXml(categoryRows, categoryColWidths) },
+    { name: "รายการทั้งหมด", xml: buildWorksheetXml(ledgerRows, ledgerColWidths) },
   ];
 
   if (payload.outstandingLends.length > 0) {
@@ -438,9 +544,14 @@ export function exportReportToExcel(payload: ReportExportPayload) {
         strCell(formatThaiDateTimeShort(l.latestDate)),
       ]),
     ];
+    const lendColWidths = computeAutoColWidths(lendRows, 5, {
+      minWidth: 14,
+      maxWidth: 44,
+      padding: 4,
+    });
     sheets.push({
       name: "เงินให้ยืมคงค้าง",
-      xml: buildWorksheetXml(lendRows, [24, 18, 18, 18, 22]),
+      xml: buildWorksheetXml(lendRows, lendColWidths),
     });
   }
 
@@ -512,363 +623,515 @@ export function exportReportToExcel(payload: ReportExportPayload) {
   URL.revokeObjectURL(url);
 }
 
-// ---------- Print-Ready A4 Thai PDF Export ----------
+// ---------- Direct Download A4 Thai PDF Builder (Canvas 2D -> PDF 1.4 JPEG) ----------
 
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+function base64ToUint8Array(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function buildPdfFromJpegPages(
+  pages: Array<{ jpegBytes: Uint8Array; width: number; height: number }>
+): Uint8Array {
+  const encoder = new TextEncoder();
+  const chunks: Uint8Array[] = [];
+  let offset = 0;
+
+  const pushStr = (s: string) => {
+    const b = encoder.encode(s);
+    chunks.push(b);
+    offset += b.length;
+  };
+  const pushBytes = (b: Uint8Array) => {
+    chunks.push(b);
+    offset += b.length;
+  };
+
+  const pageW = 595.28; // A4 width in pt
+  const pageH = 841.89; // A4 height in pt
+  const totalObjs = 2 + pages.length * 3;
+  const offsets: number[] = new Array(totalObjs + 1).fill(0);
+
+  pushStr("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+
+  // 1: Catalog
+  offsets[1] = offset;
+  pushStr("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+
+  // 2: Pages
+  offsets[2] = offset;
+  const kids = pages.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
+  pushStr(`2 0 obj\n<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>\nendobj\n`);
+
+  pages.forEach((page, i) => {
+    const pageObj = 3 + i * 3;
+    const imgObj = pageObj + 1;
+    const contentObj = pageObj + 2;
+
+    offsets[pageObj] = offset;
+    pushStr(
+      `${pageObj} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 ${imgObj} 0 R >> >> /Contents ${contentObj} 0 R >>\nendobj\n`
+    );
+
+    offsets[imgObj] = offset;
+    pushStr(
+      `${imgObj} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${page.width} /Height ${page.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${page.jpegBytes.length} >>\nstream\n`
+    );
+    pushBytes(page.jpegBytes);
+    pushStr("\nendstream\nendobj\n");
+
+    const stream = `q\n${pageW} 0 0 ${pageH} 0 0 cm\n/Im0 Do\nQ\n`;
+    offsets[contentObj] = offset;
+    pushStr(
+      `${contentObj} 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}endstream\nendobj\n`
+    );
+  });
+
+  const xrefOffset = offset;
+  pushStr(`xref\n0 ${totalObjs + 1}\n`);
+  pushStr("0000000000 65535 f \n");
+  for (let i = 1; i <= totalObjs; i++) {
+    pushStr(`${String(offsets[i]).padStart(10, "0")} 00000 n \n`);
+  }
+  pushStr(`trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+
+  const out = new Uint8Array(offset);
+  let pos = 0;
+  for (const c of chunks) {
+    out.set(c, pos);
+    pos += c.length;
+  }
+  return out;
 }
 
 export function exportReportToPdf(payload: ReportExportPayload) {
+  const PAGE_W = 1240; // A4 @ 150 DPI
+  const PAGE_H = 1754;
+  const MARGIN = 72;
+  const CONTENT_W = PAGE_W - MARGIN * 2;
+  const FOOTER_Y = PAGE_H - 46;
+  const MAX_Y = PAGE_H - 86;
+  const FONT_FAMILY =
+    '"TH Sarabun New", "Sarabun", "IBM Plex Sans Thai", "Noto Sans Thai", -apple-system, BlinkMacSystemFont, "Thonburi", sans-serif';
+
   const accountNameById = new Map(payload.accounts.map((a) => [a.id, a.name]));
-  const exportedAt = new Date().toLocaleString("th-TH", {
-    dateStyle: "long",
-    timeStyle: "short",
+  const exportedAt = toArabicDigits(
+    new Date().toLocaleString("th-TH-u-nu-latn", {
+      dateStyle: "long",
+      timeStyle: "short",
+    })
+  );
+
+  const canvases: HTMLCanvasElement[] = [];
+  let canvas!: HTMLCanvasElement;
+  let ctx!: CanvasRenderingContext2D;
+  let y = MARGIN;
+
+  const newPage = () => {
+    canvas = document.createElement("canvas");
+    canvas.width = PAGE_W;
+    canvas.height = PAGE_H;
+    const c = canvas.getContext("2d");
+    if (!c) throw new Error("Canvas 2D not supported");
+    ctx = c;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+    ctx.textBaseline = "top";
+    canvases.push(canvas);
+    y = MARGIN;
+  };
+
+  const ensureSpace = (neededHeight: number) => {
+    if (y + neededHeight > MAX_Y) {
+      newPage();
+    }
+  };
+
+  const roundRect = (x: number, ry: number, w: number, h: number, r: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, ry);
+    ctx.lineTo(x + w - r, ry);
+    ctx.quadraticCurveTo(x + w, ry, x + w, ry + r);
+    ctx.lineTo(x + w, ry + h - r);
+    ctx.quadraticCurveTo(x + w, ry + h, x + w - r, ry + h);
+    ctx.lineTo(x + r, ry + h);
+    ctx.quadraticCurveTo(x, ry + h, x, ry + h - r);
+    ctx.lineTo(x, ry + r);
+    ctx.quadraticCurveTo(x, ry, x + r, ry);
+    ctx.closePath();
+  };
+
+  const truncateText = (text: string, maxWidth: number): string => {
+    if (ctx.measureText(text).width <= maxWidth) return text;
+    let out = text;
+    while (out.length > 1 && ctx.measureText(out + "…").width > maxWidth) {
+      out = out.slice(0, -1);
+    }
+    return out + "…";
+  };
+
+  const drawSectionTitle = (title: string) => {
+    ensureSpace(48);
+    ctx.fillStyle = "#059669";
+    ctx.fillRect(MARGIN, y + 3, 6, 22);
+    ctx.font = `700 22px ${FONT_FAMILY}`;
+    ctx.fillStyle = "#0f172a";
+    ctx.textAlign = "left";
+    ctx.fillText(title, MARGIN + 16, y);
+    y += 38;
+  };
+
+  // Start Page 1
+  newPage();
+
+  // Header
+  ctx.font = `700 32px ${FONT_FAMILY}`;
+  ctx.fillStyle = "#059669";
+  ctx.textAlign = "left";
+  ctx.fillText("Kebhom · รายงานสรุปการเงิน", MARGIN, y);
+
+  ctx.font = `600 20px ${FONT_FAMILY}`;
+  ctx.fillStyle = "#334155";
+  ctx.fillText(payload.periodTitle, MARGIN, y + 42);
+
+  ctx.font = `400 16px ${FONT_FAMILY}`;
+  ctx.fillStyle = "#64748b";
+  ctx.textAlign = "right";
+  ctx.fillText(`ส่งออกเมื่อ: ${exportedAt}`, PAGE_W - MARGIN, y + 4);
+  if (payload.userEmail) {
+    ctx.fillText(`บัญชี: ${payload.userEmail}`, PAGE_W - MARGIN, y + 28);
+  }
+  ctx.fillText(
+    `จำนวนทั้งหมด ${payload.periodTxCount.toLocaleString("en-US")} รายการ`,
+    PAGE_W - MARGIN,
+    y + (payload.userEmail ? 52 : 28)
+  );
+  ctx.textAlign = "left";
+
+  y += 88;
+  ctx.fillStyle = "#059669";
+  ctx.fillRect(MARGIN, y, CONTENT_W, 3);
+  y += 24;
+
+  // KPI Strip (4 cards)
+  const kpiGap = 16;
+  const kpiW = (CONTENT_W - kpiGap * 3) / 4;
+  const kpiH = 96;
+  const kpis = [
+    {
+      label: "รายรับรวม",
+      value: formatBahtText(payload.periodIncome, payload.periodIncome > 0),
+      color: "#059669",
+    },
+    {
+      label: "รายจ่ายรวม",
+      value: payload.periodExpense > 0 ? `-${formatBahtText(payload.periodExpense)}` : "฿0",
+      color: "#e11d48",
+    },
+    {
+      label: "กระแสเงินสดสุทธิ",
+      value: formatBahtText(payload.netBalance, true),
+      color: payload.netBalance < 0 ? "#e11d48" : "#0f172a",
+    },
+    {
+      label: "อัตราการออม",
+      value: payload.savingsRate !== null ? `${payload.savingsRate.toFixed(1)}%` : "—",
+      color:
+        payload.savingsRate !== null && payload.savingsRate >= 20
+          ? "#059669"
+          : payload.savingsRate !== null && payload.savingsRate < 0
+            ? "#e11d48"
+            : "#0f172a",
+    },
+  ];
+
+  kpis.forEach((k, idx) => {
+    const x = MARGIN + idx * (kpiW + kpiGap);
+    roundRect(x, y, kpiW, kpiH, 12);
+    ctx.fillStyle = "#f8fafc";
+    ctx.fill();
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.font = `500 16px ${FONT_FAMILY}`;
+    ctx.fillStyle = "#64748b";
+    ctx.fillText(k.label, x + 18, y + 18);
+
+    ctx.font = `700 26px ${FONT_FAMILY}`;
+    ctx.fillStyle = k.color;
+    ctx.fillText(truncateText(k.value, kpiW - 36), x + 18, y + 48);
   });
+  y += kpiH + 30;
 
-  const sortedTxs = [...payload.periodTransactions]
-    .filter((t) => t.type !== "transfer")
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
+  // 4-Group Expense Structure
+  drawSectionTitle("โครงสร้างรายจ่าย 4 กลุ่ม");
   const groupColors: Record<string, string> = {
     "รายจ่ายคงที่": "#f43f5e",
     "รายจ่ายผันแปร": "#f59e0b",
     "เงินออม/เงินลงทุน": "#3b82f6",
     "เงินผ่อนหนี้": "#8b5cf6",
   };
+  const groupEntries = Object.entries(payload.groupMap);
+  const grpGap = 14;
+  const grpW = (CONTENT_W - grpGap * 3) / 4;
+  const grpH = 80;
+  groupEntries.forEach(([label, amt], idx) => {
+    const x = MARGIN + idx * (grpW + grpGap);
+    const pct = payload.periodExpense > 0 ? (amt / payload.periodExpense) * 100 : 0;
+    roundRect(x, y, grpW, grpH, 10);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 
-  const monthlySectionHtml =
-    payload.viewMode === "yearly"
-      ? `
-      <section class="section">
-        <h2>ตารางสรุปผลรายเดือน</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>เดือน</th>
-              <th class="num">รายรับ</th>
-              <th class="num">รายจ่าย</th>
-              <th class="num">สุทธิ</th>
-              <th class="num">อัตราการออม</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${payload.yearlyData
-              .map(
-                (m) => `
-              <tr>
-                <td>${escapeHtml(m.fullMonth)}</td>
-                <td class="num green">${m.income > 0 ? formatBahtText(m.income) : "—"}</td>
-                <td class="num red">${m.expense > 0 ? formatBahtText(m.expense) : "—"}</td>
-                <td class="num ${m.balance < 0 ? "red" : ""}">${
-                  m.income > 0 || m.expense > 0 ? formatBahtText(m.balance, true) : "—"
-                }</td>
-                <td class="num">${m.savingsRate !== null ? `${m.savingsRate.toFixed(1)}%` : "—"}</td>
-              </tr>`
-              )
-              .join("")}
-          </tbody>
-        </table>
-      </section>`
-      : "";
+    ctx.fillStyle = groupColors[label] || "#64748b";
+    ctx.beginPath();
+    ctx.arc(x + 20, y + 23, 5, 0, Math.PI * 2);
+    ctx.fill();
 
-  const html = `<!DOCTYPE html>
-<html lang="th">
-<head>
-  <meta charset="UTF-8" />
-  <title>Kebhom รายงานการเงิน - ${escapeHtml(payload.periodTitle)}</title>
-  <style>
-    @page { size: A4; margin: 14mm; }
-    * { box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Sarabun", "IBM Plex Sans Thai", "Noto Sans Thai", "Tahoma", sans-serif;
-      color: #0f172a;
-      background: #ffffff;
-      margin: 0;
-      padding: 0;
-      font-size: 11px;
-      line-height: 1.5;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      border-bottom: 2px solid #059669;
-      padding-bottom: 12px;
-      margin-bottom: 16px;
-    }
-    .brand { font-size: 18px; font-weight: 700; color: #059669; letter-spacing: -0.3px; }
-    .subtitle { font-size: 12px; color: #334155; margin-top: 2px; font-weight: 600; }
-    .meta { text-align: right; font-size: 10px; color: #64748b; }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    .kpi {
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 10px 12px;
-      background: #f8fafc;
-    }
-    .kpi-label { font-size: 10px; color: #64748b; margin-bottom: 4px; }
-    .kpi-val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .green { color: #059669; }
-    .red { color: #e11d48; }
-    .section { margin-bottom: 16px; page-break-inside: avoid; }
-    .section.allow-break { page-break-inside: auto; }
-    h2 {
-      font-size: 12.5px;
-      font-weight: 700;
-      color: #0f172a;
-      margin: 0 0 8px 0;
-      padding-left: 8px;
-      border-left: 3px solid #059669;
-    }
-    .group-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-    }
-    .group-card {
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      padding: 8px 10px;
-    }
-    .group-head { display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: #475569; }
-    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 99px; margin-right: 4px; }
-    .group-val { font-size: 13px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
-    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
-    th {
-      background: #f1f5f9;
-      color: #334155;
-      font-weight: 600;
-      text-align: left;
-      padding: 6px 8px;
-      border-bottom: 1px solid #cbd5e1;
-    }
-    td {
-      padding: 5px 8px;
-      border-bottom: 1px solid #e2e8f0;
-      vertical-align: top;
-    }
-    tr { page-break-inside: avoid; }
-    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .muted { color: #64748b; font-size: 9.5px; }
-    .footer {
-      margin-top: 18px;
-      padding-top: 8px;
-      border-top: 1px solid #e2e8f0;
-      display: flex;
-      justify-content: space-between;
-      font-size: 9.5px;
-      color: #94a3b8;
-    }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div>
-      <div class="brand">Kebhom · รายงานสรุปการเงิน</div>
-      <div class="subtitle">${escapeHtml(payload.periodTitle)}</div>
-    </div>
-    <div class="meta">
-      <div>พิมพ์เมื่อ: ${escapeHtml(exportedAt)}</div>
-      ${payload.userEmail ? `<div>บัญชี: ${escapeHtml(payload.userEmail)}</div>` : ""}
-      <div>จำนวนทั้งหมด ${payload.periodTxCount.toLocaleString("th-TH")} รายการ</div>
-    </div>
-  </div>
+    ctx.font = `500 15px ${FONT_FAMILY}`;
+    ctx.fillStyle = "#475569";
+    ctx.textAlign = "left";
+    ctx.fillText(truncateText(label, grpW - 84), x + 32, y + 15);
 
-  <div class="kpi-grid">
-    <div class="kpi">
-      <div class="kpi-label">รายรับรวม</div>
-      <div class="kpi-val green">${formatBahtText(payload.periodIncome, payload.periodIncome > 0)}</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">รายจ่ายรวม</div>
-      <div class="kpi-val red">${payload.periodExpense > 0 ? `-${formatBahtText(payload.periodExpense)}` : "฿0"}</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">กระแสเงินสดสุทธิ</div>
-      <div class="kpi-val ${payload.netBalance < 0 ? "red" : ""}">${formatBahtText(payload.netBalance, true)}</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">อัตราการออม</div>
-      <div class="kpi-val ${payload.savingsRate !== null && payload.savingsRate >= 20 ? "green" : ""}">${
-        payload.savingsRate !== null ? `${payload.savingsRate.toFixed(1)}%` : "—"
-      }</div>
-    </div>
-  </div>
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#64748b";
+    ctx.fillText(`${pct.toFixed(0)}%`, x + grpW - 14, y + 15);
 
-  <section class="section">
-    <h2>โครงสร้างรายจ่าย 4 กลุ่ม</h2>
-    <div class="group-grid">
-      ${Object.entries(payload.groupMap)
-        .map(([k, amt]) => {
-          const pct = payload.periodExpense > 0 ? (amt / payload.periodExpense) * 100 : 0;
-          return `
-        <div class="group-card">
-          <div class="group-head">
-            <span><span class="dot" style="background:${groupColors[k] || "#64748b"}"></span>${escapeHtml(k)}</span>
-            <span>${pct.toFixed(0)}%</span>
-          </div>
-          <div class="group-val">${formatBahtText(amt)}</div>
-        </div>`;
-        })
-        .join("")}
-    </div>
-  </section>
+    ctx.textAlign = "left";
+    ctx.font = `700 22px ${FONT_FAMILY}`;
+    ctx.fillStyle = "#0f172a";
+    ctx.fillText(truncateText(formatBahtText(amt), grpW - 28), x + 16, y + 43);
+  });
+  y += grpH + 30;
 
-  ${monthlySectionHtml}
+  // Generic table helper
+  const drawTable = (
+    columns: Array<{ label: string; width: number; align?: "left" | "right" }>,
+    rows: Array<Array<{ text: string; color?: string; bold?: boolean }>>,
+    emptyMessage: string
+  ) => {
+    const rowH = 34;
+    const headerH = 36;
 
-  <section class="section">
-    <div class="two-col">
-      <div>
-        <h2>รายรับตามหมวดหมู่</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>หมวดหมู่</th>
-              <th class="num">ครั้ง</th>
-              <th class="num">ยอดรวม</th>
-              <th class="num">สัดส่วน</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              payload.sortedIncomeCategories.length > 0
-                ? payload.sortedIncomeCategories
-                    .map(
-                      (c) => `
-              <tr>
-                <td>${escapeHtml(c.name)}</td>
-                <td class="num">${c.count}</td>
-                <td class="num green">${formatBahtText(c.value)}</td>
-                <td class="num">${c.share.toFixed(1)}%</td>
-              </tr>`
-                    )
-                    .join("")
-                : `<tr><td colspan="4" class="muted">ไม่มีรายรับในช่วงเวลานี้</td></tr>`
-            }
-          </tbody>
-        </table>
-      </div>
-      <div>
-        <h2>รายจ่ายตามหมวดหมู่</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>หมวดหมู่</th>
-              <th class="num">ครั้ง</th>
-              <th class="num">ยอดรวม</th>
-              <th class="num">สัดส่วน</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              payload.sortedExpenseCategories.length > 0
-                ? payload.sortedExpenseCategories
-                    .map(
-                      (c) => `
-              <tr>
-                <td>${escapeHtml(c.name)}</td>
-                <td class="num">${c.count}</td>
-                <td class="num red">${formatBahtText(c.value)}</td>
-                <td class="num">${c.share.toFixed(1)}%</td>
-              </tr>`
-                    )
-                    .join("")
-                : `<tr><td colspan="4" class="muted">ไม่มีรายจ่ายในช่วงเวลานี้</td></tr>`
-            }
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
+    const drawHeader = () => {
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillRect(MARGIN, y, CONTENT_W, headerH);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(MARGIN, y + headerH);
+      ctx.lineTo(MARGIN + CONTENT_W, y + headerH);
+      ctx.stroke();
 
-  ${
-    sortedTxs.length > 0
-      ? `
-  <section class="section allow-break">
-    <h2>รายการธุรกรรมทั้งหมด (${sortedTxs.length.toLocaleString("th-TH")} รายการ)</h2>
-    <table>
-      <thead>
-        <tr>
-          <th>วันที่</th>
-          <th>หมวดหมู่</th>
-          <th>บัญชี</th>
-          <th>รายละเอียด</th>
-          <th class="num">จำนวนเงิน</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${sortedTxs
-          .map((tx) => {
-            const isExp = tx.type === "expense";
-            const lendingNote =
-              isLendingExpense(tx) || isLendingIncome(tx) ? " [ยืม/คืน]" : "";
-            const acc = tx.accountId ? accountNameById.get(tx.accountId) || "—" : "—";
-            return `
-          <tr>
-            <td class="muted">${escapeHtml(formatThaiDateTimeShort(tx.date))}</td>
-            <td>${escapeHtml(tx.category || "—")}${lendingNote}</td>
-            <td class="muted">${escapeHtml(acc)}</td>
-            <td>${escapeHtml(tx.note || "—")}</td>
-            <td class="num ${isExp ? "red" : "green"}">${isExp ? "-" : "+"}${formatBahtText(
-              tx.amount
-            )}</td>
-          </tr>`;
-          })
-          .join("")}
-      </tbody>
-    </table>
-  </section>`
-      : ""
+      ctx.font = `700 15px ${FONT_FAMILY}`;
+      ctx.fillStyle = "#334155";
+      let cx = MARGIN;
+      columns.forEach((col) => {
+        ctx.textAlign = col.align || "left";
+        const tx = col.align === "right" ? cx + col.width - 12 : cx + 12;
+        ctx.fillText(col.label, tx, y + 10);
+        cx += col.width;
+      });
+      ctx.textAlign = "left";
+      y += headerH;
+    };
+
+    ensureSpace(headerH + rowH);
+    drawHeader();
+
+    if (rows.length === 0) {
+      ctx.font = `400 15px ${FONT_FAMILY}`;
+      ctx.fillStyle = "#64748b";
+      ctx.fillText(emptyMessage, MARGIN + 12, y + 9);
+      y += rowH + 14;
+      return;
+    }
+
+    rows.forEach((row, rIdx) => {
+      if (y + rowH > MAX_Y) {
+        newPage();
+        drawHeader();
+      }
+      if (rIdx % 2 === 1) {
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(MARGIN, y, CONTENT_W, rowH);
+      }
+      let cx = MARGIN;
+      columns.forEach((col, cIdx) => {
+        const cell = row[cIdx] || { text: "" };
+        ctx.font = `${cell.bold ? "700" : "400"} 15px ${FONT_FAMILY}`;
+        ctx.fillStyle = cell.color || "#0f172a";
+        ctx.textAlign = col.align || "left";
+        const tx = col.align === "right" ? cx + col.width - 12 : cx + 12;
+        ctx.fillText(truncateText(cell.text, col.width - 24), tx, y + 9);
+        cx += col.width;
+      });
+      ctx.textAlign = "left";
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(MARGIN, y + rowH);
+      ctx.lineTo(MARGIN + CONTENT_W, y + rowH);
+      ctx.stroke();
+      y += rowH;
+    });
+    y += 22;
+  };
+
+  // Monthly Trend Table (Yearly Mode)
+  if (payload.viewMode === "yearly") {
+    drawSectionTitle(`ตารางสรุปผลรายเดือน ปี พ.ศ. ${payload.selectedYear + 543}`);
+    drawTable(
+      [
+        { label: "เดือน", width: CONTENT_W * 0.28 },
+        { label: "รายรับ", width: CONTENT_W * 0.2, align: "right" },
+        { label: "รายจ่าย", width: CONTENT_W * 0.2, align: "right" },
+        { label: "สุทธิ", width: CONTENT_W * 0.18, align: "right" },
+        { label: "อัตราการออม", width: CONTENT_W * 0.14, align: "right" },
+      ],
+      payload.yearlyData.map((m) => [
+        { text: m.fullMonth, bold: m.income > 0 || m.expense > 0 },
+        {
+          text: m.income > 0 ? formatBahtText(m.income) : "—",
+          color: m.income > 0 ? "#059669" : "#94a3b8",
+        },
+        {
+          text: m.expense > 0 ? formatBahtText(m.expense) : "—",
+          color: m.expense > 0 ? "#e11d48" : "#94a3b8",
+        },
+        {
+          text: m.income > 0 || m.expense > 0 ? formatBahtText(m.balance, true) : "—",
+          color: m.balance < 0 ? "#e11d48" : "#0f172a",
+          bold: m.income > 0 || m.expense > 0,
+        },
+        {
+          text: m.savingsRate !== null ? `${m.savingsRate.toFixed(1)}%` : "—",
+          color: "#475569",
+        },
+      ]),
+      "ยังไม่มีข้อมูลรายเดือน"
+    );
   }
 
-  <div class="footer">
-    <span>เอกสารสร้างอัตโนมัติจาก Kebhom Personal Finance</span>
-    <span>${escapeHtml(payload.periodTitle)}</span>
-  </div>
-</body>
-</html>`;
+  // Category Breakdowns
+  drawSectionTitle("รายจ่ายตามหมวดหมู่");
+  drawTable(
+    [
+      { label: "หมวดหมู่", width: CONTENT_W * 0.36 },
+      { label: "กลุ่ม", width: CONTENT_W * 0.24 },
+      { label: "จำนวนครั้ง", width: CONTENT_W * 0.12, align: "right" },
+      { label: "ยอดรวม", width: CONTENT_W * 0.16, align: "right" },
+      { label: "สัดส่วน", width: CONTENT_W * 0.12, align: "right" },
+    ],
+    payload.sortedExpenseCategories.map((c) => [
+      { text: c.name, bold: true },
+      { text: c.group || "รายจ่ายผันแปร", color: "#64748b" },
+      { text: String(c.count), color: "#475569" },
+      { text: formatBahtText(c.value), color: "#e11d48", bold: true },
+      { text: `${c.share.toFixed(1)}%`, color: "#475569" },
+    ]),
+    "ไม่มีรายจ่ายในช่วงเวลานี้"
+  );
 
-  const iframe = document.createElement("iframe");
-  iframe.style.position = "fixed";
-  iframe.style.right = "0";
-  iframe.style.bottom = "0";
-  iframe.style.width = "0";
-  iframe.style.height = "0";
-  iframe.style.border = "0";
-  document.body.appendChild(iframe);
+  drawSectionTitle("รายรับตามหมวดหมู่");
+  drawTable(
+    [
+      { label: "หมวดหมู่", width: CONTENT_W * 0.52 },
+      { label: "จำนวนครั้ง", width: CONTENT_W * 0.16, align: "right" },
+      { label: "ยอดรวม", width: CONTENT_W * 0.18, align: "right" },
+      { label: "สัดส่วน", width: CONTENT_W * 0.14, align: "right" },
+    ],
+    payload.sortedIncomeCategories.map((c) => [
+      { text: c.name, bold: true },
+      { text: String(c.count), color: "#475569" },
+      { text: `+${formatBahtText(c.value)}`, color: "#059669", bold: true },
+      { text: `${c.share.toFixed(1)}%`, color: "#475569" },
+    ]),
+    "ไม่มีรายรับในช่วงเวลานี้"
+  );
 
-  const doc = iframe.contentWindow?.document;
-  if (!doc || !iframe.contentWindow) {
-    document.body.removeChild(iframe);
-    return;
+  // Itemized Transaction Ledger
+  const sortedTxs = [...payload.periodTransactions]
+    .filter((t) => t.type !== "transfer")
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  if (sortedTxs.length > 0) {
+    drawSectionTitle(`รายการธุรกรรมทั้งหมด (${sortedTxs.length.toLocaleString("en-US")} รายการ)`);
+    drawTable(
+      [
+        { label: "วันที่", width: CONTENT_W * 0.2 },
+        { label: "หมวดหมู่", width: CONTENT_W * 0.2 },
+        { label: "บัญชี", width: CONTENT_W * 0.16 },
+        { label: "รายละเอียด", width: CONTENT_W * 0.28 },
+        { label: "จำนวนเงิน", width: CONTENT_W * 0.16, align: "right" },
+      ],
+      sortedTxs.map((tx) => {
+        const isExp = tx.type === "expense";
+        const lendingNote = isLendingExpense(tx) || isLendingIncome(tx) ? " [ยืม/คืน]" : "";
+        const acc = tx.accountId ? accountNameById.get(tx.accountId) || "—" : "—";
+        return [
+          { text: formatThaiDateTimeShort(tx.date), color: "#64748b" },
+          { text: `${tx.category || "—"}${lendingNote}` },
+          { text: acc, color: "#64748b" },
+          { text: tx.note || "—", color: "#334155" },
+          {
+            text: `${isExp ? "-" : "+"}${formatBahtText(tx.amount)}`,
+            color: isExp ? "#e11d48" : "#059669",
+            bold: true,
+          },
+        ];
+      }),
+      "ไม่มีรายการธุรกรรม"
+    );
   }
 
-  doc.open();
-  doc.write(html);
-  doc.close();
+  // Stamp footer & page numbers on every page
+  const totalPages = canvases.length;
+  canvases.forEach((cv, idx) => {
+    const c = cv.getContext("2d");
+    if (!c) return;
+    c.strokeStyle = "#e2e8f0";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(MARGIN, FOOTER_Y - 12);
+    c.lineTo(PAGE_W - MARGIN, FOOTER_Y - 12);
+    c.stroke();
 
-  setTimeout(() => {
-    try {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    } finally {
-      setTimeout(() => {
-        if (document.body.contains(iframe)) {
-          document.body.removeChild(iframe);
-        }
-      }, 1000);
-    }
-  }, 250);
+    c.font = `400 14px ${FONT_FAMILY}`;
+    c.fillStyle = "#94a3b8";
+    c.textBaseline = "top";
+    c.textAlign = "left";
+    c.fillText(`Kebhom Personal Finance · ${payload.periodTitle}`, MARGIN, FOOTER_Y);
+    c.textAlign = "right";
+    c.fillText(`หน้า ${idx + 1} / ${totalPages}`, PAGE_W - MARGIN, FOOTER_Y);
+  });
+
+  // Convert canvases to JPEG bytes and wrap into a direct-download PDF
+  const pdfPages = canvases.map((cv) => {
+    const dataUrl = cv.toDataURL("image/jpeg", 0.92);
+    const base64 = dataUrl.split(",")[1] || "";
+    return {
+      jpegBytes: base64ToUint8Array(base64),
+      width: cv.width,
+      height: cv.height,
+    };
+  });
+
+  const pdfBytes = buildPdfFromJpegPages(pdfPages);
+  const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `kebhom-report-${payload.periodFileSlug}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
