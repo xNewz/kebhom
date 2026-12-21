@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const owner = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8")
   .match(/request.auth.uid == '([^']+)'/)[1];
 
-function fixture(overrides = {}) {
+function fixture(overrides = {}, { settings = { monthlyBudget: 3000, paydayDate: 1 }, txDocs = [] } = {}) {
   let record;
   const state = {
     get: () => ({ data: () => record }),
@@ -22,12 +22,17 @@ function fixture(overrides = {}) {
       if (field === "userId") assert.equal(value, owner);
       return query(field === "type" ? value : label);
     },
+    select: () => ({ get: () => ({ docs: txDocs.map(d => ({ data: () => d })) }) }),
     aggregate: () => ({ get: () => ({ data: () => ({
       total: { accounts: 10, income: 20, expense: 4.75 }[label],
     }) }) }),
   });
   const db = {
-    collection: name => name === "widgetAccess" ? { doc: () => state } : query(name),
+    collection: name => {
+      if (name === "widgetAccess") return { doc: () => state };
+      if (name === "settings") return { doc: () => ({ get: () => ({ data: () => settings }) }) };
+      return query(name);
+    },
     runTransaction: fn => fn({
       get: () => state.get(),
       set: (_, data) => { record = data; },
@@ -99,4 +104,28 @@ test("expired login and unavailable auth service have distinct responses", async
     });
     assert.equal((await call("issue", "owner")).status, expected);
   }
+});
+
+test("balance endpoint computes today's daily budget and excludes unforgiven lending", async () => {
+  const nowIso = new Date().toISOString();
+  const { call } = fixture({}, {
+    settings: { monthlyBudget: 3100, paydayDate: 1 },
+    txDocs: [
+      { type: "expense", category: "อาหาร", amount: 120, date: nowIso },
+      { type: "expense", category: "ให้ยืม", amount: 500, date: nowIso, isForgiven: false },
+      { type: "expense", category: "ให้ยืม", amount: 80, date: nowIso, isForgiven: true },
+      { type: "income", category: "เงินเดือน", amount: 10000, date: nowIso },
+    ],
+  });
+  const { code } = await (await call("issue", "owner")).json();
+  const { key } = await (await call("pair", code)).json();
+  const body = await (await call("balance", key)).json();
+  assert.equal(body.spentToday, "200.00");
+  assert.equal(body.monthlyBudget, "3100.00");
+  assert.equal(body.monthlySpent, "200.00");
+  assert.ok(Number(body.dailyBudget) > 0);
+  assert.equal(
+    Number(body.dailyRemaining).toFixed(2),
+    (Number(body.dailyBudget) - 200).toFixed(2),
+  );
 });

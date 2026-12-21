@@ -6,6 +6,13 @@ import android.widget.*;
 import android.content.SharedPreferences;
 
 public class Setup extends Activity {
+    private void refreshAll() {
+        Balance.queue.execute(() -> {
+            Balance.refresh(getApplicationContext());
+            DailyBudget.refresh(getApplicationContext());
+        });
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         SharedPreferences p = Balance.prefs(this);
@@ -33,7 +40,7 @@ public class Setup extends Activity {
         visible.setChecked(p.getBoolean("visible", false));
         visible.setOnCheckedChangeListener((button, checked) -> {
             p.edit().putBoolean("visible", checked).apply();
-            Balance.queue.execute(() -> Balance.refresh(getApplicationContext()));
+            refreshAll();
         });
         root.addView(visible);
         Button clear = new Button(this);
@@ -43,7 +50,7 @@ public class Setup extends Activity {
             p.edit().clear().apply();
             visible.setChecked(false);
             status.setText("ลบการจับคู่แล้ว");
-            Balance.queue.execute(() -> Balance.refresh(getApplicationContext()));
+            refreshAll();
         });
         pair.setOnClickListener(v -> {
             String text = code.getText().toString().trim();
@@ -61,6 +68,7 @@ public class Setup extends Activity {
                     p.edit().putString("site", parts[0]).putString("key", key).apply();
                     runOnUiThread(() -> status.setText("จับคู่แล้ว · เพิ่มวิดเจ็ตจากหน้าจอหลัก"));
                     Balance.refresh(getApplicationContext());
+                    DailyBudget.refresh(getApplicationContext());
                 } catch (Exception e) {
                     runOnUiThread(() -> status.setText("จับคู่ไม่ได้ กรุณาตรวจสอบเครือข่ายและสร้างรหัสใหม่"));
                 } finally {
@@ -68,6 +76,6 @@ public class Setup extends Activity {
                 }
             });
         });
-        Balance.queue.execute(() -> Balance.refresh(getApplicationContext()));
+        refreshAll();
     }
 }

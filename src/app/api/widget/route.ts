@@ -10,6 +10,33 @@ const digest = (value: string) => createHash("sha256").update(value).digest("hex
 const reply = (body: object, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
+const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 86400000;
+
+function bkkMs(year: number, month: number, day: number, endOfDay = false) {
+  return Date.UTC(year, month, day, endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0) - BANGKOK_OFFSET_MS;
+}
+
+function currentCycle(nowMs: number, paydayDate: number) {
+  const bkk = new Date(nowMs + BANGKOK_OFFSET_MS);
+  const y = bkk.getUTCFullYear();
+  const m = bkk.getUTCMonth();
+  const d = bkk.getUTCDate();
+  const monthOffset = paydayDate > 15 ? -1 : 0;
+  const rangeFor = (year: number, month: number) => ({
+    start: bkkMs(year, month + monthOffset, paydayDate, false),
+    end: bkkMs(year, month + monthOffset + 1, paydayDate - 1, true),
+  });
+  for (const delta of [0, -1, 1]) {
+    const r = rangeFor(y, m + delta);
+    if (nowMs >= r.start && nowMs <= r.end) {
+      return { ...r, todayStart: bkkMs(y, m, d, false), todayEnd: bkkMs(y, m, d, true) };
+    }
+  }
+  const r = rangeFor(y, m);
+  return { ...r, todayStart: bkkMs(y, m, d, false), todayEnd: bkkMs(y, m, d, true) };
+}
+
 export async function POST(request: Request) {
   const action = new URL(request.url).searchParams.get("action");
   const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
@@ -53,12 +80,48 @@ export async function POST(request: Request) {
     const items = db.collection("transactions").where("userId", "==", owner);
     const sum = (type: string) => items.where("type", "==", type)
       .aggregate({ total: AggregateField.sum("amount") }).get();
-    const [initial, income, expense] = await Promise.all([
+    const [initial, income, expense, settingsSnap, txSnap] = await Promise.all([
       accounts.aggregate({ total: AggregateField.sum("initialBalance") }).get(),
-      sum("income"), sum("expense"),
+      sum("income"),
+      sum("expense"),
+      db.collection("settings").doc(owner).get(),
+      items.select("amount", "type", "category", "date", "isForgiven").get(),
     ]);
     const balance = initial.data().total + income.data().total - expense.data().total;
-    return reply({ balance: balance.toFixed(2), updated: Timestamp.now().toMillis() });
+
+    const settings = settingsSnap.data() as { monthlyBudget?: number; paydayDate?: number } | undefined;
+    const monthlyBudget = Number(settings?.monthlyBudget) || 0;
+    const paydayDate = Number(settings?.paydayDate) || 1;
+    const nowMs = Date.now();
+    const cycle = currentCycle(nowMs, paydayDate);
+
+    let monthlySpent = 0;
+    let spentToday = 0;
+    for (const doc of txSnap.docs) {
+      const tx = doc.data() as { amount?: number; type?: string; category?: string; date?: string; isForgiven?: boolean };
+      if (tx.type !== "expense") continue;
+      if (tx.category === "ให้ยืม" && !tx.isForgiven) continue;
+      const ms = tx.date ? Date.parse(tx.date) : NaN;
+      if (!Number.isFinite(ms) || ms < cycle.start || ms > cycle.end) continue;
+      const amt = Number(tx.amount) || 0;
+      monthlySpent += amt;
+      if (ms >= cycle.todayStart && ms <= cycle.todayEnd) spentToday += amt;
+    }
+
+    const daysLeftIncludingToday = Math.max(1, Math.round((cycle.end - cycle.todayStart) / DAY_MS));
+    const expenseBeforeToday = monthlySpent - spentToday;
+    const dailyBudget = monthlyBudget > 0 ? Math.max(0, (monthlyBudget - expenseBeforeToday) / daysLeftIncludingToday) : 0;
+    const dailyRemaining = monthlyBudget > 0 ? dailyBudget - spentToday : 0;
+
+    return reply({
+      balance: balance.toFixed(2),
+      dailyBudget: dailyBudget.toFixed(2),
+      dailyRemaining: dailyRemaining.toFixed(2),
+      spentToday: spentToday.toFixed(2),
+      monthlyBudget: monthlyBudget.toFixed(2),
+      monthlySpent: monthlySpent.toFixed(2),
+      updated: Timestamp.now().toMillis(),
+    });
   } catch (error) {
     const code = String((error as { code?: unknown })?.code ?? "unknown");
     if (stage === "auth" && [

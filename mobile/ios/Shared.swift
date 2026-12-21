@@ -14,6 +14,11 @@ struct Reply: Decodable {
     var key: String?
     var balance: String?
     var updated: Double?
+    var dailyBudget: String?
+    var dailyRemaining: String?
+    var spentToday: String?
+    var monthlyBudget: String?
+    var monthlySpent: String?
 }
 
 final class API: NSObject, URLSessionTaskDelegate {

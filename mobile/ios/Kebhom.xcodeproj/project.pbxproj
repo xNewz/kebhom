@@ -152,6 +152,14 @@
 			attributes = {
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					2C6CB81262E7C36B9E42784C = {
+						DevelopmentTeam = 2LW44T72SQ;
+					};
+					B01F1E25409E72DA9A19C57E = {
+						DevelopmentTeam = 2LW44T72SQ;
+					};
+				};
 			};
 			buildConfigurationList = 088593A6B320BDA77271F14D /* Build configuration list for PBXProject "Kebhom" */;
 			compatibilityVersion = "Xcode 3.2";
@@ -162,8 +170,6 @@
 				Base,
 			);
 			mainGroup = 3BD0D5BE94EE1FD2FF0FB82B;
-			minimizedProjectReferenceProxies = 0;
-			preferredProjectObjectVersion = 100;
 			productRefGroup = C86F8A3323AC82861F2EFF9C /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -291,6 +297,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Shared.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2LW44T72SQ;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Kebhom Widget";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -313,6 +320,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Shared.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2LW44T72SQ;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Kebhom Widget";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -335,6 +343,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Shared.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2LW44T72SQ;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Extension.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Kebhom Balance";
@@ -356,6 +365,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Shared.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2LW44T72SQ;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Extension.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Kebhom Balance";
@@ -417,8 +427,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_COMPILATION_MODE = wholemodule;
-				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_OPTIMIZATION_LEVEL = "-Owholemodule";
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
