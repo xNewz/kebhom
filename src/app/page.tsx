@@ -102,14 +102,42 @@ export default function Dashboard() {
       url.searchParams.delete("widget");
       window.history.replaceState(window.history.state, "", url);
     }
-    if (!user) return;
+    window.__kebhomOpenAction = (act: "add" | "scan") => {
+      setTransactionToEdit(undefined);
+      setScanMode(act === "scan");
+      setIsModalOpen(true);
+    };
+    if (!user) return () => { delete window.__kebhomOpenAction; };
     const pending = sessionStorage.getItem("widgetAction");
     if (pending === "add" || pending === "scan") {
       sessionStorage.removeItem("widgetAction");
       setScanMode(pending === "scan");
       setIsModalOpen(true);
     }
+    return () => { delete window.__kebhomOpenAction; };
   }, [user]);
+
+  // Auto-pair widget when running inside the native Kebhom WebView app
+  useEffect(() => {
+    if (!user || !window.webkit?.messageHandlers?.kebhom || !window.__kebhomNeedsPair) return;
+    window.__kebhomNeedsPair = false;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/widget?action=issue", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + await user.getIdToken() },
+        });
+        if (!res.ok || cancelled) return;
+        const { code } = await res.json();
+        window.webkit?.messageHandlers?.kebhom?.postMessage({ type: "pair", origin: location.origin, code });
+      } catch {
+        // Non-fatal: user can still manage widget from settings
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user]);
+
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
@@ -122,6 +150,15 @@ export default function Dashboard() {
   
   const [loadingTxs, setLoadingTxs] = useState(true);
   const [loadingAccs, setLoadingAccs] = useState(true);
+
+  // Keep native widgets fresh after data changes
+  useEffect(() => {
+    if (!user || loadingTxs || loadingAccs || !window.webkit?.messageHandlers?.kebhom) return;
+    const timer = setTimeout(() => {
+      window.webkit?.messageHandlers?.kebhom?.postMessage({ type: "refreshWidgets" });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [user, loadingTxs, loadingAccs, transactions.length, accounts.length, userSettings?.monthlyBudget, userSettings?.paydayDate]);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [hasSetInitialCycle, setHasSetInitialCycle] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('cycle');
@@ -819,7 +856,13 @@ export default function Dashboard() {
                   <History />
                   <span>ประวัติให้ยืม-คืนเงิน</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setWidgetSetup(true)} className="py-2">
+                <DropdownMenuItem onClick={() => {
+                  if (window.webkit?.messageHandlers?.kebhom) {
+                    window.webkit.messageHandlers.kebhom.postMessage({ type: "openWidgetSettings" });
+                  } else {
+                    setWidgetSetup(true);
+                  }
+                }} className="py-2">
                   <Wallet /><span>วิดเจ็ตหน้าจอหลัก</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleExport} className="py-2">

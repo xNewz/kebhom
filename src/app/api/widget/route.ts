@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const db = getAdminDb();
     const state = db.collection("widgetAccess").doc(owner);
     stage = "firestore";
-    if (action === "issue" || action === "revoke") {
+    if (action === "issue" || action === "revoke" || action === "native_auth") {
       stage = "auth";
       const identity = await getAuth().verifyIdToken(token, true);
       stage = "firestore";
@@ -57,6 +57,11 @@ export async function POST(request: Request) {
       }
       const code = secret();
       await state.set({ code: digest(code), until: Date.now() + 300000 }, { merge: true });
+      if (action === "native_auth") {
+        stage = "auth";
+        const customToken = await getAuth().createCustomToken(owner);
+        return reply({ customToken, code });
+      }
       return reply({ code });
     }
     if (!/^[a-f0-9]{64}$/.test(token)) return reply({}, 401);

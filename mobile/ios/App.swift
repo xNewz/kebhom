@@ -1,21 +1,179 @@
 import SwiftUI
+import WebKit
 import WidgetKit
+import AuthenticationServices
 import UIKit
 
 @main struct Kebhom: App {
-    @State private var code = ""
-    @State private var paired = !Store.key.isEmpty
-    @State private var statusMessage: String?
-    @State private var statusIsError = false
-    @State private var busy = false
-    @State private var refreshing = false
-    @State private var confirmClear = false
-    @State private var preview: Reply?
-    @AppStorage("visible", store: Store.prefs) private var visible = false
-    @Environment(\.openURL) private var openURL
+    @StateObject private var controller = WebAppController()
+    @AppStorage("visible", store: Store.prefs) private var visible = true
 
     var body: some Scene {
         WindowGroup {
+            Group {
+                if controller.site.isEmpty {
+                    SiteSetupView(controller: controller)
+                } else {
+                    MainWebView(controller: controller)
+                }
+            }
+            .tint(KebhomTheme.mint)
+            .onOpenURL { url in
+                controller.handleDeepLink(url)
+            }
+            .sheet(isPresented: $controller.showWidgetSettings) {
+                WidgetSettingsSheet(controller: controller, visible: $visible)
+            }
+        }
+    }
+}
+
+// MARK: - Main WebView Screen
+
+struct MainWebView: View {
+    @ObservedObject var controller: WebAppController
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color(red: 0.02, green: 0.10, blue: 0.08).ignoresSafeArea()
+
+            KebhomWebViewRepresentable(controller: controller)
+                .ignoresSafeArea(.container, edges: .bottom)
+
+            if controller.isLoading {
+                ProgressView()
+                    .progressViewStyle(.linear)
+                    .tint(KebhomTheme.mint)
+                    .padding(.top, 1)
+            }
+
+            if let error = controller.loadError {
+                VStack(spacing: 14) {
+                    KebhomLogo(size: 64)
+                    Text("ไม่สามารถเชื่อมต่อเว็บ Kebhom ได้")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.7))
+                        .multilineTextAlignment(.center)
+                    HStack(spacing: 12) {
+                        Button("ลองใหม่") { controller.reload() }
+                            .buttonStyle(.borderedProminent)
+                            .tint(KebhomTheme.mint)
+                            .foregroundStyle(.black)
+                        Button("ตั้งค่า URL") { controller.showWidgetSettings = true }
+                            .buttonStyle(.bordered)
+                            .foregroundStyle(.white)
+                    }
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(red: 0.02, green: 0.12, blue: 0.10))
+            }
+
+            if let toast = controller.statusToast {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(KebhomTheme.mint)
+                    Text(toast).font(.caption.bold()).foregroundStyle(.white)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().stroke(KebhomTheme.mint.opacity(0.4), lineWidth: 1))
+                .padding(.top, 12)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+    }
+}
+
+// MARK: - First-time URL Setup (only shown if no site URL saved yet)
+
+struct SiteSetupView: View {
+    @ObservedObject var controller: WebAppController
+    @State private var input = ""
+    @State private var error: String?
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [KebhomTheme.bgTop, KebhomTheme.bgBottom],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 20) {
+                Spacer()
+                KebhomLogo(size: 80)
+                    .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
+
+                VStack(spacing: 6) {
+                    Text("Kebhom")
+                        .font(.largeTitle.bold())
+                        .foregroundStyle(.white)
+                    Text("กรอก URL เว็บ Kebhom ของคุณเพื่อเริ่มใช้งาน\nระบบจะเชื่อมวิดเจ็ตให้อัตโนมัติหลังล็อกอิน")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.78))
+                        .multilineTextAlignment(.center)
+                }
+
+                VStack(spacing: 12) {
+                    TextField("วางลิงก์เว็บ Kebhom (ขึ้นต้นด้วย https)", text: $input)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .padding(14)
+                        .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.18), lineWidth: 1))
+                        .foregroundStyle(.white)
+
+                    if let error {
+                        Text(error).font(.caption).foregroundStyle(KebhomTheme.over)
+                    }
+
+                    Button {
+                        if let clean = normalizeSiteURL(input) {
+                            error = nil
+                            controller.setSite(clean)
+                        } else {
+                            error = "กรุณากรอก URL ที่ขึ้นต้นด้วย https"
+                        }
+                    } label: {
+                        Text("เข้าสู่ Kebhom")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(KebhomTheme.mint, in: RoundedRectangle(cornerRadius: 14))
+                            .foregroundStyle(Color(red: 0.01, green: 0.16, blue: 0.12))
+                    }
+                    .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                .padding(20)
+                .background(KebhomTheme.surface, in: RoundedRectangle(cornerRadius: 22))
+                .overlay(RoundedRectangle(cornerRadius: 22).stroke(KebhomTheme.surfaceBorder, lineWidth: 1))
+
+                Spacer()
+            }
+            .padding(24)
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
+// MARK: - Native Widget Settings Sheet (opened from Web Menu -> วิดเจ็ตหน้าจอหลัก)
+
+struct WidgetSettingsSheet: View {
+    @ObservedObject var controller: WebAppController
+    @Binding var visible: Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var siteInput = ""
+    @State private var editingSite = false
+    @State private var siteError: String?
+
+    var body: some View {
+        NavigationStack {
             ZStack {
                 LinearGradient(
                     colors: [Color(red: 0.02, green: 0.16, blue: 0.13), Color(red: 0.01, green: 0.08, blue: 0.07)],
@@ -24,422 +182,431 @@ import UIKit
                 )
                 .ignoresSafeArea()
 
-                ScrollView(showsIndicators: false) {
+                ScrollView {
                     VStack(spacing: 16) {
-                        headerCard
-                        if paired {
-                            livePreviewCard
+                        HStack(spacing: 12) {
+                            KebhomLogo(size: 46)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("วิดเจ็ตหน้าจอหลัก")
+                                    .font(.headline)
+                                    .foregroundStyle(.white)
+                                Text(controller.isPaired ? "เชื่อมต่ออัตโนมัติแล้ว" : "กำลังรอการเชื่อมต่อจากบัญชีที่ล็อกอิน")
+                                    .font(.caption)
+                                    .foregroundStyle(controller.isPaired ? KebhomTheme.mint : .orange)
+                            }
+                            Spacer()
                         }
-                        pairingCard
-                        controlsCard
-                        widgetGalleryCard
+                        .padding(16)
+                        .background(KebhomTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(KebhomTheme.surfaceBorder, lineWidth: 1))
+
+                        VStack(spacing: 12) {
+                            Toggle(isOn: $visible) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("แสดงยอดบนวิดเจ็ต")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.white)
+                                    Text("ปิดไว้เพื่อซ่อนตัวเลขเป็น ฿ ••••••")
+                                        .font(.caption2)
+                                        .foregroundStyle(.white.opacity(0.65))
+                                }
+                            }
+                            .onChange(of: visible) { _, _ in
+                                WidgetCenter.shared.reloadAllTimelines()
+                            }
+
+                            Divider().overlay(.white.opacity(0.12))
+
+                            Button {
+                                WidgetCenter.shared.reloadAllTimelines()
+                                controller.showToast("รีเฟรชวิดเจ็ตแล้ว")
+                                dismiss()
+                            } label: {
+                                HStack {
+                                    Image(systemName: "arrow.clockwise")
+                                    Text("รีเฟรชวิดเจ็ตทั้งหมด").fontWeight(.semibold)
+                                    Spacer()
+                                }
+                                .padding(.vertical, 4)
+                                .foregroundStyle(KebhomTheme.mint)
+                            }
+
+                            Divider().overlay(.white.opacity(0.12))
+
+                            Button {
+                                controller.triggerAutoPairFromWeb()
+                                dismiss()
+                            } label: {
+                                HStack {
+                                    Image(systemName: "link.badge.plus")
+                                    Text("ซิงก์สิทธิ์วิดเจ็ตใหม่อัตโนมัติ").fontWeight(.semibold)
+                                    Spacer()
+                                }
+                                .padding(.vertical, 4)
+                                .foregroundStyle(.white)
+                            }
+                        }
+                        .padding(16)
+                        .background(KebhomTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(KebhomTheme.surfaceBorder, lineWidth: 1))
+
+                        let items: [(String, String, String)] = [
+                            ("calendar", "งบรายวัน", "Small · Medium · ล็อกสกรีน"),
+                            ("rectangle.grid.2x2.fill", "ภาพรวมการเงิน", "Medium · Large"),
+                            ("banknote.fill", "ยอดคงเหลือ", "Small · Medium · ล็อกสกรีน"),
+                            ("bolt.fill", "ทางลัดด่วน", "Small · ซ่อนยอดเงิน"),
+                        ]
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("วิดเจ็ตที่เพิ่มได้").font(.subheadline.bold()).foregroundStyle(.white)
+                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                                ForEach(items, id: \.1) { icon, title, subtitle in
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Image(systemName: icon)
+                                            .font(.subheadline.bold())
+                                            .foregroundStyle(KebhomTheme.mint)
+                                        Text(title).font(.caption.bold()).foregroundStyle(.white)
+                                        Text(subtitle).font(.caption2).foregroundStyle(.white.opacity(0.62))
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(12)
+                                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                                }
+                            }
+                            Text("กดค้างหน้าจอหลักหรือหน้าจอล็อก → แตะ + → ค้นหา Kebhom")
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.6))
+                        }
+                        .padding(16)
+                        .background(KebhomTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(KebhomTheme.surfaceBorder, lineWidth: 1))
+
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Text("URL เว็บ Kebhom").font(.caption.bold()).foregroundStyle(.white.opacity(0.75))
+                                Spacer()
+                                Button(editingSite ? "ยกเลิก" : "เปลี่ยน") {
+                                    siteInput = controller.site
+                                    siteError = nil
+                                    editingSite.toggle()
+                                }
+                                .font(.caption.bold())
+                                .foregroundStyle(KebhomTheme.mint)
+                            }
+                            if editingSite {
+                                TextField("วางลิงก์เว็บ Kebhom", text: $siteInput)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .keyboardType(.URL)
+                                    .padding(10)
+                                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                                    .foregroundStyle(.white)
+                                if let siteError {
+                                    Text(siteError).font(.caption2).foregroundStyle(KebhomTheme.over)
+                                }
+                                Button("บันทึก URL") {
+                                    if let clean = normalizeSiteURL(siteInput) {
+                                        controller.setSite(clean)
+                                        editingSite = false
+                                        dismiss()
+                                    } else {
+                                        siteError = "กรุณากรอก URL ที่ขึ้นต้นด้วย https"
+                                    }
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(KebhomTheme.mint)
+                                .foregroundStyle(.black)
+                            } else {
+                                Text(controller.site)
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                        }
+                        .padding(16)
+                        .background(KebhomTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(KebhomTheme.surfaceBorder, lineWidth: 1))
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 20)
+                    .padding(18)
                 }
             }
-            .preferredColorScheme(.dark)
-            .tint(KebhomTheme.mint)
-            .task {
-                if paired { await loadPreview() }
-            }
-            .confirmationDialog(
-                "ลบการจับคู่ในเครื่องนี้?",
-                isPresented: $confirmClear,
-                titleVisibility: .visible
-            ) {
-                Button("ลบการจับคู่", role: .destructive) {
-                    Store.clear()
-                    paired = false
-                    preview = nil
-                    statusIsError = false
-                    statusMessage = "ลบการจับคู่เรียบร้อยแล้ว"
-                    WidgetCenter.shared.reloadAllTimelines()
-                }
-                Button("ยกเลิก", role: .cancel) {}
-            } message: {
-                Text("วิดเจ็ตบนหน้าจอหลักจะหยุดแสดงยอดจนกว่าจะจับคู่ใหม่")
-            }
-        }
-    }
-
-    // MARK: - Header
-
-    private var headerCard: some View {
-        HStack(spacing: 14) {
-            KebhomLogo(size: 54)
-                .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Kebhom")
-                    .font(.title2.bold())
-                    .foregroundStyle(.white)
-                Text("วิดเจ็ตติดตามการเงิน & งบรายวัน")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.72))
-            }
-
-            Spacer()
-
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(paired ? KebhomTheme.mint : Color.orange)
-                    .frame(width: 8, height: 8)
-                Text(paired ? "เชื่อมต่อแล้ว" : "ยังไม่จับคู่")
-                    .font(.caption.bold())
-                    .foregroundStyle(paired ? KebhomTheme.mint : Color.orange)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background((paired ? KebhomTheme.mint : Color.orange).opacity(0.14), in: Capsule())
-        }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(KebhomTheme.surface)
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(KebhomTheme.surfaceBorder, lineWidth: 1))
-        )
-    }
-
-    // MARK: - Live Preview Card
-
-    private var livePreviewCard: some View {
-        let balance = preview?.balance.flatMap(Double.init)
-        let dailyBudget = preview?.dailyBudget.flatMap(Double.init) ?? 0
-        let dailyRemaining = preview?.dailyRemaining.flatMap(Double.init) ?? 0
-        let spentToday = preview?.spentToday.flatMap(Double.init) ?? 0
-        let hasBudget = (preview?.monthlyBudget.flatMap(Double.init) ?? 0) > 0
-        let isOver = hasBudget && dailyRemaining < 0
-
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Label("สรุปล่าสุด", systemImage: "sparkles")
-                    .font(.caption.bold())
-                    .foregroundStyle(KebhomTheme.mint)
-                Spacer()
-                if refreshing {
-                    ProgressView().scaleEffect(0.75)
-                } else if let ts = preview?.updated {
-                    Text(Date(timeIntervalSince1970: ts / 1000), format: .dateTime.day().month().hour().minute())
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.65))
-                }
-            }
-
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("ยอดคงเหลือรวม")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.7))
-                    if !visible {
-                        Text("฿ ••••••").font(.title3.bold()).foregroundStyle(.white)
-                    } else if let b = balance {
-                        Text("฿ " + b.formatted(.number.precision(.fractionLength(2))))
-                            .font(.title3.bold())
-                            .foregroundStyle(.white)
-                            .minimumScaleFactor(0.6)
-                            .lineLimit(1)
-                    } else {
-                        Text("—").font(.title3.bold()).foregroundStyle(.white.opacity(0.5))
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(isOver ? "เกินงบวันนี้" : "งบวันนี้เหลือ")
-                        .font(.caption2)
-                        .foregroundStyle(isOver ? KebhomTheme.over : .white.opacity(0.7))
-                    if !visible {
-                        Text("฿ ••••••").font(.title3.bold()).foregroundStyle(KebhomTheme.mint)
-                    } else if hasBudget {
-                        Text("฿ " + abs(dailyRemaining).formatted(.number.precision(.fractionLength(0))))
-                            .font(.title3.bold())
-                            .foregroundStyle(isOver ? KebhomTheme.over : KebhomTheme.mint)
-                            .minimumScaleFactor(0.6)
-                            .lineLimit(1)
-                        Text("ใช้ ฿\(spentToday.formatted(.number.precision(.fractionLength(0)))) / ฿\(dailyBudget.formatted(.number.precision(.fractionLength(0))))")
-                            .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.7))
-                            .lineLimit(1)
-                    } else {
-                        Text("ยังไม่ตั้งงบ")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(.white.opacity(0.6))
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
-            }
-
-            if !Store.site.isEmpty {
-                HStack(spacing: 10) {
-                    Button {
-                        if let url = URL(string: Store.site + "/?widget=add") { openURL(url) }
-                    } label: {
-                        Label("เพิ่มรายการ", systemImage: "plus.circle.fill")
-                            .font(.subheadline.bold())
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(KebhomTheme.mint.opacity(0.18), in: RoundedRectangle(cornerRadius: 12))
-                            .foregroundStyle(KebhomTheme.mint)
-                    }
-
-                    Button {
-                        if let url = URL(string: Store.site + "/?widget=scan") { openURL(url) }
-                    } label: {
-                        Label("สแกนสลิป", systemImage: "doc.viewfinder")
-                            .font(.subheadline.bold())
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                            .foregroundStyle(.white)
-                    }
-                }
-            }
-        }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(
-                    LinearGradient(
-                        colors: [KebhomTheme.bgTop.opacity(0.95), KebhomTheme.bgBottom.opacity(0.95)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(KebhomTheme.mint.opacity(0.28), lineWidth: 1))
-        )
-    }
-
-    // MARK: - Pairing Card
-
-    private var pairingCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(paired ? "จับคู่ใหม่ / เปลี่ยนบัญชี" : "เชื่อมต่อบัญชี Kebhom", systemImage: "link.circle.fill")
-                .font(.subheadline.bold())
-                .foregroundStyle(.white)
-
-            Text("เปิดเว็บ Kebhom → เมนู → วิดเจ็ตหน้าจอหลัก → สร้างรหัสจับคู่ แล้ววางที่นี่")
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.68))
-
-            HStack(spacing: 8) {
-                SecureField("วางรหัสจับคู่", text: $code)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 11)
-                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.14), lineWidth: 1))
-
-                Button {
-                    if let pasted = UIPasteboard.general.string {
-                        code = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
-                    }
-                } label: {
-                    Image(systemName: "doc.on.clipboard")
-                        .font(.body.weight(.semibold))
-                        .frame(width: 44, height: 44)
-                        .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+            .navigationTitle("ตั้งค่าวิดเจ็ต")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("เสร็จสิ้น") { dismiss() }
                         .foregroundStyle(KebhomTheme.mint)
                 }
-                .accessibilityLabel("วางจากคลิปบอร์ด")
-            }
-
-            Button {
-                Task { await pair() }
-            } label: {
-                HStack {
-                    if busy {
-                        ProgressView().tint(.black)
-                    } else {
-                        Image(systemName: "checkmark.shield.fill")
-                        Text("จับคู่บัญชี").fontWeight(.bold)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(
-                    code.isEmpty || busy
-                        ? Color.white.opacity(0.14)
-                        : KebhomTheme.mint,
-                    in: RoundedRectangle(cornerRadius: 12)
-                )
-                .foregroundStyle(code.isEmpty || busy ? .white.opacity(0.45) : Color(red: 0.01, green: 0.16, blue: 0.12))
-            }
-            .disabled(code.isEmpty || busy)
-
-            if let msg = statusMessage {
-                HStack(spacing: 6) {
-                    Image(systemName: statusIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                    Text(msg)
-                }
-                .font(.caption)
-                .foregroundStyle(statusIsError ? KebhomTheme.over : KebhomTheme.mint)
             }
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(KebhomTheme.surface)
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(KebhomTheme.surfaceBorder, lineWidth: 1))
-        )
+        .preferredColorScheme(.dark)
     }
+}
 
-    // MARK: - Controls Card
+// MARK: - WebView Representable
 
-    private var controlsCard: some View {
-        VStack(spacing: 12) {
-            Toggle(isOn: $visible) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("แสดงยอดบนหน้าจอหลัก")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                    Text("ปิดไว้หากต้องการซ่อนตัวเลขเป็น ฿ ••••••")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.62))
-                }
-            }
-            .onChange(of: visible) { _, _ in
-                WidgetCenter.shared.reloadAllTimelines()
-                if paired { Task { await loadPreview() } }
-            }
+struct KebhomWebViewRepresentable: UIViewRepresentable {
+    @ObservedObject var controller: WebAppController
 
-            Divider().overlay(.white.opacity(0.12))
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
+        config.allowsInlineMediaPlayback = true
+        config.userContentController.add(controller, name: "kebhom")
 
-            Button {
-                Task {
-                    WidgetCenter.shared.reloadAllTimelines()
-                    if paired { await loadPreview() }
-                    statusIsError = false
-                    statusMessage = "ส่งคำสั่งรีเฟรชวิดเจ็ตแล้ว"
-                }
-            } label: {
-                HStack {
-                    Image(systemName: "arrow.clockwise")
-                    Text("รีเฟรชวิดเจ็ตทั้งหมด").fontWeight(.semibold)
-                    Spacer()
-                }
-                .padding(.vertical, 6)
-                .foregroundStyle(KebhomTheme.mint)
-            }
-
-            if paired {
-                Divider().overlay(.white.opacity(0.12))
-
-                Button(role: .destructive) {
-                    confirmClear = true
-                } label: {
-                    HStack {
-                        Image(systemName: "trash")
-                        Text("ลบการจับคู่ในเครื่อง").fontWeight(.semibold)
-                        Spacer()
-                    }
-                    .padding(.vertical, 6)
-                    .foregroundStyle(KebhomTheme.over)
-                }
-            }
+        if Store.key.isEmpty {
+            let script = WKUserScript(
+                source: "window.__kebhomNeedsPair = true;",
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            )
+            config.userContentController.addUserScript(script)
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(KebhomTheme.surface)
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(KebhomTheme.surfaceBorder, lineWidth: 1))
-        )
+
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.navigationDelegate = controller
+        webView.uiDelegate = controller
+        webView.allowsBackForwardNavigationGestures = true
+        webView.isOpaque = false
+        webView.backgroundColor = UIColor(red: 0.02, green: 0.10, blue: 0.08, alpha: 1)
+        webView.scrollView.backgroundColor = UIColor(red: 0.02, green: 0.10, blue: 0.08, alpha: 1)
+
+        let refresh = UIRefreshControl()
+        refresh.tintColor = UIColor(red: 0.44, green: 0.91, blue: 0.72, alpha: 1)
+        refresh.addTarget(controller, action: #selector(WebAppController.handlePullToRefresh(_:)), for: .valueChanged)
+        webView.scrollView.refreshControl = refresh
+
+        controller.webView = webView
+        controller.loadInitialURL()
+        return webView
     }
 
-    // MARK: - Widget Gallery Guide
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
 
-    private var widgetGalleryCard: some View {
-        let items: [(String, String, String)] = [
-            ("calendar", "งบรายวัน", "Small · Medium · ล็อกสกรีน"),
-            ("rectangle.grid.2x2.fill", "ภาพรวมการเงิน", "Medium · Large"),
-            ("banknote.fill", "ยอดคงเหลือ", "Small · Medium · ล็อกสกรีน"),
-            ("bolt.fill", "ทางลัดด่วน", "Small · ซ่อนยอดเงิน"),
-        ]
-        return VStack(alignment: .leading, spacing: 12) {
-            Label("วิดเจ็ตที่เลือกใช้ได้", systemImage: "square.grid.2x2")
-                .font(.subheadline.bold())
-                .foregroundStyle(.white)
+// MARK: - WebAppController
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach(items, id: \.1) { icon, title, subtitle in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Image(systemName: icon)
-                            .font(.body.bold())
-                            .foregroundStyle(KebhomTheme.mint)
-                            .frame(width: 30, height: 30)
-                            .background(KebhomTheme.mint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
-                        Text(title)
-                            .font(.caption.bold())
-                            .foregroundStyle(.white)
-                        Text(subtitle)
-                            .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.62))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
-                }
-            }
+final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, ASWebAuthenticationPresentationContextProviding {
+    @Published var site: String = Store.site
+    @Published var isPaired: Bool = !Store.key.isEmpty
+    @Published var isLoading: Bool = false
+    @Published var loadError: String?
+    @Published var showWidgetSettings: Bool = false
+    @Published var statusToast: String?
 
-            Text("กดค้างหน้าจอหลักหรือหน้าจอล็อก → แตะปุ่ม + → ค้นหา Kebhom")
-                .font(.caption2)
-                .foregroundStyle(.white.opacity(0.6))
+    weak var webView: WKWebView?
+    private var pendingAction: String?
+    private var authSession: ASWebAuthenticationSession?
+
+    override init() {
+        super.init()
+        if Store.prefs.object(forKey: "visible") == nil {
+            Store.prefs.set(true, forKey: "visible")
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(KebhomTheme.surface)
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(KebhomTheme.surfaceBorder, lineWidth: 1))
-        )
     }
 
-    // MARK: - Actions
+    func setSite(_ newSite: String) {
+        Store.prefs.set(newSite, forKey: "site")
+        site = newSite
+        loadError = nil
+        loadInitialURL()
+    }
 
-    @MainActor func pair() async {
-        let input = code.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard input.range(of: #"^https://[a-zA-Z0-9.-]+(:[0-9]+)?#[a-f0-9]{64}$"#,
-                          options: .regularExpression) != nil else {
-            statusIsError = true
-            statusMessage = "รูปแบบรหัสไม่ถูกต้อง"
+    func loadInitialURL() {
+        guard !site.isEmpty else { return }
+        var urlString = site
+        if let action = pendingAction {
+            urlString += "/?widget=" + action
+            pendingAction = nil
+        }
+        guard let url = URL(string: urlString) else { return }
+        loadError = nil
+        webView?.load(URLRequest(url: url))
+    }
+
+    func reload() {
+        loadError = nil
+        if webView?.url != nil {
+            webView?.reload()
+        } else {
+            loadInitialURL()
+        }
+    }
+
+    @objc func handlePullToRefresh(_ sender: UIRefreshControl) {
+        reload()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            sender.endRefreshing()
+        }
+    }
+
+    func handleDeepLink(_ url: URL) {
+        guard url.scheme == "kebhom" else { return }
+        let host = url.host ?? ""
+        if host == "settings" {
+            showWidgetSettings = true
             return
         }
-        let parts = input.components(separatedBy: "#")
-        busy = true
-        code = ""
-        defer { busy = false }
-        do {
-            guard let key = try await API.call(parts[0], "pair", parts[1]).key else {
-                throw URLError(.badServerResponse)
+        if host == "add" || host == "scan" {
+            if let webView, webView.url != nil {
+                let js = "if (window.__kebhomOpenAction) { window.__kebhomOpenAction('\(host)'); true; } else { false; }"
+                webView.evaluateJavaScript(js) { [weak self] result, _ in
+                    if (result as? Bool) != true, let self, let target = URL(string: self.site + "/?widget=" + host) {
+                        webView.load(URLRequest(url: target))
+                    }
+                }
+            } else {
+                pendingAction = host
             }
-            Store.prefs.set(parts[0], forKey: "site")
-            Store.prefs.set(key, forKey: "key")
-            paired = true
-            statusIsError = false
-            statusMessage = "จับคู่เรียบร้อยแล้ว เพิ่มวิดเจ็ตที่หน้าจอหลักได้เลย"
-            WidgetCenter.shared.reloadAllTimelines()
-            await loadPreview()
-        } catch {
-            statusIsError = true
-            statusMessage = "จับคู่ไม่ได้ กรุณาตรวจสอบเครือข่ายและสร้างรหัสใหม่"
         }
     }
 
-    @MainActor func loadPreview() async {
-        guard !Store.key.isEmpty, !Store.site.isEmpty else { return }
-        refreshing = true
-        defer { refreshing = false }
-        do {
-            preview = try await API.call(Store.site, "balance", Store.key)
-        } catch {
-            if (error as? URLError)?.code == .userAuthenticationRequired {
-                statusIsError = true
-                statusMessage = "สิทธิ์หมดอายุ กรุณาจับคู่ใหม่"
+    func triggerAutoPairFromWeb() {
+        let js = """
+        (async () => {
+          window.__kebhomNeedsPair = true;
+          location.reload();
+        })();
+        """
+        webView?.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    func showToast(_ message: String) {
+        DispatchQueue.main.async {
+            withAnimation { self.statusToast = message }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
+                withAnimation {
+                    if self.statusToast == message { self.statusToast = nil }
+                }
             }
         }
     }
+
+    // MARK: - JS Bridge
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "kebhom", let body = message.body as? [String: Any],
+              let type = body["type"] as? String else { return }
+
+        switch type {
+        case "startAuth":
+            startNativeGoogleAuth()
+        case "pair":
+            if let origin = body["origin"] as? String, let code = body["code"] as? String {
+                Task { await pairWidget(origin: origin, code: code, notify: true) }
+            }
+        case "refreshWidgets":
+            WidgetCenter.shared.reloadAllTimelines()
+        case "openWidgetSettings":
+            DispatchQueue.main.async { self.showWidgetSettings = true }
+        default:
+            break
+        }
+    }
+
+    // MARK: - ASWebAuthenticationSession (Google Sign-In -> Custom Token + Auto Pair)
+
+    private func startNativeGoogleAuth() {
+        guard let url = URL(string: site + "/login?native=1") else { return }
+        let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "kebhom") { [weak self] callbackURL, _ in
+            guard let self, let callbackURL else { return }
+            let fragment = callbackURL.fragment ?? ""
+            var params: [String: String] = [:]
+            for pair in fragment.split(separator: "&") {
+                let kv = pair.split(separator: "=", maxSplits: 1)
+                if kv.count == 2,
+                   let k = String(kv[0]).removingPercentEncoding,
+                   let v = String(kv[1]).removingPercentEncoding {
+                    params[k] = v
+                }
+            }
+            if let code = params["code"] {
+                Task { await self.pairWidget(origin: self.site, code: code, notify: true) }
+            }
+            if let token = params["token"] {
+                DispatchQueue.main.async {
+                    if let encoded = try? JSONEncoder().encode(token),
+                       let literal = String(data: encoded, encoding: .utf8) {
+                        self.webView?.evaluateJavaScript("window.__kebhomCompleteAuth && window.__kebhomCompleteAuth(\(literal));")
+                    }
+                }
+            }
+        }
+        session.presentationContextProvider = self
+        session.prefersEphemeralWebBrowserSession = false
+        authSession = session
+        session.start()
+    }
+
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first
+        return scene?.windows.first(where: \.isKeyWindow) ?? ASPresentationAnchor()
+    }
+
+    private func pairWidget(origin: String, code: String, notify: Bool) async {
+        do {
+            guard let key = try await API.call(origin, "pair", code).key else { return }
+            Store.prefs.set(origin, forKey: "site")
+            Store.prefs.set(key, forKey: "key")
+            if Store.prefs.object(forKey: "visible") == nil {
+                Store.prefs.set(true, forKey: "visible")
+            }
+            await MainActor.run {
+                self.isPaired = true
+                WidgetCenter.shared.reloadAllTimelines()
+                if notify { self.showToast("เชื่อมวิดเจ็ตอัตโนมัติแล้ว") }
+            }
+        } catch {
+            // Silently ignore; user can re-sync from Widget Settings
+        }
+    }
+
+    // MARK: - WKNavigationDelegate
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        DispatchQueue.main.async {
+            self.isLoading = true
+            self.loadError = nil
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        DispatchQueue.main.async {
+            self.isLoading = false
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let nsError = error as NSError
+        if nsError.code == NSURLErrorCancelled { return }
+        DispatchQueue.main.async {
+            self.isLoading = false
+            self.loadError = error.localizedDescription
+        }
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url {
+            if url.host == URL(string: site)?.host {
+                webView.load(navigationAction.request)
+            } else {
+                UIApplication.shared.open(url)
+            }
+        }
+        return nil
+    }
+}
+
+private func normalizeSiteURL(_ raw: String) -> String? {
+    var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.hasSuffix("/") { trimmed.removeLast() }
+    guard let url = URL(string: trimmed), url.scheme == "https", let host = url.host, !host.isEmpty else {
+        return nil
+    }
+    if let port = url.port {
+        return "https://\(host):\(port)"
+    }
+    return "https://\(host)"
 }

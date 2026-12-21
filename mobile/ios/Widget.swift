@@ -87,7 +87,7 @@ private func statusText(_ state: LoadState) -> String {
 
 private func actionURL(_ site: String, _ action: String) -> URL? {
     guard !site.isEmpty else { return nil }
-    return URL(string: site + "/?widget=" + action)
+    return URL(string: "kebhom://" + action)
 }
 
 private struct WidgetHeader: View {

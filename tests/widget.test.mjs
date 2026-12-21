@@ -42,6 +42,7 @@ function fixture(overrides = {}, { settings = { monthlyBudget: 3000, paydayDate:
     "@/lib/firebaseAdmin": { getAdminDb: () => db },
     "firebase-admin/auth": { getAuth: () => ({
       verifyIdToken: async token => ({ uid: token === "owner" ? owner : "other" }),
+      createCustomToken: async uid => `custom_${uid}`,
     }) },
     ...overrides,
   };
