@@ -1431,10 +1431,28 @@ export default function Dashboard() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 rounded-lg border border-border/60 bg-muted/20 p-2.5 text-xs">
-                  <div className="space-y-0.5">
-                    <p className="text-[11px] text-muted-foreground">โควตาเฉลี่ยต่อวัน</p>
-                    <p className="font-semibold tabular-nums">
+                <div
+                  className={`grid ${isCurrentMonth ? "grid-cols-3" : "grid-cols-2"} gap-2 rounded-lg border border-border/60 bg-muted/20 p-2.5 text-xs`}
+                >
+                  {isCurrentMonth && (
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="text-[11px] text-muted-foreground truncate">ใช้ไปวันนี้</p>
+                      <p
+                        className={`font-semibold tabular-nums truncate ${
+                          spentToday > 0
+                            ? "text-rose-600 dark:text-rose-400"
+                            : "text-foreground"
+                        }`}
+                      >
+                        {hideBalance ? "฿***" : formatBaht(spentToday)}
+                      </p>
+                    </div>
+                  )}
+                  <div
+                    className={`space-y-0.5 min-w-0 ${isCurrentMonth ? "border-l border-border/60 pl-2.5" : ""}`}
+                  >
+                    <p className="text-[11px] text-muted-foreground truncate">โควตาเฉลี่ยต่อวัน</p>
+                    <p className="font-semibold tabular-nums truncate">
                       {hideBalance
                         ? "฿***"
                         : formatBaht(
@@ -1445,12 +1463,12 @@ export default function Dashboard() {
                       /วัน
                     </p>
                   </div>
-                  <div className="space-y-0.5 border-l border-border/60 pl-2.5">
-                    <p className="text-[11px] text-muted-foreground">
+                  <div className="space-y-0.5 min-w-0 border-l border-border/60 pl-2.5">
+                    <p className="text-[11px] text-muted-foreground truncate">
                       {isCurrentMonth ? (remainingDailyBudget >= 0 ? "วันนี้เหลือใช้" : "วันนี้เกินงบ") : "คงเหลือรอบนี้"}
                     </p>
                     <p
-                      className={`font-semibold tabular-nums ${
+                      className={`font-semibold tabular-nums truncate ${
                         isCurrentMonth
                           ? remainingDailyBudget >= 0
                             ? "text-emerald-600 dark:text-emerald-400"
