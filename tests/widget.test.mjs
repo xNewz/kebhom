@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const owner = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8")
   .match(/request.auth.uid == '([^']+)'/)[1];
 
-function fixture() {
+function fixture(overrides = {}) {
   let record;
   const state = {
     get: () => ({ data: () => record }),
@@ -38,6 +38,7 @@ function fixture() {
     "firebase-admin/auth": { getAuth: () => ({
       verifyIdToken: async token => ({ uid: token === "owner" ? owner : "other" }),
     }) },
+    ...overrides,
   };
   // Run the actual route with an in-memory Admin SDK boundary, without real credentials.
   const source = readFileSync(new URL("../src/app/api/widget/route.ts", import.meta.url), "utf8");
@@ -80,4 +81,22 @@ test("expired pairing code and session are denied", async () => {
   const keys = state.get().data().keys;
   keys[Object.keys(keys)[0]] = 1;
   assert.equal((await call("balance", key)).status, 401);
+});
+
+test("initialization failures return a safe diagnostic instead of an uncaught 500", async () => {
+  const { call } = fixture({
+    "@/lib/firebaseAdmin": { getAdminDb() { throw new Error("private credential details"); } },
+  });
+  const response = await call("issue", "owner");
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "widget_init" });
+});
+
+test("expired login and unavailable auth service have distinct responses", async () => {
+  for (const [code, expected] of [["auth/id-token-expired", 401], ["auth/insufficient-permission", 503]]) {
+    const { call } = fixture({
+      "firebase-admin/auth": { getAuth: () => ({ verifyIdToken: async () => { throw { code }; } }) },
+    });
+    assert.equal((await call("issue", "owner")).status, expected);
+  }
 });

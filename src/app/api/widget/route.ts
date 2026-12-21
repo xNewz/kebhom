@@ -14,11 +14,15 @@ export async function POST(request: Request) {
   const action = new URL(request.url).searchParams.get("action");
   const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
   if (!token) return reply({}, 401);
-  const db = getAdminDb();
-  const state = db.collection("widgetAccess").doc(owner);
+  let stage = "init";
   try {
+    const db = getAdminDb();
+    const state = db.collection("widgetAccess").doc(owner);
+    stage = "firestore";
     if (action === "issue" || action === "revoke") {
-      const identity = await getAuth().verifyIdToken(token, true).catch(() => null);
+      stage = "auth";
+      const identity = await getAuth().verifyIdToken(token, true);
+      stage = "firestore";
       if (identity?.uid !== owner) return reply({}, 403);
       if (action === "revoke") {
         await state.delete();
@@ -55,7 +59,15 @@ export async function POST(request: Request) {
     ]);
     const balance = initial.data().total + income.data().total - expense.data().total;
     return reply({ balance: balance.toFixed(2), updated: Timestamp.now().toMillis() });
-  } catch {
-    return reply({}, 503);
+  } catch (error) {
+    const code = String((error as { code?: unknown })?.code ?? "unknown");
+    if (stage === "auth" && [
+      "auth/argument-error", "auth/id-token-expired", "auth/id-token-revoked",
+      "auth/invalid-id-token", "auth/user-disabled", "auth/user-not-found",
+    ].includes(code)) return reply({ error: "login_required" }, 401);
+
+    // Log only the failed operation and SDK code, never credentials or raw error messages.
+    console.error("[widget]", stage, /^(?:[a-z]+\/[a-z-]+|\d+)$/.test(code) ? code : "unknown");
+    return reply({ error: "widget_" + stage }, 503);
   }
 }

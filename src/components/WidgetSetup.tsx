@@ -25,7 +25,16 @@ export function WidgetSetup({ close }: { close: () => void }) {
       const response = await fetch("/api/widget?action=" + action, {
         method: "POST", headers: { Authorization: "Bearer " + await user?.getIdToken() },
       });
-      if (!response.ok) throw new Error();
+      if (!response.ok) {
+        const { error } = await response.json().catch(() => ({}));
+        if (response.status === 401) toast.error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
+        else if (response.status === 403) toast.error("บัญชีนี้ไม่มีสิทธิ์จัดการวิดเจ็ต");
+        else if (error === "widget_init") toast.error("เริ่ม Firebase Admin ไม่สำเร็จ กรุณาตรวจการตั้งค่าเซิร์ฟเวอร์");
+        else if (error === "widget_auth") toast.error("เซิร์ฟเวอร์ตรวจสอบบัญชีไม่ได้ กรุณาตรวจ Firebase Auth");
+        else if (error === "widget_firestore") toast.error("เชื่อมต่อฐานข้อมูลวิดเจ็ตไม่สำเร็จ กรุณาตรวจ Firestore");
+        else throw new Error();
+        return;
+      }
       if (action === "issue") setLink(location.origin + "#" + (await response.json()).code);
       else toast.success("ยกเลิกสิทธิ์แล้ว ยอดเดิมอาจยังแสดงจนกว่าจะรีเฟรช");
     } catch {
