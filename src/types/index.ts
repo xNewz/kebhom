@@ -138,6 +138,20 @@ export interface LineAlertSettings {
   lastSyncedAt?: number;
 }
 
+export interface PlanningSettings {
+  emergencyMonthsTarget: number;
+  expenseLookbackMonths: number;
+  currentAge: number;
+  retirementAge: number;
+  monthlyContribution: number;
+  expectedAnnualReturn: number;
+  inflationRate: number;
+  safeWithdrawalRate: number;
+  retirementMonthlyExpense: number;
+  horizonYears: number;
+  includeExcessCash: boolean;
+}
+
 export interface UserSettings {
   id: string;
   monthlyBudget: number;
@@ -147,6 +161,7 @@ export interface UserSettings {
   quickTemplates?: QuickTemplate[];
   assets?: AssetItem[];
   lineAlert?: LineAlertSettings;
+  planning?: Partial<PlanningSettings>;
 }
 
 import { bankLists } from "thai-banks-logo";
