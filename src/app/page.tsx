@@ -1,6 +1,7 @@
 "use client";
 
 import { SpendingPlan } from "@/components/SpendingPlan";
+import { TransactionImage } from "@/components/TransactionImage";
 import { dailyLimit, spending } from "@/lib/money";
 import { cycleRange, getCurrentCycleMonthYear } from "@/lib/cycle";
 import React, { useState, useEffect, useMemo } from "react";
@@ -2152,6 +2153,7 @@ export default function Dashboard() {
                     <Download className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">CSV</span>
                   </Button>
+                  <TransactionImage transactions={transactions} filtered={transactionsForTable} accounts={accounts} hidden={hideBalance} />
                 </div>
               </div>
 
