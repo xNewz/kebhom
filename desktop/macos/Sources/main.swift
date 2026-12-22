@@ -1021,8 +1021,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    @objc func toggleDesktopWidgetMenu() { widgetManager.toggleDesktopWidget() }
-    @objc func toggleWidgetPinMenu() { widgetManager.toggleDesktopPin() }
+    @objc func showWidgetPopoverMenu() { widgetManager.showPopoverFromApp() }
     @objc func toggleWidgetVisibilityMenu() { widgetManager.toggleVisibility() }
     @objc func refreshWidgetMenu() { widgetManager.refresh(notify: true) }
 
@@ -1124,14 +1123,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let widgetMenuItem = NSMenuItem()
         let widgetMenu = NSMenu(title: "วิดเจ็ต")
 
-        let toggleDesktopItem = NSMenuItem(title: "แสดง / ซ่อนวิดเจ็ตบนเดสก์ท็อป", action: #selector(AppDelegate.toggleDesktopWidgetMenu), keyEquivalent: "w")
-        toggleDesktopItem.keyEquivalentModifierMask = [.command, .shift]
-        toggleDesktopItem.target = self
-        widgetMenu.addItem(toggleDesktopItem)
-
-        let pinWidgetItem = NSMenuItem(title: "ปักหมุดวิดเจ็ตไว้ด้านบนเสมอ", action: #selector(AppDelegate.toggleWidgetPinMenu), keyEquivalent: "")
-        pinWidgetItem.target = self
-        widgetMenu.addItem(pinWidgetItem)
+        let showPopoverItem = NSMenuItem(title: "เปิดวิดเจ็ตบน Menu Bar", action: #selector(AppDelegate.showWidgetPopoverMenu), keyEquivalent: "w")
+        showPopoverItem.keyEquivalentModifierMask = [.command, .shift]
+        showPopoverItem.target = self
+        widgetMenu.addItem(showPopoverItem)
 
         let hideAmountItem = NSMenuItem(title: "ซ่อน / แสดงยอดเงินบนวิดเจ็ต", action: #selector(AppDelegate.toggleWidgetVisibilityMenu), keyEquivalent: "")
         hideAmountItem.target = self

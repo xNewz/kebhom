@@ -58,8 +58,6 @@ private enum DesktopVault {
 
 enum WidgetStore {
     private static let visibleKey = "kebhom.desktop.widget.visible"
-    private static let desktopEnabledKey = "kebhom.desktop.widget.desktopEnabled"
-    private static let desktopPinnedKey = "kebhom.desktop.widget.desktopPinned"
     private static let menuBarAmountKey = "kebhom.desktop.widget.menuBarAmount"
 
     static var key: String {
@@ -101,19 +99,6 @@ enum WidgetStore {
             return UserDefaults.standard.bool(forKey: visibleKey)
         }
         set { UserDefaults.standard.set(newValue, forKey: visibleKey) }
-    }
-
-    static var desktopWidgetEnabled: Bool {
-        get {
-            if UserDefaults.standard.object(forKey: desktopEnabledKey) == nil { return true }
-            return UserDefaults.standard.bool(forKey: desktopEnabledKey)
-        }
-        set { UserDefaults.standard.set(newValue, forKey: desktopEnabledKey) }
-    }
-
-    static var desktopWidgetPinned: Bool {
-        get { UserDefaults.standard.bool(forKey: desktopPinnedKey) }
-        set { UserDefaults.standard.set(newValue, forKey: desktopPinnedKey) }
     }
 
     static var menuBarShowAmount: Bool {
@@ -205,7 +190,6 @@ func makeMenuBarIcon(size: CGFloat = 18) -> NSImage {
         let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
         let s = size / 256.0
         ctx.saveGState()
-        // Flip for CoreGraphics top-down drawing
         ctx.translateBy(x: 0, y: size)
         ctx.scaleBy(x: s, y: -s)
 
@@ -260,15 +244,9 @@ func makeMenuBarIcon(size: CGFloat = 18) -> NSImage {
     return img
 }
 
-// MARK: - Reusable Emerald Widget Card View
+// MARK: - Menu Bar Popover Widget Card
 
 final class KebhomWidgetCardView: NSView {
-    enum Style {
-        case popover
-        case desktop
-    }
-
-    private let style: Style
     private let gradientLayer = CAGradientLayer()
     private let progressTrack = NSView()
     private let progressFill = NSView()
@@ -284,19 +262,14 @@ final class KebhomWidgetCardView: NSView {
 
     private let eyeButton = NSButton()
     private let refreshButton = NSButton()
-    private let pinButton = NSButton()
-    private let desktopToggleButton = NSButton()
 
     var onRefresh: (() -> Void)?
     var onToggleVisibility: (() -> Void)?
     var onQuickAction: ((String) -> Void)?
     var onOpenApp: (() -> Void)?
-    var onToggleDesktopWidget: (() -> Void)?
-    var onTogglePin: (() -> Void)?
 
-    init(style: Style) {
-        self.style = style
-        super.init(frame: .zero)
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
         setupUI()
     }
 
@@ -309,12 +282,7 @@ final class KebhomWidgetCardView: NSView {
 
     private func setupUI() {
         wantsLayer = true
-        layer?.cornerRadius = (style == .desktop) ? 22 : 0
         layer?.masksToBounds = true
-        if style == .desktop {
-            layer?.borderWidth = 1
-            layer?.borderColor = NSColor.white.withAlphaComponent(0.18).cgColor
-        }
 
         gradientLayer.colors = [
             KebhomPalette.bgTop.cgColor,
@@ -349,13 +317,7 @@ final class KebhomWidgetCardView: NSView {
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        var headerViews: [NSView] = [logo, brandLabel, statusBadge, spacer, eyeButton, refreshButton]
-        if style == .desktop {
-            configureIconButton(pinButton, symbol: "pin", tooltip: "ปักหมุดให้อยู่ด้านบนเสมอ", action: #selector(handleTogglePin))
-            headerViews.append(pinButton)
-        }
-
-        let headerRow = NSStackView(views: headerViews)
+        let headerRow = NSStackView(views: [logo, brandLabel, statusBadge, spacer, eyeButton, refreshButton])
         headerRow.orientation = .horizontal
         headerRow.alignment = .centerY
         headerRow.spacing = 6
@@ -364,7 +326,7 @@ final class KebhomWidgetCardView: NSView {
         heroTitleLabel.font = .systemFont(ofSize: 11, weight: .medium)
         heroTitleLabel.textColor = NSColor.white.withAlphaComponent(0.72)
 
-        heroAmountLabel.font = .monospacedDigitSystemFont(ofSize: style == .desktop ? 28 : 30, weight: .bold)
+        heroAmountLabel.font = .monospacedDigitSystemFont(ofSize: 30, weight: .bold)
         heroAmountLabel.textColor = KebhomPalette.mint
 
         dailySubLabel.font = .systemFont(ofSize: 11, weight: .regular)
@@ -408,35 +370,35 @@ final class KebhomWidgetCardView: NSView {
         actionsRow.distribution = .fillEqually
         actionsRow.spacing = 8
 
-        var mainViews: [NSView] = [headerRow, heroTitleLabel, heroAmountLabel, dailySubLabel, progressTrack, statsRow, actionsRow]
+        // Footer
+        let openAppBtn = NSButton(title: "เปิดแอป Kebhom", target: self, action: #selector(handleOpenApp))
+        openAppBtn.isBordered = false
+        openAppBtn.font = .systemFont(ofSize: 11, weight: .medium)
+        openAppBtn.contentTintColor = KebhomPalette.mint
 
-        if style == .popover {
-            let openAppBtn = makeFooterLinkButton(title: "เปิดแอป Kebhom", action: #selector(handleOpenApp))
-            desktopToggleButton.title = "ซ่อนวิดเจ็ตเดสก์ท็อป"
-            desktopToggleButton.isBordered = false
-            desktopToggleButton.font = .systemFont(ofSize: 11, weight: .medium)
-            desktopToggleButton.contentTintColor = KebhomPalette.mint
-            desktopToggleButton.target = self
-            desktopToggleButton.action = #selector(handleToggleDesktopWidget)
+        updatedLabel.font = .systemFont(ofSize: 10)
+        updatedLabel.textColor = NSColor.white.withAlphaComponent(0.58)
 
-            updatedLabel.font = .systemFont(ofSize: 10)
-            updatedLabel.textColor = NSColor.white.withAlphaComponent(0.55)
+        let footerSpacer = NSView()
+        footerSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-            let footerSpacer = NSView()
-            footerSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let footerRow = NSStackView(views: [openAppBtn, footerSpacer, updatedLabel])
+        footerRow.orientation = .horizontal
+        footerRow.alignment = .centerY
 
-            let footerRow = NSStackView(views: [openAppBtn, footerSpacer, desktopToggleButton])
-            footerRow.orientation = .horizontal
-            footerRow.alignment = .centerY
-
-            mainViews.append(footerRow)
-            mainViews.append(updatedLabel)
-        }
-
-        let rootStack = NSStackView(views: mainViews)
+        let rootStack = NSStackView(views: [
+            headerRow,
+            heroTitleLabel,
+            heroAmountLabel,
+            dailySubLabel,
+            progressTrack,
+            statsRow,
+            actionsRow,
+            footerRow,
+        ])
         rootStack.orientation = .vertical
         rootStack.alignment = .leading
-        rootStack.spacing = (style == .desktop) ? 6 : 8
+        rootStack.spacing = 8
         rootStack.setCustomSpacing(2, after: heroTitleLabel)
         rootStack.setCustomSpacing(4, after: heroAmountLabel)
         rootStack.setCustomSpacing(10, after: progressTrack)
@@ -444,21 +406,17 @@ final class KebhomWidgetCardView: NSView {
         rootStack.translatesAutoresizingMaskIntoConstraints = false
 
         addSubview(rootStack)
-        let pad: CGFloat = (style == .desktop) ? 14 : 16
         NSLayoutConstraint.activate([
-            rootStack.topAnchor.constraint(equalTo: topAnchor, constant: pad),
-            rootStack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -pad),
-            rootStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
-            rootStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -pad),
+            rootStack.topAnchor.constraint(equalTo: topAnchor, constant: 16),
+            rootStack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -14),
+            rootStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            rootStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
             headerRow.widthAnchor.constraint(equalTo: rootStack.widthAnchor),
             progressTrack.widthAnchor.constraint(equalTo: rootStack.widthAnchor),
             statsRow.widthAnchor.constraint(equalTo: rootStack.widthAnchor),
             actionsRow.widthAnchor.constraint(equalTo: rootStack.widthAnchor),
+            footerRow.widthAnchor.constraint(equalTo: rootStack.widthAnchor),
         ])
-
-        if style == .popover, let footer = mainViews.dropLast().last {
-            footer.widthAnchor.constraint(equalTo: rootStack.widthAnchor).isActive = true
-        }
     }
 
     private func configureIconButton(_ btn: NSButton, symbol: String, tooltip: String, action: Selector) {
@@ -512,10 +470,8 @@ final class KebhomWidgetCardView: NSView {
         btn.isBordered = false
         btn.wantsLayer = true
         btn.layer?.cornerRadius = 9
-        btn.font = .systemFont(ofSize: 12, weight: .semibold)
         if primary {
             btn.layer?.backgroundColor = KebhomPalette.mint.cgColor
-            btn.contentTintColor = KebhomPalette.darkText
             btn.attributedTitle = NSAttributedString(
                 string: title,
                 attributes: [
@@ -540,35 +496,12 @@ final class KebhomWidgetCardView: NSView {
         return btn
     }
 
-    private func makeFooterLinkButton(title: String, action: Selector) -> NSButton {
-        let btn = NSButton(title: title, target: self, action: action)
-        btn.isBordered = false
-        btn.font = .systemFont(ofSize: 11, weight: .medium)
-        btn.contentTintColor = NSColor.white.withAlphaComponent(0.82)
-        return btn
-    }
-
-    func update(
-        reply: WidgetReply?,
-        isPaired: Bool,
-        isLoading: Bool,
-        visible: Bool,
-        desktopEnabled: Bool,
-        pinned: Bool
-    ) {
+    func update(reply: WidgetReply?, isPaired: Bool, isLoading: Bool, visible: Bool) {
         let hidden = !visible
         eyeButton.image = NSImage(
             systemSymbolName: hidden ? "eye.slash" : "eye",
             accessibilityDescription: "ซ่อนหรือแสดงยอดเงิน"
         )
-        if style == .desktop {
-            pinButton.image = NSImage(
-                systemSymbolName: pinned ? "pin.fill" : "pin",
-                accessibilityDescription: "ปักหมุดด้านบน"
-            )
-            pinButton.contentTintColor = pinned ? KebhomPalette.mint : NSColor.white.withAlphaComponent(0.75)
-        }
-        desktopToggleButton.title = desktopEnabled ? "ซ่อนวิดเจ็ตเดสก์ท็อป" : "แสดงวิดเจ็ตเดสก์ท็อป"
 
         if !isPaired {
             statusBadge.stringValue = " รอล็อกอิน "
@@ -624,7 +557,7 @@ final class KebhomWidgetCardView: NSView {
                 : "ใช้ไปวันนี้ \(WidgetFormat.bahtAbs(spentToday)) · โควตา \(WidgetFormat.bahtAbs(dailyBudget))/วัน"
 
             let ratio = dailyBudget > 0 ? min(1.0, max(0.0, spentToday / dailyBudget)) : 0
-            let trackWidth = max(progressTrack.bounds.width, (style == .desktop ? 282 : 288))
+            let trackWidth = max(progressTrack.bounds.width, 288)
             progressFillWidth.constant = trackWidth * CGFloat(ratio)
             progressFill.layer?.backgroundColor = (isOver ? KebhomPalette.over : KebhomPalette.mint).cgColor
         } else {
@@ -645,26 +578,14 @@ final class KebhomWidgetCardView: NSView {
     @objc private func handleQuickAdd() { onQuickAction?("add") }
     @objc private func handleQuickScan() { onQuickAction?("scan") }
     @objc private func handleOpenApp() { onOpenApp?() }
-    @objc private func handleToggleDesktopWidget() { onToggleDesktopWidget?() }
-    @objc private func handleTogglePin() { onTogglePin?() }
 }
 
-// MARK: - Floating Desktop Widget Window
-
-final class DesktopWidgetPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-}
-
-// MARK: - Widget Manager (Menu Bar + Desktop Floating Widget)
+// MARK: - Menu Bar Widget Manager
 
 final class DesktopWidgetManager: NSObject {
     private var statusItem: NSStatusItem!
     private let popover = NSPopover()
-    private let popoverCard = KebhomWidgetCardView(style: .popover)
-
-    private var desktopPanel: DesktopWidgetPanel!
-    private let desktopCard = KebhomWidgetCardView(style: .desktop)
+    private let popoverCard = KebhomWidgetCardView(frame: .zero)
 
     private var refreshTimer: Timer?
     private var latestReply: WidgetReply?
@@ -679,7 +600,6 @@ final class DesktopWidgetManager: NSObject {
         latestReply = WidgetStore.cached()
         setupStatusItem()
         setupPopover()
-        setupDesktopPanel()
         wireCallbacks()
         renderAll()
         startAutoRefresh()
@@ -702,91 +622,24 @@ final class DesktopWidgetManager: NSObject {
 
     private func setupPopover() {
         let vc = NSViewController()
-        popoverCard.frame = NSRect(x: 0, y: 0, width: 320, height: 288)
+        popoverCard.frame = NSRect(x: 0, y: 0, width: 320, height: 266)
         vc.view = popoverCard
         popover.contentViewController = vc
-        popover.contentSize = NSSize(width: 320, height: 288)
+        popover.contentSize = NSSize(width: 320, height: 266)
         popover.behavior = .transient
         popover.animates = true
     }
 
-    private func setupDesktopPanel() {
-        let size = NSSize(width: 310, height: 214)
-        let screenFrame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let defaultOrigin = NSPoint(
-            x: screenFrame.maxX - size.width - 24,
-            y: screenFrame.maxY - size.height - 24
-        )
-
-        let panel = DesktopWidgetPanel(
-            contentRect: NSRect(origin: defaultOrigin, size: size),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.isMovableByWindowBackground = true
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        panel.setFrameAutosaveName("KebhomDesktopWidgetFrame")
-        panel.contentView = desktopCard
-
-        // Right-click context menu on Desktop Widget
-        let ctxMenu = NSMenu()
-        let refreshItem = NSMenuItem(title: "รีเฟรชข้อมูล", action: #selector(menuRefresh), keyEquivalent: "")
-        refreshItem.target = self
-        ctxMenu.addItem(refreshItem)
-
-        let visItem = NSMenuItem(title: "ซ่อน / แสดงยอดเงิน", action: #selector(menuToggleVisibility), keyEquivalent: "")
-        visItem.target = self
-        ctxMenu.addItem(visItem)
-
-        let pinItem = NSMenuItem(title: "สลับปักหมุดด้านบน / วางบนเดสก์ท็อป", action: #selector(menuTogglePin), keyEquivalent: "")
-        pinItem.target = self
-        ctxMenu.addItem(pinItem)
-        ctxMenu.addItem(.separator())
-
-        let openItem = NSMenuItem(title: "เปิดแอป Kebhom", action: #selector(menuOpenApp), keyEquivalent: "")
-        openItem.target = self
-        ctxMenu.addItem(openItem)
-
-        let hideItem = NSMenuItem(title: "ซ่อนวิดเจ็ตบนเดสก์ท็อป", action: #selector(menuHideDesktopWidget), keyEquivalent: "")
-        hideItem.target = self
-        ctxMenu.addItem(hideItem)
-
-        desktopCard.menu = ctxMenu
-
-        self.desktopPanel = panel
-        applyDesktopPanelLevel()
-        if WidgetStore.desktopWidgetEnabled {
-            panel.orderFront(nil)
-        }
-    }
-
-    private func applyDesktopPanelLevel() {
-        if WidgetStore.desktopWidgetPinned {
-            desktopPanel.level = .floating
-        } else {
-            // Sits on the desktop right above wallpaper, behind normal app windows
-            desktopPanel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
-        }
-    }
-
     private func wireCallbacks() {
-        for card in [popoverCard, desktopCard] {
-            card.onRefresh = { [weak self] in self?.refresh(notify: true) }
-            card.onToggleVisibility = { [weak self] in self?.toggleVisibility() }
-            card.onQuickAction = { [weak self] action in
-                self?.popover.performClose(nil)
-                self?.onQuickAction?(action)
-            }
-            card.onOpenApp = { [weak self] in
-                self?.popover.performClose(nil)
-                self?.onOpenApp?()
-            }
-            card.onToggleDesktopWidget = { [weak self] in self?.toggleDesktopWidget() }
-            card.onTogglePin = { [weak self] in self?.toggleDesktopPin() }
+        popoverCard.onRefresh = { [weak self] in self?.refresh(notify: true) }
+        popoverCard.onToggleVisibility = { [weak self] in self?.toggleVisibility() }
+        popoverCard.onQuickAction = { [weak self] action in
+            self?.popover.performClose(nil)
+            self?.onQuickAction?(action)
+        }
+        popoverCard.onOpenApp = { [weak self] in
+            self?.popover.performClose(nil)
+            self?.onOpenApp?()
         }
     }
 
@@ -852,27 +705,6 @@ final class DesktopWidgetManager: NSObject {
         renderAll()
     }
 
-    func toggleDesktopWidget() {
-        WidgetStore.desktopWidgetEnabled.toggle()
-        if WidgetStore.desktopWidgetEnabled {
-            applyDesktopPanelLevel()
-            desktopPanel.orderFront(nil)
-        } else {
-            desktopPanel.orderOut(nil)
-        }
-        renderAll()
-    }
-
-    func toggleDesktopPin() {
-        WidgetStore.desktopWidgetPinned.toggle()
-        applyDesktopPanelLevel()
-        if WidgetStore.desktopWidgetEnabled {
-            desktopPanel.orderFront(nil)
-        }
-        renderAll()
-        onStatusToast?(WidgetStore.desktopWidgetPinned ? "ปักหมุดวิดเจ็ตไว้ด้านบนเสมอแล้ว" : "วางวิดเจ็ตไว้บนหน้าเดสก์ท็อปแล้ว")
-    }
-
     func showPopoverFromApp() {
         if let btn = statusItem.button {
             if !popover.isShown {
@@ -893,27 +725,14 @@ final class DesktopWidgetManager: NSObject {
     private func renderAll() {
         let paired = !WidgetStore.key.isEmpty
         let visible = WidgetStore.visible
-        let desktopEnabled = WidgetStore.desktopWidgetEnabled
-        let pinned = WidgetStore.desktopWidgetPinned
 
         popoverCard.update(
             reply: latestReply,
             isPaired: paired,
             isLoading: isLoading,
-            visible: visible,
-            desktopEnabled: desktopEnabled,
-            pinned: pinned
-        )
-        desktopCard.update(
-            reply: latestReply,
-            isPaired: paired,
-            isLoading: isLoading,
-            visible: visible,
-            desktopEnabled: desktopEnabled,
-            pinned: pinned
+            visible: visible
         )
 
-        // Update Menu Bar label
         if let btn = statusItem.button {
             if !WidgetStore.menuBarShowAmount || !paired || !visible {
                 btn.title = ""
@@ -932,8 +751,6 @@ final class DesktopWidgetManager: NSObject {
         }
     }
 
-    // MARK: - Menu / Button Selectors
-
     @objc private func togglePopover(_ sender: AnyObject?) {
         guard let btn = statusItem.button else { return }
         if popover.isShown {
@@ -943,15 +760,5 @@ final class DesktopWidgetManager: NSObject {
             popover.show(relativeTo: btn.bounds, of: btn, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
         }
-    }
-
-    @objc private func menuRefresh() { refresh(notify: true) }
-    @objc private func menuToggleVisibility() { toggleVisibility() }
-    @objc private func menuTogglePin() { toggleDesktopPin() }
-    @objc private func menuOpenApp() { onOpenApp?() }
-    @objc private func menuHideDesktopWidget() {
-        WidgetStore.desktopWidgetEnabled = false
-        desktopPanel.orderOut(nil)
-        renderAll()
     }
 }
