@@ -311,7 +311,7 @@ export default function CalendarPage() {
           subtitle="ติดตามรายรับ-รายจ่ายรายวัน กำหนดตัดบิล วันจ่ายหนี้ และคาดการณ์ยอดเงิน 30 วันข้างหน้า"
           icon={<CalendarDays className="w-4 h-4" />}
           actions={
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5" data-tour="calendar-nav">
               <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => shiftMonth(-1)}>
                 <ChevronLeft className="w-4 h-4" />
               </Button>
@@ -326,7 +326,7 @@ export default function CalendarPage() {
         />
 
         {/* 4-Card KPI Strip */}
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4" data-tour="calendar-kpi">
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
@@ -426,7 +426,7 @@ export default function CalendarPage() {
 
         {/* Calendar Grid + Selected Day Details */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <Card className="shadow-none xl:col-span-8">
+          <Card className="shadow-none xl:col-span-8" data-tour="calendar-grid">
             <CardHeader className="p-4 sm:p-5 pb-3 flex flex-row items-center justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-sm sm:text-base font-semibold">
@@ -532,7 +532,7 @@ export default function CalendarPage() {
           </Card>
 
           {/* Selected Day Panel */}
-          <Card className="shadow-none xl:col-span-4 flex flex-col">
+          <Card className="shadow-none xl:col-span-4 flex flex-col" data-tour="calendar-day-detail">
             <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border">
               <CardTitle className="text-sm sm:text-base font-semibold">
                 {formatThaiDate(selectedDateKey, "d MMMM yyyy")}
@@ -640,7 +640,7 @@ export default function CalendarPage() {
         </section>
 
         {/* 30-Day Cashflow Forecast Chart */}
-        <section>
+        <section data-tour="calendar-forecast">
           <Card className="shadow-none">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <CardTitle className="text-sm sm:text-base font-semibold">

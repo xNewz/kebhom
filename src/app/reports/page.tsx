@@ -455,7 +455,7 @@ export default function Reports() {
           subtitle={periodSubtitle}
           icon={<PieChartIcon className="w-4 h-4" />}
           actions={
-            <div className="flex gap-1.5 items-center flex-wrap justify-end">
+            <div className="flex gap-1.5 items-center flex-wrap justify-end" data-tour="reports-controls">
               <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as "monthly" | "yearly")}>
                 <TabsList className="h-9">
                   <TabsTrigger value="monthly" className="text-xs px-2.5">
@@ -505,6 +505,7 @@ export default function Reports() {
                     size="sm"
                     disabled={loadingData || report.periodTxCount === 0}
                     className="h-9 px-2.5 text-xs gap-1.5"
+                    data-tour="reports-export"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>ส่งออก</span>
@@ -530,7 +531,7 @@ export default function Reports() {
         />
 
         {/* KPI Overview Strip */}
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4" data-tour="reports-kpi">
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
@@ -696,7 +697,7 @@ export default function Reports() {
         </section>
 
         {/* Expense Structure Breakdown */}
-        <section>
+        <section data-tour="reports-structure">
           <Card className="shadow-none">
             <CardHeader className="p-4 sm:p-5 pb-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -788,7 +789,7 @@ export default function Reports() {
 
         {/* Charts & Top 5 Expenses */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <Card className="shadow-none xl:col-span-8">
+          <Card className="shadow-none xl:col-span-8" data-tour="reports-trend">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2">
@@ -967,7 +968,7 @@ export default function Reports() {
           </Card>
 
           {/* Top 5 Expenses */}
-          <Card className="shadow-none xl:col-span-4 flex flex-col">
+          <Card className="shadow-none xl:col-span-4 flex flex-col" data-tour="reports-top5">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <CardTitle className="text-base font-semibold">Top 5 หมวดรายจ่ายสูงสุด</CardTitle>
               <CardDescription className="text-xs">
@@ -1023,7 +1024,7 @@ export default function Reports() {
         </section>
 
         {/* Category Breakdowns */}
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-tour="reports-categories">
           <Card className="shadow-none">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <div className="flex items-center justify-between gap-2">
@@ -1147,7 +1148,7 @@ export default function Reports() {
 
         {/* Monthly Summary Table (Yearly Mode) */}
         {viewMode === "yearly" && (
-          <section>
+          <section data-tour="reports-monthly-table">
             <Card className="shadow-none">
               <CardHeader className="p-4 sm:p-5 pb-2">
                 <div className="flex items-center gap-2">

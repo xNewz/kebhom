@@ -361,7 +361,7 @@ export default function NetWorthPage() {
           subtitle="ติดตามความมั่งคั่งสุทธิ พอร์ตการลงทุน และโครงสร้างสินทรัพย์เทียบกับหนี้สิน"
           icon={<Landmark className="w-4 h-4" />}
           actions={
-            <Button onClick={openAddModal} size="sm" className="gap-1.5 h-9">
+            <Button onClick={openAddModal} size="sm" className="gap-1.5 h-9" data-tour="networth-add">
               <PlusCircle className="w-4 h-4" />
               <span className="hidden sm:inline">เพิ่มสินทรัพย์ / การลงทุน</span>
               <span className="sm:hidden">เพิ่มสินทรัพย์</span>
@@ -370,7 +370,7 @@ export default function NetWorthPage() {
         />
 
         {/* 4-Card Executive KPI Strip */}
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4" data-tour="networth-kpi">
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
@@ -478,7 +478,7 @@ export default function NetWorthPage() {
 
         {/* Charts Row */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <Card className="shadow-none xl:col-span-7">
+          <Card className="shadow-none xl:col-span-7" data-tour="networth-trend">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <CardTitle className="text-sm sm:text-base font-semibold">
                 <span className="inline-flex items-center gap-1.5">แนวโน้มมูลค่าสุทธิ (6 เดือนล่าสุด)<HelpTip title="แนวโน้มมูลค่าสุทธิ" content="แสดงการเปลี่ยนแปลงของสินทรัพย์ หนี้สิน และมูลค่าสุทธิย้อนหลัง 6 เดือน เพื่อดูว่าฐานะการเงินเติบโตขึ้นต่อเนื่องหรือไม่" align="start" /></span>
@@ -538,7 +538,7 @@ export default function NetWorthPage() {
             </CardContent>
           </Card>
 
-          <Card className="shadow-none xl:col-span-5">
+          <Card className="shadow-none xl:col-span-5" data-tour="networth-allocation">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <CardTitle className="text-sm sm:text-base font-semibold">สัดส่วนสินทรัพย์</CardTitle>
               <CardDescription className="text-xs">
@@ -613,7 +613,7 @@ export default function NetWorthPage() {
         </section>
 
         {/* Portfolio Table */}
-        <section>
+        <section data-tour="networth-portfolio">
           <Card className="shadow-none overflow-hidden">
             <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border flex flex-row items-center justify-between gap-2 space-y-0">
               <div>
@@ -745,7 +745,7 @@ export default function NetWorthPage() {
         </section>
 
         {/* Balance Sheet Summary */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-4" data-tour="networth-balance-sheet">
           <Card className="shadow-none">
             <CardHeader className="p-4 sm:p-5 pb-3">
               <CardTitle className="text-sm sm:text-base font-semibold text-emerald-600 dark:text-emerald-400">

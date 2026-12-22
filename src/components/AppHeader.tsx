@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { Compass } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ModeToggle } from "@/components/ModeToggle";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
@@ -42,7 +44,18 @@ export function AppHeader({
           </div>
         </div>
 
-        <div className="sm:hidden shrink-0">
+        <div className="sm:hidden flex items-center gap-1 shrink-0">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => window.dispatchEvent(new CustomEvent("kebhom:start-tour"))}
+            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+            title="แนะนำการใช้งานหน้านี้"
+            aria-label="แนะนำการใช้งานหน้านี้"
+          >
+            <Compass className="w-4 h-4" />
+          </Button>
           <ModeToggle className="h-8 w-8" />
         </div>
       </div>
@@ -55,6 +68,17 @@ export function AppHeader({
 
       <div className="hidden sm:flex items-center gap-2 shrink-0">
         {actions}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => window.dispatchEvent(new CustomEvent("kebhom:start-tour"))}
+          className="h-9 w-9 text-muted-foreground hover:text-foreground"
+          title="แนะนำการใช้งานหน้านี้"
+          aria-label="แนะนำการใช้งานหน้านี้"
+        >
+          <Compass className="w-4 h-4" />
+        </Button>
         <ModeToggle />
       </div>
     </header>

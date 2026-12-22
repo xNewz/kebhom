@@ -433,7 +433,7 @@ export default function Insights() {
           subtitle={`รอบบิล ${formatThaiDate(analysis.cycleStart, "d MMM")} – ${formatThaiDate(analysis.cycleEnd, "d MMM yyyy")}`}
           icon={<Sparkles className="w-4 h-4" />}
           actions={
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5" data-tour="insights-period">
               <Select value={selectedMonth.toString()} onValueChange={(val) => setSelectedMonth(parseInt(val, 10))}>
                 <SelectTrigger className="w-[95px] sm:w-[125px] h-9 bg-background text-xs sm:text-sm">
                   <SelectValue placeholder="เดือน" />
@@ -463,7 +463,7 @@ export default function Insights() {
         />
 
         {/* KPI Overview Strip */}
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4" data-tour="insights-kpi">
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
@@ -601,7 +601,7 @@ export default function Insights() {
 
         {/* Budget Progress Strip (only when budget is configured) */}
         {!loadingData && analysis.budget > 0 && (
-          <Card className="shadow-none">
+          <Card className="shadow-none" data-tour="insights-budget">
             <CardContent className="p-4 sm:p-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
@@ -637,7 +637,7 @@ export default function Insights() {
         )}
 
         {/* Insights & Recommendations */}
-        <section className="space-y-3">
+        <section className="space-y-3" data-tour="insights-cards">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div>
               <h2 className="text-base font-semibold tracking-tight">ข้อสังเกตและคำแนะนำ</h2>
@@ -705,7 +705,7 @@ export default function Insights() {
 
         {/* Chart & Category Variance Breakdown */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <Card className="shadow-none xl:col-span-7">
+          <Card className="shadow-none xl:col-span-7" data-tour="insights-chart">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-primary" />
@@ -768,7 +768,7 @@ export default function Insights() {
             </CardContent>
           </Card>
 
-          <Card className="shadow-none xl:col-span-5">
+          <Card className="shadow-none xl:col-span-5" data-tour="insights-breakdown">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <CardTitle className="text-base font-semibold">รายละเอียดความเปลี่ยนแปลง</CardTitle>
               <CardDescription className="text-xs">เรียงตามยอดใช้จ่ายสูงสุดในรอบบิลนี้</CardDescription>

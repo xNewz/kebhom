@@ -234,6 +234,7 @@ export default function SubscriptionsPage() {
               }}
               size="sm"
               className="gap-1.5 h-9"
+              data-tour="subs-add"
             >
               <PlusCircle className="w-4 h-4" />
               <span className="hidden sm:inline">เพิ่มรายการ</span>
@@ -243,7 +244,7 @@ export default function SubscriptionsPage() {
         />
 
         {/* KPI Overview Strip */}
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4" data-tour="subs-kpi">
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
@@ -342,7 +343,7 @@ export default function SubscriptionsPage() {
 
         {/* Filter & Sort Toolbar */}
         {!loadingData && enrichedSubs.length > 0 && (
-          <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5" data-tour="subs-toolbar">
             <Tabs value={filter} onValueChange={(v) => setFilter(v as SubFilter)}>
               <TabsList className="h-9">
                 <TabsTrigger value="all" className="text-xs px-3">
@@ -374,7 +375,7 @@ export default function SubscriptionsPage() {
         )}
 
         {/* Subscriptions List */}
-        <section>
+        <section data-tour="subs-list">
           {loadingData ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {[1, 2, 3].map((i) => (

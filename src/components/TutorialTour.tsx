@@ -2,159 +2,23 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { usePathname, useRouter } from "next/navigation";
-import {
-  Sparkles,
-  PlusCircle,
-  CalendarRange,
-  Wallet,
-  Zap,
-  Target,
-  CreditCard,
-  Search,
-  Compass,
-  Bell,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  X,
-  Lightbulb,
-} from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ChevronLeft, ChevronRight, X, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getPageTourConfig, type TourStep } from "@/lib/tutorialSteps";
 
-const STORAGE_KEY = "kebhom_tutorial_done_v1";
-
-interface TourStep {
-  id: string;
-  title: string;
-  description: string;
-  tip?: string;
-  selectors?: string[];
-  placement?: "bottom" | "top" | "right" | "left" | "center";
-  icon: React.ElementType;
-  accentClass: string;
-}
-
-const TOUR_STEPS: TourStep[] = [
-  {
-    id: "welcome",
-    title: "ยินดีต้อนรับสู่ Kebhom",
-    description:
-      "ผู้ช่วยจัดการการเงินส่วนตัวที่รวมทั้งบันทึกรายรับ-รายจ่าย สแกนสลิป คุมงบ แจ้งเตือน LINE และส่งออกรายงานไว้ในที่เดียว มาดูจุดสำคัญทีละขั้น ใช้เวลาไม่ถึง 1 นาทีครับ",
-    tip: "กดปุ่มลูกศรซ้าย/ขวาบนคีย์บอร์ด หรือปุ่มด้านล่างเพื่อเลื่อนขั้นตอนได้ตลอด",
-    placement: "center",
-    icon: Sparkles,
-    accentClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-  },
-  {
-    id: "add-transaction",
-    title: "เพิ่มรายการ & สแกนสลิปอัตโนมัติ",
-    description:
-      "กดปุ่มนี้เพื่อบันทึกรายรับ รายจ่าย หรือโอนเงินระหว่างบัญชี และสามารถอัปโหลดภาพสลิปเพื่อให้ระบบอ่านยอดเงินกับวันเวลาให้ทันที",
-    tip: "รองรับการติด #แท็ก ผูกหนี้สิน ผูกเป้าหมายออม และบันทึกเงินให้ยืมพร้อมวันนัดคืน",
-    selectors: ['[data-tour="add-transaction"]', '[data-tour="add-transaction-mobile"]'],
-    placement: "bottom",
-    icon: PlusCircle,
-    accentClass: "bg-primary/15 text-primary",
-  },
-  {
-    id: "period-control",
-    title: "เลือกเดือน โหมดรอบบิล และตั้งงบ",
-    description:
-      "สลับมุมมองได้ทั้งแบบ ปฏิทิน (วันที่ 1–31) หรือ รอบบิลตามวันเงินเดือนออก พร้อมปุ่ม 'ตั้งงบ' เพื่อกำหนดงบรวมและเพดานงบแยกตามหมวดหมู่",
-    tip: "หากตั้งงบหมวดหมู่ไว้ ระบบจะช่วยเตือนอัตโนมัติเมื่อใช้ใกล้เต็มหรือเกินงบ",
-    selectors: ['[data-tour="period-control"]'],
-    placement: "bottom",
-    icon: CalendarRange,
-    accentClass: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
-  },
-  {
-    id: "kpi-strip",
-    title: "สรุปยอดสำคัญ 4 ตัวหลัก",
-    description:
-      "ติดตามเงินคงเหลือรวมทุกบัญชี รายรับ รายจ่าย และยอดสุทธิพร้อมอัตราการออมแบบเรียลไทม์ สามารถกดไอคอนรูปตาด้านบนเพื่อซ่อนยอดเงินได้เมื่ออยู่ในที่สาธารณะ",
-    tip: "แตะไอคอน (?) ข้างหัวข้อต่างๆ ได้ทุกหน้าเพื่อดูคำอธิบายวิธีคำนวณ",
-    selectors: ['[data-tour="kpi-strip"]'],
-    placement: "bottom",
-    icon: Wallet,
-    accentClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-  },
-  {
-    id: "quick-templates",
-    title: "บันทึกด่วนในคลิกเดียว",
-    description:
-      "สร้างปุ่มลัดสำหรับค่าใช้จ่ายที่เกิดบ่อย เช่น กาแฟเช้า หรือค่ารถไฟฟ้า กดครั้งเดียวบันทึกทันทีพร้อมปุ่ม 'เลิกทำ' เผื่อกดพลาด",
-    selectors: ['[data-tour="quick-templates"]'],
-    placement: "bottom",
-    icon: Zap,
-    accentClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  },
-  {
-    id: "budget-section",
-    title: "โครงสร้างรายจ่าย & งบประมาณรอบนี้",
-    description:
-      "เห็นสัดส่วนรายจ่ายทั้ง 4 กลุ่ม (คงที่, ผันแปร, ออม/ลงทุน, ผ่อนหนี้) พร้อมดูยอด 'ใช้ไปวันนี้' โควตาเฉลี่ยต่อวัน และยอดคงเหลือหรือเกินงบในวันนี้",
-    selectors: ['[data-tour="budget-section"]'],
-    placement: "top",
-    icon: Target,
-    accentClass: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
-  },
-  {
-    id: "accounts-section",
-    title: "บัญชีของฉัน",
-    description:
-      "รวมยอดเงินคงเหลือของทุกบัญชีธนาคารและกระเป๋าเงิน แตะที่การ์ดบัญชีเพื่อแก้ไขชื่อ เปลี่ยนสี/โลโก้ธนาคาร หรือปรับยอดตั้งต้นได้ตลอด",
-    selectors: ['[data-tour="accounts-section"]'],
-    placement: "top",
-    icon: CreditCard,
-    accentClass: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
-  },
-  {
-    id: "transactions-section",
-    title: "ค้นหา กรอง และส่งออกธุรกรรม",
-    description:
-      "ค้นหารายการจากบันทึกช่วยจำ หมวดหมู่ หรือ #แท็ก กรองตามประเภท บัญชี และวันที่ พร้อมสรุปยอดเฉพาะรายการที่กรอง และส่งออกไฟล์ CSV ได้ทันที",
-    selectors: ['[data-tour="transactions-section"]'],
-    placement: "top",
-    icon: Search,
-    accentClass: "bg-rose-500/15 text-rose-600 dark:text-rose-400",
-  },
-  {
-    id: "sidebar-nav",
-    title: "เมนูวิเคราะห์และวางแผนครบวงจร",
-    description:
-      "แถบด้านข้างรวมหน้าวิเคราะห์เชิงลึกไว้ครบ ทั้งผู้ช่วย AI, รายงานส่งออก PDF/Excel, มูลค่าสุทธิ, เงินสำรอง & เกษียณ, ปฏิทินการเงิน, เป้าหมายออม, รายจ่ายประจำ, หนี้สิน และคำนวณภาษี",
-    selectors: ['[data-tour="sidebar-nav"]'],
-    placement: "right",
-    icon: Compass,
-    accentClass: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
-  },
-  {
-    id: "sidebar-tools",
-    title: "แจ้งเตือน LINE & เครื่องมือเสริม",
-    description:
-      "ตั้งค่าแจ้งเตือนสรุปประจำวัน เตือนเมื่อใช้งบเกิน 80% หรือก่อนถึงวันตัดบิล/จ่ายหนี้ผ่าน LINE รวมถึงจัดการประวัติให้ยืม วิดเจ็ต และสำรองข้อมูลออฟไลน์ได้จากแถบนี้",
-    selectors: ['[data-tour="sidebar-tools"]'],
-    placement: "right",
-    icon: Bell,
-    accentClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  },
-  {
-    id: "finish",
-    title: "พร้อมเริ่มต้นใช้งานแล้ว!",
-    description:
-      "แนะนำให้เริ่มจากสร้างบัญชีแรกและตั้งงบประมาณรอบนี้ จากนั้นลองบันทึกรายการได้เลย หากต้องการเปิดดูคู่มือนี้อีกครั้ง สามารถกดเมนู 'แนะนำการใช้งาน' ที่แถบด้านข้างได้ทุกเมื่อครับ",
-    placement: "center",
-    icon: CheckCircle2,
-    accentClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-  },
-];
+const LEGACY_STORAGE_KEY = "kebhom_tutorial_done_v1";
+const SEEN_PAGES_STORAGE_KEY = "kebhom_tutorial_seen_pages_v1";
 
 interface Rect {
   top: number;
   left: number;
   width: number;
   height: number;
+}
+
+function normalizePath(pathname: string): string {
+  return pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
 }
 
 function findVisibleTarget(selectors?: string[]): HTMLElement | null {
@@ -170,12 +34,49 @@ function findVisibleTarget(selectors?: string[]): HTMLElement | null {
   return null;
 }
 
+function readSeenPages(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(SEEN_PAGES_STORAGE_KEY);
+    const parsed: Record<string, boolean> = raw ? JSON.parse(raw) : {};
+    if (localStorage.getItem(LEGACY_STORAGE_KEY) === "1") {
+      parsed["/"] = true;
+    }
+    return parsed;
+  } catch {
+    return {};
+  }
+}
+
+function markPageSeen(route: string) {
+  try {
+    const current = readSeenPages();
+    current[route] = true;
+    localStorage.setItem(SEEN_PAGES_STORAGE_KEY, JSON.stringify(current));
+    if (route === "/") {
+      localStorage.setItem(LEGACY_STORAGE_KEY, "1");
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function resolveStepsForPage(steps: TourStep[]): TourStep[] {
+  return steps.filter((step) => {
+    if (!step.skipIfMissing || !step.selectors?.length) return true;
+    return findVisibleTarget(step.selectors) !== null;
+  });
+}
+
 export function TutorialTour() {
   const pathname = usePathname();
-  const router = useRouter();
+  const routeKey = normalizePath(pathname);
+  const pageConfig = getPageTourConfig(routeKey);
 
   const [mounted, setMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [activeSteps, setActiveSteps] = useState<TourStep[]>([]);
+  const [activePageName, setActivePageName] = useState("");
+  const [activeRoute, setActiveRoute] = useState(routeKey);
   const [stepIndex, setStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<Rect | null>(null);
   const [cardPos, setCardPos] = useState<{ top: number; left: number; centered: boolean }>({
@@ -185,73 +86,68 @@ export function TutorialTour() {
   });
 
   const cardRef = useRef<HTMLDivElement>(null);
-  const pendingLaunchRef = useRef(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const startTour = useCallback(() => {
-    if (pathname !== "/") {
-      pendingLaunchRef.current = true;
-      router.push("/?tour=1");
-      return;
-    }
+  const launchCurrentPageTour = useCallback(() => {
+    const cfg = getPageTourConfig(routeKey);
+    if (!cfg) return;
+    const resolved = resolveStepsForPage(cfg.steps);
+    if (resolved.length === 0) return;
+    setActiveSteps(resolved);
+    setActivePageName(cfg.pageName);
+    setActiveRoute(cfg.route);
     setStepIndex(0);
     setIsOpen(true);
-  }, [pathname, router]);
+  }, [routeKey]);
 
   const finishTour = useCallback(() => {
     setIsOpen(false);
-    try {
-      localStorage.setItem(STORAGE_KEY, "1");
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+    markPageSeen(activeRoute || routeKey);
+  }, [activeRoute, routeKey]);
 
-  // Listen for manual trigger event
+  // Close cleanly if user navigates to another route while a tour is open
   useEffect(() => {
-    const onStart = () => startTour();
+    if (isOpen && activeRoute !== routeKey) {
+      setIsOpen(false);
+    }
+  }, [isOpen, activeRoute, routeKey]);
+
+  // Listen for manual trigger event (from AppSidebar or AppHeader)
+  useEffect(() => {
+    const onStart = () => launchCurrentPageTour();
     window.addEventListener("kebhom:start-tour", onStart);
     return () => window.removeEventListener("kebhom:start-tour", onStart);
-  }, [startTour]);
+  }, [launchCurrentPageTour]);
 
-  // Handle ?tour=1 query param or first-visit auto-start on "/"
+  // Handle ?tour=1 query param or first-visit auto-start per page
   useEffect(() => {
-    if (!mounted || pathname !== "/") return;
+    if (!mounted || !pageConfig) return;
 
     const url = new URL(window.location.href);
     const hasTourParam = url.searchParams.get("tour") === "1";
 
-    if (hasTourParam || pendingLaunchRef.current) {
-      pendingLaunchRef.current = false;
-      if (hasTourParam) {
-        url.searchParams.delete("tour");
-        window.history.replaceState(window.history.state, "", url);
-      }
+    if (hasTourParam) {
+      url.searchParams.delete("tour");
+      window.history.replaceState(window.history.state, "", url);
       const timer = window.setTimeout(() => {
-        setStepIndex(0);
-        setIsOpen(true);
-      }, 350);
+        launchCurrentPageTour();
+      }, 380);
       return () => window.clearTimeout(timer);
     }
 
-    try {
-      const done = localStorage.getItem(STORAGE_KEY);
-      if (!done) {
-        const timer = window.setTimeout(() => {
-          setStepIndex(0);
-          setIsOpen(true);
-        }, 800);
-        return () => window.clearTimeout(timer);
-      }
-    } catch {
-      // ignore storage errors
+    const seen = readSeenPages();
+    if (!seen[pageConfig.route]) {
+      const timer = window.setTimeout(() => {
+        launchCurrentPageTour();
+      }, 750);
+      return () => window.clearTimeout(timer);
     }
-  }, [mounted, pathname]);
+  }, [mounted, pageConfig, launchCurrentPageTour]);
 
-  const currentStep = TOUR_STEPS[stepIndex];
+  const currentStep = activeSteps[stepIndex];
 
   // Scroll target into view & track its bounding rect
   const updateTargetRect = useCallback(() => {
@@ -302,8 +198,8 @@ export function TutorialTour() {
     if (!isOpen) return;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const cardW = cardRef.current?.offsetWidth || Math.min(380, vw - 24);
-    const cardH = cardRef.current?.offsetHeight || 240;
+    const cardW = cardRef.current?.offsetWidth || Math.min(390, vw - 24);
+    const cardH = cardRef.current?.offsetHeight || 250;
     const margin = 12;
     const gap = 14;
 
@@ -381,7 +277,6 @@ export function TutorialTour() {
       }
     }
 
-    // Fallback: clamp cleanly inside viewport
     setCardPos({
       top: clampY(vh - cardH - margin),
       left: clampX((vw - cardW) / 2),
@@ -398,7 +293,7 @@ export function TutorialTour() {
         finishTour();
       } else if (e.key === "ArrowRight" || e.key === "Enter") {
         e.preventDefault();
-        if (stepIndex < TOUR_STEPS.length - 1) {
+        if (stepIndex < activeSteps.length - 1) {
           setStepIndex((i) => i + 1);
         } else {
           finishTour();
@@ -410,21 +305,21 @@ export function TutorialTour() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, stepIndex, finishTour]);
+  }, [isOpen, stepIndex, activeSteps.length, finishTour]);
 
   if (!mounted || !isOpen || !currentStep) return null;
 
   const Icon = currentStep.icon;
   const isFirst = stepIndex === 0;
-  const isLast = stepIndex === TOUR_STEPS.length - 1;
-  const progressPct = ((stepIndex + 1) / TOUR_STEPS.length) * 100;
+  const isLast = stepIndex === activeSteps.length - 1;
+  const progressPct = ((stepIndex + 1) / activeSteps.length) * 100;
 
   return createPortal(
     <div
       className="fixed inset-0 z-[100] pointer-events-auto"
       role="dialog"
       aria-modal="true"
-      aria-label={`คู่มือการใช้งาน: ${currentStep.title}`}
+      aria-label={`คู่มือการใช้งาน ${activePageName}: ${currentStep.title}`}
     >
       {/* Dimmed Backdrop with SVG Spotlight Cutout */}
       <svg
@@ -475,7 +370,7 @@ export function TutorialTour() {
       {/* Interactive Popover Card */}
       <div
         ref={cardRef}
-        className="fixed w-[min(380px,calc(100vw-24px))] rounded-2xl border border-border bg-card text-card-foreground shadow-2xl overflow-hidden transition-all duration-300 ease-out"
+        className="fixed w-[min(390px,calc(100vw-24px))] rounded-2xl border border-border bg-card text-card-foreground shadow-2xl overflow-hidden transition-all duration-300 ease-out"
         style={{
           top: cardPos.top,
           left: cardPos.left,
@@ -500,8 +395,8 @@ export function TutorialTour() {
                 <Icon className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-medium text-muted-foreground tabular-nums">
-                  ขั้นตอน {stepIndex + 1} จาก {TOUR_STEPS.length}
+                <p className="text-[11px] font-medium text-muted-foreground tabular-nums truncate">
+                  คู่มือ: {activePageName} · ขั้นตอน {stepIndex + 1} จาก {activeSteps.length}
                 </p>
                 <h3 className="text-sm sm:text-base font-semibold leading-snug text-foreground">
                   {currentStep.title}
@@ -535,7 +430,7 @@ export function TutorialTour() {
 
           {/* Step Dots */}
           <div className="flex items-center justify-center gap-1 pt-0.5">
-            {TOUR_STEPS.map((s, idx) => (
+            {activeSteps.map((s, idx) => (
               <button
                 key={s.id}
                 type="button"
@@ -598,7 +493,7 @@ export function TutorialTour() {
                 }}
                 className="h-8 px-3.5 text-xs gap-1"
               >
-                {isLast ? "เริ่มใช้งานเลย" : "ถัดไป"}
+                {isLast ? "เข้าใจแล้ว" : "ถัดไป"}
                 {!isLast && <ChevronRight className="w-3.5 h-3.5" />}
               </Button>
             </div>

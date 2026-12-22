@@ -170,7 +170,7 @@ export default function TaxCalculator() {
           subtitle={`ประเมินภาษีเงินได้บุคคลธรรมดา ปีภาษี พ.ศ. ${currentYear + 543}`}
           icon={<Calculator className="w-4 h-4" />}
           actions={
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5" data-tour="tax-source">
               <Tabs value={dataSource} onValueChange={(v) => setDataSource(v as "manual" | "auto")}>
                 <TabsList className="h-9">
                   <TabsTrigger value="manual" className="text-xs px-2.5">
@@ -195,7 +195,7 @@ export default function TaxCalculator() {
         />
 
         {/* KPI Overview Strip */}
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4" data-tour="tax-kpi">
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
@@ -271,6 +271,7 @@ export default function TaxCalculator() {
 
         {/* Filing Status Banner */}
         <Card
+          data-tour="tax-filing-status"
           className={`shadow-none border-l-[3px] ${
             mustFile ? "border-l-amber-500" : "border-l-emerald-500"
           }`}
@@ -314,7 +315,7 @@ export default function TaxCalculator() {
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
           {/* Left: Inputs */}
           <div className="lg:col-span-5 space-y-4">
-            <Card className="shadow-none">
+            <Card className="shadow-none" data-tour="tax-inputs">
               <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border/70">
                 <CardTitle className="text-base font-semibold">ข้อมูลรายได้และค่าลดหย่อน</CardTitle>
                 <CardDescription className="text-xs">
@@ -462,7 +463,7 @@ export default function TaxCalculator() {
           {/* Right: Summary Waterfall & Bracket Table */}
           <div className="lg:col-span-7 space-y-4">
             {/* Calculation Waterfall */}
-            <Card className="shadow-none">
+            <Card className="shadow-none" data-tour="tax-waterfall">
               <CardHeader className="p-4 sm:p-5 pb-3">
                 <CardTitle className="text-base font-semibold">สรุปการคำนวณเงินได้สุทธิ</CardTitle>
                 <CardDescription className="text-xs">
@@ -518,7 +519,7 @@ export default function TaxCalculator() {
             </Card>
 
             {/* Tax Brackets Table */}
-            <Card className="shadow-none overflow-hidden">
+            <Card className="shadow-none overflow-hidden" data-tour="tax-brackets">
               <CardHeader className="p-4 sm:p-5 pb-2">
                 <CardTitle className="text-base font-semibold inline-flex items-center gap-1.5">ตารางคำนวณภาษีแบบขั้นบันได<HelpTip title="ภาษีแบบขั้นบันได" content="ภาษีไทยคิดเป็นช่วงรายได้ (0%–35%) ไม่ได้นำฐานสูงสุดไปคูณรายได้ทั้งหมด โดยเงินได้สุทธิ 150,000 บาทแรกได้รับยกเว้นภาษี" align="start" /></CardTitle>
                 <CardDescription className="text-xs">

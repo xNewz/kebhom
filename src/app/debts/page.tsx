@@ -233,6 +233,7 @@ export default function DebtsPage() {
               }}
               size="sm"
               className="gap-1.5 h-9"
+              data-tour="debts-add"
             >
               <PlusCircle className="w-4 h-4" />
               <span className="hidden sm:inline">เพิ่มหนี้สิน</span>
@@ -242,7 +243,7 @@ export default function DebtsPage() {
         />
 
         {/* KPI Overview Strip */}
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4" data-tour="debts-kpi">
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
@@ -341,7 +342,7 @@ export default function DebtsPage() {
 
         {/* Interactive Debt Payoff Planner (Avalanche vs Snowball) */}
         {!loadingData && activeCount > 0 && (
-          <section>
+          <section data-tour="debts-planner">
             <DebtPayoffPlanner
               debts={enrichedDebts
                 .filter((d) => !d.isPaidOff)
@@ -358,7 +359,7 @@ export default function DebtsPage() {
 
         {/* Filter & Sort Toolbar */}
         {!loadingData && enrichedDebts.length > 0 && (
-          <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5" data-tour="debts-toolbar">
             <Tabs value={filter} onValueChange={(v) => setFilter(v as DebtFilter)}>
               <TabsList className="h-9">
                 <TabsTrigger value="all" className="text-xs px-3">
@@ -391,7 +392,7 @@ export default function DebtsPage() {
         )}
 
         {/* Debt Cards Grid */}
-        <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" data-tour="debts-grid">
           {loadingData ? (
             Array.from({ length: 3 }).map((_, i) => (
               <Skeleton key={i} className="h-56 w-full rounded-xl" />

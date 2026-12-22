@@ -299,6 +299,7 @@ export default function GoalsPage() {
               }}
               size="sm"
               className="gap-1.5 h-9"
+              data-tour="goals-add"
             >
               <PlusCircle className="w-4 h-4" />
               <span className="hidden sm:inline">เพิ่มเป้าหมาย</span>
@@ -308,7 +309,7 @@ export default function GoalsPage() {
         />
 
         {/* KPI Overview Strip */}
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4" data-tour="goals-kpi">
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
@@ -405,7 +406,7 @@ export default function GoalsPage() {
 
         {/* Filter & Sort Toolbar */}
         {!loadingData && enrichedGoals.length > 0 && (
-          <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5" data-tour="goals-toolbar">
             <Tabs value={filter} onValueChange={(v) => setFilter(v as GoalFilter)}>
               <TabsList className="h-9">
                 <TabsTrigger value="all" className="text-xs px-3">
@@ -438,7 +439,7 @@ export default function GoalsPage() {
         )}
 
         {/* Goal Cards Grid */}
-        <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" data-tour="goals-grid">
           {loadingData ? (
             Array.from({ length: 3 }).map((_, i) => (
               <Skeleton key={i} className="h-56 w-full rounded-xl" />

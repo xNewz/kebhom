@@ -393,7 +393,7 @@ export default function PlanningPage() {
           subtitle="วัดความพร้อมเงินสำรองฉุกเฉินจากค่าใช้จ่ายจริง และจำลองการเติบโตของพอร์ตสู่เป้าหมาย FIRE"
           icon={<ShieldCheck className="w-4 h-4" />}
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2" data-tour="planning-actions">
               <Button
                 variant="outline"
                 size="sm"
@@ -418,7 +418,7 @@ export default function PlanningPage() {
         />
 
         {/* 4-Card Executive KPI Strip */}
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4" data-tour="planning-kpi">
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -563,7 +563,7 @@ export default function PlanningPage() {
 
         {/* Section 1: Emergency Fund Gauge */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <Card className="shadow-none xl:col-span-7">
+          <Card className="shadow-none xl:col-span-7" data-tour="planning-emergency">
             <CardHeader className="p-4 sm:p-5 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
               <div>
                 <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
@@ -733,7 +733,7 @@ export default function PlanningPage() {
           </Card>
 
           {/* Right Card: Real Cashflow & Top Expense Drivers */}
-          <Card className="shadow-none xl:col-span-5">
+          <Card className="shadow-none xl:col-span-5" data-tour="planning-real-data">
             <CardHeader className="p-4 sm:p-5 pb-3">
               <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-1.5">
                 ฐานข้อมูลจริงจากบัญชี ({expenseLookbackMonths} เดือนล่าสุด)
@@ -815,7 +815,7 @@ export default function PlanningPage() {
         {/* Section 2: Compound Growth & FIRE Simulator */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           {/* Parameters Control Panel */}
-          <Card className="shadow-none xl:col-span-4">
+          <Card className="shadow-none xl:col-span-4" data-tour="planning-simulator">
             <CardHeader className="p-4 sm:p-5 pb-3">
               <CardTitle className="text-sm sm:text-base font-semibold">
                 ตั้งค่าจำลองดอกเบี้ยทบต้น & FIRE
@@ -1031,7 +1031,7 @@ export default function PlanningPage() {
 
           {/* Growth Chart + Milestones Table */}
           <div className="xl:col-span-8 space-y-4">
-            <Card className="shadow-none">
+            <Card className="shadow-none" data-tour="planning-chart">
               <CardHeader className="p-4 sm:p-5 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 space-y-0">
                 <div>
                   <CardTitle className="text-sm sm:text-base font-semibold">
@@ -1148,7 +1148,7 @@ export default function PlanningPage() {
             </Card>
 
             {/* Milestone Table */}
-            <Card className="shadow-none overflow-hidden">
+            <Card className="shadow-none overflow-hidden" data-tour="planning-milestones">
               <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border">
                 <CardTitle className="text-sm sm:text-base font-semibold">
                   ตารางหมุดหมายการเติบโต (Milestones)
