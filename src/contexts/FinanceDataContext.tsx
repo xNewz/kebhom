@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
+import { collection, doc, onSnapshot, query, waitForPendingWrites, where } from "firebase/firestore";
 import { toast } from "sonner";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
@@ -190,6 +190,37 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
       unsubSettings();
     };
   }, [user]);
+
+  // Firestore snapshots include local edits before the widget API can see them.
+  useEffect(() => {
+    const bridge = window.webkit?.messageHandlers?.kebhom;
+    if (!bridge || !user || !ready.transactions || !ready.accounts || !ready.settings) return;
+    let timer: number | undefined;
+    let revision = 0;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      const current = ++revision;
+      if (!navigator.onLine) return;
+      timer = window.setTimeout(async () => {
+        try {
+          await waitForPendingWrites(db);
+          if (current === revision && navigator.onLine) {
+            bridge.postMessage({ type: "refreshWidgets" });
+          }
+        } catch {
+          // Changing the signed-in user cancels pending waits.
+        }
+      }, 800);
+    };
+    schedule();
+    window.addEventListener("online", schedule);
+    return () => {
+      revision++;
+      window.clearTimeout(timer);
+      window.removeEventListener("online", schedule);
+    };
+  }, [user, ready.transactions, ready.accounts, ready.settings, transactions,
+    accounts, userSettings?.monthlyBudget, userSettings?.paydayDate]);
 
   const value = useMemo<FinanceDataContextValue>(
     () => ({

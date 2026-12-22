@@ -221,24 +221,6 @@ export default function Dashboard() {
 
 
 
-  // Keep native widgets fresh after data changes
-  useEffect(() => {
-    if (!user || loadingTxs || loadingAccs || !window.webkit?.messageHandlers?.kebhom) return;
-    const timer = setTimeout(() => {
-      window.webkit?.messageHandlers?.kebhom?.postMessage({ type: "refreshWidgets" });
-    }, 800);
-    return () => clearTimeout(timer);
-  }, [
-    user,
-    loadingTxs,
-    loadingAccs,
-    transactions.length,
-    accounts.length,
-    userSettings?.monthlyBudget,
-    userSettings?.paydayDate,
-  ]);
-
-
   const [hasSetInitialCycle, setHasSetInitialCycle] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("cycle");
 
