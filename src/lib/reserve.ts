@@ -1,11 +1,17 @@
+import { credited } from "@/lib/payoff";
 import type { Debt, Subscription, Transaction } from "@/types";
 import { allocate } from "@/lib/installments";
-import { billingDate, dateKey, getCurrentCycleRange } from "@/lib/cycle";
+import {
+  billDates,
+  billingDate,
+  dateKey,
+  getCurrentCycleRange,
+} from "@/lib/cycle";
 import { getBangkokDateParts } from "@/lib/bangkokDate";
 
 type Payment = Pick<
   Transaction,
-  "type" | "amount" | "debtId" | "date" | "subscriptionId"
+  "type" | "amount" | "debtId" | "debtInterest" | "date" | "subscriptionId"
 >;
 type Event = {
   date: string;
@@ -49,7 +55,10 @@ export function reservePlan(
     )
       fixedToday += cents(t.amount);
     if (t.type === "expense" && t.debtId)
-      paid.set(t.debtId, (paid.get(t.debtId) ?? 0) + cents(t.amount));
+      paid.set(
+        t.debtId,
+        (paid.get(t.debtId) ?? 0) + cents(credited(t, mandatory.has(t.debtId))),
+      );
     // Ledger balance already includes dated entries. Don't spend future income early.
     if (t.type === "income") {
       const on = key(t.date);
@@ -84,17 +93,7 @@ export function reservePlan(
   }
   for (const s of subscriptions) {
     if (!s.isActive) continue;
-    let on = s.nextBillingDate;
-    const anchor = s.billingDay || Number(on.slice(-2));
-    while (on <= horizon && /^\d{4}-\d{2}-\d{2}$/.test(on)) {
-      add(on, s.name, "bill", s.amount);
-      const [y, m] = on.split("-").map(Number);
-      const next = dateKey(
-        billingDate(y, m - 1 + (s.cycle === "yearly" ? 12 : 1), anchor),
-      );
-      if (next <= on) break;
-      on = next;
-    }
+    for (const on of billDates(s, horizon)) add(on, s.name, "bill", s.amount);
   }
   events.sort((a, b) => a.date.localeCompare(b.date));
   const liquid = cash / 100;

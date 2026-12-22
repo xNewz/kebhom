@@ -1,5 +1,6 @@
 "use client";
 
+import { credited } from "@/lib/payoff";
 import { SpendingPlan } from "@/components/SpendingPlan";
 import { TransactionImage } from "@/components/TransactionImage";
 import { dailyLimit, spending } from "@/lib/money";
@@ -431,7 +432,7 @@ export default function Dashboard() {
 
   const totalOutstandingDebt = debts.reduce((sum, d) => {
     const paidTxs = transactions.filter((t) => t.debtId === d.id && t.type === "expense");
-    const totalPaid = paidTxs.reduce((acc, t) => acc + t.amount, 0);
+    const totalPaid = paidTxs.reduce((acc, t) => acc + credited(t,!!d.installments?.length), 0);
     return sum + Math.max(0, d.remainingAmount - totalPaid);
   }, 0);
 

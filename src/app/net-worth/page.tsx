@@ -1,5 +1,6 @@
 "use client";
 
+import { credited } from "@/lib/payoff";
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
@@ -179,7 +180,7 @@ export default function NetWorthPage() {
     const liabilities = debts.reduce((sum, d) => {
       const paid = transactions
         .filter((t) => t.debtId === d.id && t.type === "expense")
-        .reduce((acc, t) => acc + t.amount, 0);
+        .reduce((acc, t) => acc + credited(t,!!d.installments?.length), 0);
       return sum + Math.max(0, d.remainingAmount - paid);
     }, 0);
 
@@ -227,7 +228,8 @@ export default function NetWorthPage() {
       let debtAtDate = liabilities;
       transactions.forEach((t) => {
         if (t.debtId && t.type === "expense" && new Date(t.date) > cutoff) {
-          debtAtDate += t.amount;
+          const debt = debts.find(d=>d.id===t.debtId);
+          if(debt) debtAtDate += credited(t,!!debt.installments?.length);
         }
       });
 

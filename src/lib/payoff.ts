@@ -1,5 +1,22 @@
 import type { Debt, Transaction } from "@/types";
 
+// Scheduled totals already include the lender's charges. Ordinary debt
+// balances are principal, so only reduce them by the principal paid.
+export function credited(
+  t: Pick<Transaction, "amount" | "debtInterest">,
+  scheduled: boolean,
+) {
+  const interest = scheduled ? 0 : Math.max(0, t.debtInterest ?? 0);
+  return (
+    Math.max(0, Math.round(t.amount * 100) - Math.round(interest * 100)) / 100
+  );
+}
+export function interestValue(raw: string, amount: number) {
+  if (!raw.trim()) return null;
+  const n = Number(raw);
+  return /^(?:\d+|\d*\.\d{1,2})$/.test(raw) && n <= amount ? n : undefined;
+}
+
 export type Strategy = "avalanche" | "snowball";
 export type PayoffDebt = Debt & {
   currentOutstanding: number;
@@ -165,12 +182,18 @@ export function actualHistory(
   from: string,
   toKey: (date: number | string) => string,
 ) {
+  const fixed = new Set(
+    debts.filter((d) => d.installments?.length).map((d) => d.id),
+  );
   const payments = new Map<string, Map<string, number>>();
   for (const t of txs) {
     if (!t.debtId || t.type !== "expense") continue;
     const month = toKey(t.date).slice(0, 7);
     const map = payments.get(t.debtId) ?? new Map<string, number>();
-    map.set(month, (map.get(month) ?? 0) + cents(t.amount));
+    map.set(
+      month,
+      (map.get(month) ?? 0) + cents(credited(t, fixed.has(t.debtId))),
+    );
     payments.set(t.debtId, map);
   }
   const sums = new Map<string, number>();

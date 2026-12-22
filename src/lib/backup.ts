@@ -92,26 +92,33 @@ export const backupSchema = z.object({
     }),
   ),
   transactions: z.array(
-    row.extend({
-      amount,
-      type: z.enum(["income", "expense", "transfer"]),
-      category: text,
-      date,
-      note: text.nullish(),
-      tags: z.array(text).optional(),
-      accountId: id.nullish(),
-      toAccountId: id.nullish(),
-      debtId: id.nullish(),
-      goalId: id.nullish(),
-      subscriptionId: id.optional(),
-      repayDueDate: date.nullish(),
-      isForgiven: z.boolean().optional(),
-      forgivenAt: number.nullish(),
-      slipHash: z
-        .string()
-        .regex(/^[0-9a-f]{64}$/)
-        .optional(),
-    }),
+    row
+      .extend({
+        amount,
+        type: z.enum(["income", "expense", "transfer"]),
+        category: text,
+        date,
+        note: text.nullish(),
+        tags: z.array(text).optional(),
+        accountId: id.nullish(),
+        toAccountId: id.nullish(),
+        debtId: id.nullish(),
+        debtInterest: number.nonnegative().nullish(),
+        goalId: id.nullish(),
+        subscriptionId: id.optional(),
+        repayDueDate: date.nullish(),
+        isForgiven: z.boolean().optional(),
+        forgivenAt: number.nullish(),
+        slipHash: z
+          .string()
+          .regex(/^[0-9a-f]{64}$/)
+          .optional(),
+      })
+      .refine(
+        (t) =>
+          t.debtInterest == null ||
+          (t.type === "expense" && !!t.debtId && t.debtInterest <= t.amount),
+      ),
   ),
 });
 export type Backup = z.infer<typeof backupSchema>;

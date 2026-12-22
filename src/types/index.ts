@@ -46,6 +46,7 @@ export interface Transaction {
   accountId?: string;
   toAccountId?: string;
   debtId?: string;
+  debtInterest?: number | null;
   goalId?: string;
   amount: number;
   type: TransactionType;

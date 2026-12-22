@@ -1,5 +1,6 @@
 "use client";
 
+import { credited } from "@/lib/payoff";
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
@@ -98,7 +99,7 @@ export default function CalendarPage() {
       .map((d) => {
         const paid = transactions
           .filter((t) => t.debtId === d.id && t.type === "expense")
-          .reduce((s, t) => s + t.amount, 0);
+          .reduce((s, t) => s + credited(t,!!d.installments?.length), 0);
         return { ...d, currentOutstanding: Math.max(0, d.remainingAmount - paid) };
       })
       .filter((d) => d.currentOutstanding > 0);

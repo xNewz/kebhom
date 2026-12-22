@@ -1,3 +1,4 @@
+import { interestValue } from "@/lib/payoff";
 import { allocate } from "@/lib/installments";
 import { positiveAmount } from "@/lib/money";
 import React, { useState, useEffect, useMemo } from "react";
@@ -33,6 +34,7 @@ interface Props {
 export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTransaction, accounts, scanMode }) => {
   const { user } = useAuth();
   const [type, setType] = useState<TransactionType>("expense");
+  const [interest,setInterest]=useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [accountId, setAccountId] = useState("");
@@ -98,6 +100,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
       setTagInput("");
       setAccountId(existingTransaction.accountId || "");
       setToAccountId(existingTransaction.toAccountId || "");
+      setInterest(String(existingTransaction.debtInterest??""));
       setDebtId(existingTransaction.debtId || "");
       setGoalId(existingTransaction.goalId || "");
       setRepayDueDate(existingTransaction.repayDueDate || "");
@@ -110,6 +113,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
       setTags([]);
       setTagInput("");
       setToAccountId("");
+      setInterest("");
       setDebtId("");
       setGoalId("");
       setRepayDueDate("");
@@ -214,6 +218,8 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
       return;
     }
     const linkedDebt = type === "expense" && EXPENSE_CATEGORY_GROUPS["เงินผ่อนหนี้"].includes(category) && debtId !== "none" ? debtId || null : null;
+    const debtInterest=linkedDebt?interestValue(interest,checkedAmount):null;
+    if(debtInterest===undefined)return toast.error("ดอกเบี้ยต้องอยู่ระหว่าง 0 กับยอดชำระ");
     const schedule = debts.find(d => d.id === linkedDebt)?.installments;
     const samePayment = existingTransaction?.debtId === linkedDebt && existingTransaction?.type === "expense";
     if (schedule?.length && samePayment && existingTransaction?.amount !== checkedAmount) {
@@ -250,6 +256,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
         note,
         tags: finalTags,
         debtId: linkedDebt,
+        debtInterest,
         goalId: category === "เงินออม" && goalId ? goalId : null,
         repayDueDate: type === "expense" && category === "ให้ยืม" && repayDueDate ? repayDueDate : null,
       };
@@ -476,7 +483,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
           {type === "expense" && EXPENSE_CATEGORY_GROUPS["เงินผ่อนหนี้"].includes(category) && debts.length > 0 && (
             <div className="space-y-2 p-3 bg-primary/5 border border-primary/20 rounded-lg">
               <Label className="text-primary font-medium">ผูกกับหนี้สินก้อนไหน?</Label>
-              <Select value={debtId} onValueChange={setDebtId}>
+              <Select value={debtId} onValueChange={v=>{setInterest("");setDebtId(v)}}>
                 <SelectTrigger className="bg-background">
                   <SelectValue placeholder="เลือกหนี้สิน (ไม่บังคับ)" />
                 </SelectTrigger>
@@ -492,6 +499,9 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                   ))}
                 </SelectContent>
               </Select>
+              {debtId && debtId!=="none" && <label className="block text-sm">ดอกเบี้ยที่รวมในยอดนี้ (ไม่บังคับ)
+                <Input type="number" min="0" max={amount||undefined} step="0.01" value={interest} onChange={e=>setInterest(e.target.value)} placeholder="ไม่ทราบให้เว้นว่าง"/>
+              </label>}
             </div>
           )}
 

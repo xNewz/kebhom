@@ -52,6 +52,9 @@ try {
     assert.rejects(promise, { code: "permission-denied" });
   for (const amount of [0, -1, Infinity, "20", NaN])
     await deny(fs.setDoc(item, { ...data, amount }));
+  for(const debtInterest of [-1,11,"5"])
+    await deny(fs.setDoc(item,{...data,debtId:"demo",debtInterest}));
+  await fs.setDoc(item,{...data,debtId:"demo",debtInterest:1.25});
   await fs.setDoc(item, data);
   await deny(fs.updateDoc(item, { amount: 0 }));
   await deny(fs.updateDoc(item, { userId: "other" }));

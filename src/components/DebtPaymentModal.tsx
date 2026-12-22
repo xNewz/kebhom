@@ -1,3 +1,4 @@
+import { interestValue } from "@/lib/payoff";
 import { positiveAmount } from "@/lib/money";
 import React, { useState, useEffect } from "react";
 import {
@@ -30,6 +31,7 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt, next 
   const { user } = useAuth();
   const { accounts } = useFinanceData();
   const [accountId, setAccountId] = useState("");
+  const [interest,setInterest]=useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
   const [note, setNote] = useState("");
@@ -43,6 +45,7 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt, next 
 
   useEffect(() => {
     if (isOpen) {
+      setInterest("");
       setAmount(next?.due.toFixed(2) ?? "");
       setDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
       setNote("");
@@ -69,6 +72,8 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt, next 
       toast.error("กรอกยอดเงินมากกว่า 0 และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
       return;
     }
+    const debtInterest=interestValue(interest,checkedAmount);
+    if(debtInterest===undefined) return toast.error("ดอกเบี้ยต้องอยู่ระหว่าง 0 กับยอดชำระ");
     saving.current = true;
     setLoading(true);
     try {
@@ -82,6 +87,7 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt, next 
         date,
         note: note || `ชำระหนี้: ${debt.name}`,
         debtId: debt.id,
+        debtInterest,
       };
 
       await addDoc(collection(db, "transactions"), {
@@ -121,6 +127,10 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt, next 
             />
           </div>
 
+          <label className="block space-y-1 text-sm">ดอกเบี้ยที่รวมในยอดนี้ (ไม่บังคับ)
+            <Input type="number" step="0.01" min="0" max={amount || undefined} value={interest} onChange={e=>setInterest(e.target.value)} placeholder="ไม่ทราบให้เว้นว่าง"/>
+            <span className="text-xs text-muted-foreground">{debt?.installments?.length?"ตัดงวดเต็มยอดตามสัญญา":"หักเฉพาะเงินต้นจากหนี้คงเหลือ หากเว้นว่างจะหักเต็มยอดตามเดิม"}</span>
+          </label>
           {accounts.length > 0 ? (
             <div className="space-y-2">
               <Label>จ่ายจากบัญชี</Label>

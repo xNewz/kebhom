@@ -38,3 +38,23 @@ export function dateKey(date: Date) {
     String(date.getDate()).padStart(2, "0"),
   ].join("-");
 }
+
+// Advance from the original billing day even after a short month.
+export function billDates(
+  sub: { nextBillingDate: string; billingDay?: number; cycle: string },
+  through: string,
+) {
+  const dates: string[] = [];
+  let on = sub.nextBillingDate;
+  const anchor = sub.billingDay || Number(on.slice(-2));
+  while (on <= through && /^\d{4}-\d{2}-\d{2}$/.test(on)) {
+    dates.push(on);
+    const [y, m] = on.split("-").map(Number);
+    const next = dateKey(
+      billingDate(y, m - 1 + (sub.cycle === "yearly" ? 12 : 1), anchor),
+    );
+    if (next <= on) break;
+    on = next;
+  }
+  return dates;
+}

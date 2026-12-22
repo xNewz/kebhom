@@ -1,9 +1,11 @@
 "use client";
 
+import { credited } from "@/lib/payoff";
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReserve } from "@/hooks/useReserve";
+import { DebtHealth } from "@/components/DebtHealth";
 import { DebtCalendar } from "@/components/DebtCalendar";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { db } from "@/lib/firebase";
@@ -138,7 +140,8 @@ export default function DebtsPage() {
     const enriched: EnrichedDebt[] = debts.map((debt) => {
       const paidTxs = txsByDebt[debt.id] || [];
       const totalPaid = paidTxs.reduce((sum, t) => sum + Math.round(t.amount * 100), 0) / 100;
-      const currentOutstanding = Math.max(0, Math.round((debt.remainingAmount - totalPaid) * 100) / 100);
+      const principal = paidTxs.reduce((s,t)=>s+Math.round(credited(t,!!debt.installments?.length)*100),0);
+      const currentOutstanding = Math.max(0,Math.round(debt.remainingAmount*100)-principal)/100;
       const progressPercent =
         debt.totalAmount > 0
           ? Math.min(100, Math.max(0, ((debt.totalAmount - currentOutstanding) / debt.totalAmount) * 100))
@@ -351,6 +354,7 @@ export default function DebtsPage() {
         </section>
 
         <DebtCalendar plan={reserve} />
+        {reserve && debts.length>0 && <DebtHealth reserve={reserve}/>}
         {!loadingData && <RequiredPlan debts={enrichedDebts} />}
         {!loadingData && reserve && enrichedDebts.length > 0 && (
           <section data-tour="debts-planner">

@@ -11,6 +11,9 @@ service cloud.firestore {
         let tx = request.resource.data;
         return tx.userId == request.auth.uid && tx.amount is number
           && tx.amount >= 0.01 && tx.amount < 1000000000000
+          && (tx.get('debtInterest', null) == null ||
+              (tx.type == 'expense' && tx.debtId is string && tx.debtInterest is number
+                && tx.debtInterest >= 0 && tx.debtInterest <= tx.amount))
           && tx.createdAt is number && tx.date is string
           && tx.type in ['income', 'expense', 'transfer'];
       }
