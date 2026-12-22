@@ -189,6 +189,7 @@ final class MainViewController: NSViewController, WKNavigationDelegate, WKUIDele
     private var pendingAuthToken: String?
     private var downloadDestinations: [ObjectIdentifier: URL] = [:]
     private var progressObservation: NSKeyValueObservation?
+    weak var widgetManager: DesktopWidgetManager?
 
     override func loadView() {
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 1280, height: 840))
@@ -264,6 +265,15 @@ final class MainViewController: NSViewController, WKNavigationDelegate, WKUIDele
             forMainFrameOnly: true
         )
         config.userContentController.addUserScript(themeScript)
+
+        if WidgetStore.key.isEmpty {
+            let pairScript = WKUserScript(
+                source: "window.__kebhomNeedsPair = true;",
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            )
+            config.userContentController.addUserScript(pairScript)
+        }
 
         webView = WKWebView(frame: view.bounds, configuration: config)
         webView.translatesAutoresizingMaskIntoConstraints = false
@@ -546,6 +556,10 @@ final class MainViewController: NSViewController, WKNavigationDelegate, WKUIDele
     }
 
     func setSite(_ newSite: String) {
+        if site != newSite {
+            WidgetStore.clear(for: site)
+            widgetManager?.clearForSiteChange()
+        }
         DesktopStore.site = newSite
         site = newSite
         setupView.isHidden = true
@@ -713,19 +727,34 @@ final class MainViewController: NSViewController, WKNavigationDelegate, WKUIDele
                     params[k] = v
                 }
             }
+            if let code = params["code"] {
+                widgetManager?.pair(origin: site, code: code)
+            }
             if let token = params["token"] {
                 completeWebAuth(token)
             }
         } else if host == "settings" {
-            openSettingsDialog()
+            widgetManager?.showPopoverFromApp()
         } else if host == "add" || host == "scan" {
-            let js = "if (window.__kebhomOpenAction) { window.__kebhomOpenAction('\(host)'); true; } else { false; }"
-            webView.evaluateJavaScript(js) { [weak self] result, _ in
-                if (result as? Bool) != true, let self, let target = URL(string: self.site + "/?widget=" + host) {
-                    self.webView.load(URLRequest(url: target))
-                }
+            triggerQuickAction(host)
+        }
+    }
+
+    func triggerQuickAction(_ action: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        view.window?.makeKeyAndOrderFront(nil)
+        let js = "if (window.__kebhomOpenAction) { window.__kebhomOpenAction('\(action)'); true; } else { false; }"
+        webView.evaluateJavaScript(js) { [weak self] result, _ in
+            if (result as? Bool) != true, let self, let target = URL(string: self.site + "/?widget=" + action) {
+                self.webView.load(URLRequest(url: target))
             }
         }
+    }
+
+    @objc func triggerWidgetRePair() {
+        let js = "window.__kebhomNeedsPair = true; location.reload();"
+        webView.evaluateJavaScript(js, completionHandler: nil)
+        showToast("กำลังซิงก์สิทธิ์วิดเจ็ตใหม่...")
     }
 
     private func completeWebAuth(_ token: String) {
@@ -775,9 +804,15 @@ final class MainViewController: NSViewController, WKNavigationDelegate, WKUIDele
                     NSWorkspace.shared.open(authURL)
                 }
             }
+        case "pair":
+            if let origin = body["origin"] as? String, let code = body["code"] as? String {
+                widgetManager?.pair(origin: origin, code: code)
+            }
+        case "refreshWidgets":
+            widgetManager?.refresh()
         case "openWidgetSettings":
             DispatchQueue.main.async {
-                self.openSettingsDialog()
+                self.widgetManager?.showPopoverFromApp()
             }
         default:
             break
@@ -949,8 +984,22 @@ final class MainViewController: NSViewController, WKNavigationDelegate, WKUIDele
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     let mainVC = MainViewController()
+    var widgetManager: DesktopWidgetManager!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        widgetManager = DesktopWidgetManager()
+        mainVC.widgetManager = widgetManager
+        widgetManager.onOpenApp = { [weak self] in
+            NSApp.activate(ignoringOtherApps: true)
+            self?.window?.makeKeyAndOrderFront(nil)
+        }
+        widgetManager.onQuickAction = { [weak self] action in
+            self?.mainVC.triggerQuickAction(action)
+        }
+        widgetManager.onStatusToast = { [weak self] msg in
+            self?.mainVC.showToast(msg)
+        }
+
         setupMainMenu()
 
         let window = NSWindow(
@@ -971,6 +1020,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.window = window
         NSApp.activate(ignoringOtherApps: true)
     }
+
+    @objc func toggleDesktopWidgetMenu() { widgetManager.toggleDesktopWidget() }
+    @objc func toggleWidgetPinMenu() { widgetManager.toggleDesktopPin() }
+    @objc func toggleWidgetVisibilityMenu() { widgetManager.toggleVisibility() }
+    @objc func refreshWidgetMenu() { widgetManager.refresh(notify: true) }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
@@ -1065,6 +1119,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewMenu.addItem(fullScreen)
         viewMenuItem.submenu = viewMenu
         mainMenu.addItem(viewMenuItem)
+
+        // Widget Menu
+        let widgetMenuItem = NSMenuItem()
+        let widgetMenu = NSMenu(title: "วิดเจ็ต")
+
+        let toggleDesktopItem = NSMenuItem(title: "แสดง / ซ่อนวิดเจ็ตบนเดสก์ท็อป", action: #selector(AppDelegate.toggleDesktopWidgetMenu), keyEquivalent: "w")
+        toggleDesktopItem.keyEquivalentModifierMask = [.command, .shift]
+        toggleDesktopItem.target = self
+        widgetMenu.addItem(toggleDesktopItem)
+
+        let pinWidgetItem = NSMenuItem(title: "ปักหมุดวิดเจ็ตไว้ด้านบนเสมอ", action: #selector(AppDelegate.toggleWidgetPinMenu), keyEquivalent: "")
+        pinWidgetItem.target = self
+        widgetMenu.addItem(pinWidgetItem)
+
+        let hideAmountItem = NSMenuItem(title: "ซ่อน / แสดงยอดเงินบนวิดเจ็ต", action: #selector(AppDelegate.toggleWidgetVisibilityMenu), keyEquivalent: "")
+        hideAmountItem.target = self
+        widgetMenu.addItem(hideAmountItem)
+        widgetMenu.addItem(.separator())
+
+        let refreshWidgetItem = NSMenuItem(title: "รีเฟรชข้อมูลวิดเจ็ต", action: #selector(AppDelegate.refreshWidgetMenu), keyEquivalent: "")
+        refreshWidgetItem.target = self
+        widgetMenu.addItem(refreshWidgetItem)
+
+        let repairWidgetItem = NSMenuItem(title: "ซิงก์สิทธิ์วิดเจ็ตใหม่", action: #selector(MainViewController.triggerWidgetRePair), keyEquivalent: "")
+        repairWidgetItem.target = mainVC
+        widgetMenu.addItem(repairWidgetItem)
+
+        widgetMenuItem.submenu = widgetMenu
+        mainMenu.addItem(widgetMenuItem)
 
         // Window Menu
         let windowMenuItem = NSMenuItem()

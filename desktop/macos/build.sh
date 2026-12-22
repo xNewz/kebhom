@@ -23,14 +23,16 @@ swiftc \
 "$ICON_GEN_BIN" "$RESOURCES_DIR/AppIcon.icns"
 rm -f "$ICON_GEN_BIN"
 
-echo "3/4 คอมไพล์ไบนารี Swift (WKWebView + AppKit)..."
+echo "3/4 คอมไพล์ไบนารี Swift (WKWebView + AppKit + Widgets)..."
 swiftc \
   -O \
   -o "$MACOS_DIR/Kebhom" \
   "$SCRIPT_DIR/Sources/main.swift" \
+  "$SCRIPT_DIR/Sources/Widget.swift" \
   -framework AppKit \
   -framework QuartzCore \
-  -framework WebKit
+  -framework WebKit \
+  -framework Security
 
 cp "$SCRIPT_DIR/Resources/Info.plist" "$CONTENTS_DIR/Info.plist"
 printf 'APPL????' > "$CONTENTS_DIR/PkgInfo"
