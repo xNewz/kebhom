@@ -18,16 +18,29 @@ export const auth = getAuth(app);
 export let offlineEnabled = false;
 function database() {
   if (typeof window !== "undefined") {
-    try {
-      if (localStorage.getItem("offlineCache") === "enabled") {
-        const instance = initializeFirestore(app, {
-          localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-        });
-        offlineEnabled = true;
-        return instance;
+    const wantsOffline = (() => {
+      try {
+        return localStorage.getItem("offlineCache") === "enabled";
+      } catch {
+        return false;
       }
+    })();
+
+    try {
+      const instance = initializeFirestore(app, {
+        experimentalAutoDetectLongPolling: true,
+        ...(wantsOffline
+          ? { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }
+          : {}),
+      });
+      if (wantsOffline) offlineEnabled = true;
+      return instance;
     } catch {
-      console.warn("Persistent cache unavailable");
+      try {
+        return initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+      } catch {
+        return getFirestore(app);
+      }
     }
   }
   return getFirestore(app);
