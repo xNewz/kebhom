@@ -11,6 +11,10 @@ export interface Account {
 }
 
 export interface Debt {
+  prepayment?: "locked" | "partial" | "full";
+  minimumPayment?: number;
+  closingFeePercent?: number;
+  installments?: import("@/lib/installments").Installment[] | null;
   id: string;
   userId: string;
   name: string;
@@ -167,6 +171,7 @@ export interface PlanningSettings {
 }
 
 export interface UserSettings {
+  payoffBaseline?: {month:string;remaining:number}[];
   id: string;
   monthlyBudget: number;
   paydayDate?: number; // 1-31

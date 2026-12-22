@@ -23,9 +23,10 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   debt?: Debt;
+  next?: {date:string;due:number};
 }
 
-export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt }) => {
+export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt, next }) => {
   const { user } = useAuth();
   const { accounts } = useFinanceData();
   const [accountId, setAccountId] = useState("");
@@ -42,11 +43,11 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt }) => 
 
   useEffect(() => {
     if (isOpen) {
-      setAmount("");
+      setAmount(next?.due.toFixed(2) ?? "");
       setDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
       setNote("");
     }
-  }, [isOpen]);
+  }, [isOpen, next?.due]);
 
   const saving = React.useRef(false);
   const handleSubmit = async (e: React.FormEvent) => {
@@ -60,6 +61,10 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt }) => 
 
     if (saving.current) return;
     const checkedAmount = positiveAmount(amount);
+    if (debt.installments?.length && (!next || checkedAmount !== next.due)) {
+      toast.error("กรุณาตรวจสอบยอดงวดล่าสุด");
+      return;
+    }
     if (checkedAmount === null) {
       toast.error("กรอกยอดเงินมากกว่า 0 และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
       return;
@@ -102,12 +107,14 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt }) => 
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           <div className="space-y-2">
+            {next && <p className="text-sm">ชำระเต็มยอดที่เหลือของงวด {next.date}</p>}
             <Label>จำนวนเงินที่จ่าย (บาท)</Label>
             <Input
               type="number"
               placeholder="0.00"
               step="0.01"
               min="0.01"
+              readOnly={!!debt?.installments?.length}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               required

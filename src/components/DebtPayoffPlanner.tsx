@@ -1,456 +1,516 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useMemo, useState } from "react";
+import { doc, setDoc } from "firebase/firestore";
+import { toast } from "sonner";
+import { Calculator } from "lucide-react";
 import {
   LineChart,
   Line,
+  ResponsiveContainer,
   XAxis,
   YAxis,
-  CartesianGrid,
   Tooltip,
   Legend,
-  ResponsiveContainer,
+  CartesianGrid,
 } from "recharts";
-import { Calculator, Flame, Snowflake, CheckCircle2, AlertTriangle } from "lucide-react";
-import { HelpTip } from "@/components/HelpTip";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { useAuth } from "@/contexts/AuthContext";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
+import { db } from "@/lib/firebase";
+import { parseBangkokDate } from "@/lib/bangkokDate";
+import {
+  actualHistory,
+  monthNumber,
+  monthKey,
+  simulatePayoff,
+  type PayoffDebt,
+  type Strategy,
+} from "@/lib/payoff";
 
-export interface PlannerDebtInput {
-  id: string;
-  name: string;
-  currentOutstanding: number;
-  interestRate?: number;
-  color?: string;
+const baht = (v: number) =>
+  "฿" +
+  v.toLocaleString("th-TH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+const bkk = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok" });
+function key(value: string | number) {
+  const date = parseBangkokDate(value);
+  return Number.isFinite(+date) ? bkk.format(date) : "";
 }
+const month = (value: string) =>
+  new Date(value + "-01").toLocaleDateString("th-TH", {
+    month: "short",
+    year: "2-digit",
+    timeZone: "Asia/Bangkok",
+  });
+const methods = { avalanche: "ดอกเบี้ยสูงก่อน", snowball: "ยอดน้อยก่อน" };
+const valid = (s: string) => /^\d{1,12}(?:\.\d{1,2})?$/.test(s);
+type Point = {
+  month: string;
+  actual?: number;
+  original?: number;
+  baseline?: number;
+  projected?: number;
+};
 
-interface SimulationResult {
-  months: number;
-  totalInterest: number;
-  payoffOrder: { id: string; name: string; paidOffMonth: number; rate: number }[];
-  timeline: { month: number; remaining: number }[];
-  unpayable: boolean;
-}
-
-function formatBaht(value: number): string {
-  return `฿${Math.max(0, Math.round(value)).toLocaleString("th-TH")}`;
-}
-
-function formatMonths(months: number): string {
-  if (months <= 0) return "0 เดือน";
-  const y = Math.floor(months / 12);
-  const m = months % 12;
-  if (y === 0) return `${m} เดือน`;
-  if (m === 0) return `${y} ปี`;
-  return `${y} ปี ${m} เดือน`;
-}
-
-function simulatePayoff(
-  debts: PlannerDebtInput[],
-  monthlyBudget: number,
-  strategy: "avalanche" | "snowball"
-): SimulationResult {
-  const MAX_MONTHS = 360;
-  const items = debts
-    .filter((d) => d.currentOutstanding > 0)
-    .map((d) => ({
-      id: d.id,
-      name: d.name,
-      balance: d.currentOutstanding,
-      rate: (d.interestRate || 0) / 100 / 12,
-      annualRate: d.interestRate || 0,
-      paidOffMonth: 0,
-    }));
-
-  if (items.length === 0 || monthlyBudget <= 0) {
-    return { months: 0, totalInterest: 0, payoffOrder: [], timeline: [], unpayable: true };
-  }
-
-  // Check if monthly budget covers first-month total interest
-  const firstMonthInterest = items.reduce((s, d) => s + d.balance * d.rate, 0);
-  if (monthlyBudget <= firstMonthInterest + 1) {
-    return { months: MAX_MONTHS, totalInterest: 0, payoffOrder: [], timeline: [], unpayable: true };
-  }
-
-  let totalInterest = 0;
-  const timeline: { month: number; remaining: number }[] = [
-    { month: 0, remaining: Math.round(items.reduce((s, d) => s + d.balance, 0)) },
-  ];
-
-  let month = 0;
-  while (month < MAX_MONTHS && items.some((d) => d.balance > 0.01)) {
-    month++;
-
-    // Accrue monthly interest
-    items.forEach((d) => {
-      if (d.balance > 0) {
-        const interest = d.balance * d.rate;
-        d.balance += interest;
-        totalInterest += interest;
-      }
-    });
-
-    // Pay minimum interest on all active debts first to avoid negative amortization, then focus extra budget
-    let remainingBudget = monthlyBudget;
-
-    // Sort active debts by strategy
-    const active = items.filter((d) => d.balance > 0.01);
-    active.sort((a, b) => {
-      if (strategy === "avalanche") {
-        if (b.annualRate !== a.annualRate) return b.annualRate - a.annualRate;
-        return a.balance - b.balance;
-      }
-      if (a.balance !== b.balance) return a.balance - b.balance;
-      return b.annualRate - a.annualRate;
-    });
-
-    // Allocate payment according to priority
-    for (const d of active) {
-      if (remainingBudget <= 0) break;
-      const pay = Math.min(d.balance, remainingBudget);
-      d.balance -= pay;
-      remainingBudget -= pay;
-      if (d.balance <= 0.01) {
-        d.balance = 0;
-        if (d.paidOffMonth === 0) d.paidOffMonth = month;
-      }
-    }
-
-    const totalRem = Math.round(items.reduce((s, d) => s + d.balance, 0));
-    timeline.push({ month, remaining: totalRem });
-  }
-
-  const payoffOrder = items
-    .filter((d) => d.paidOffMonth > 0)
-    .sort((a, b) => a.paidOffMonth - b.paidOffMonth)
-    .map((d) => ({
-      id: d.id,
-      name: d.name,
-      paidOffMonth: d.paidOffMonth,
-      rate: d.annualRate,
-    }));
-
-  return {
-    months: month,
-    totalInterest: Math.round(totalInterest),
-    payoffOrder,
-    timeline,
-    unpayable: items.some((d) => d.balance > 0.01),
-  };
-}
-
-export function DebtPayoffPlanner({ debts }: { debts: PlannerDebtInput[] }) {
-  const totalOutstanding = useMemo(
-    () => debts.reduce((s, d) => s + d.currentOutstanding, 0),
-    [debts]
+export function DebtPayoffPlanner({
+  debts,
+  today,
+}: {
+  debts: PayoffDebt[];
+  today: string;
+}) {
+  const { user } = useAuth();
+  const { transactions, userSettings } = useFinanceData();
+  const saved = userSettings?.payoffBaseline;
+  const flexible = debts.filter(
+    (d) => !d.plan.length && d.currentOutstanding > 0,
   );
-
-  const minRecommendedBudget = useMemo(() => {
-    const monthlyInterest = debts.reduce(
-      (s, d) => s + (d.currentOutstanding * (d.interestRate || 0)) / 100 / 12,
-      0
+  const canPay = debts.some(
+    (d) =>
+      d.currentOutstanding > 0 &&
+      (d.prepayment ?? (d.plan.length ? "locked" : "partial")) !== "locked",
+  );
+  const minimum = flexible.reduce(
+    (n, d) =>
+      n +
+      Math.min(
+        d.currentOutstanding +
+          (d.currentOutstanding * (d.interestRate || 0)) / 1200,
+        Math.max(
+          d.minimumPayment || 0,
+          (d.currentOutstanding * (d.interestRate || 0)) / 1200,
+        ),
+      ),
+    0,
+  );
+  const suggested =
+    Math.ceil(
+      Math.max(
+        minimum * 1.2,
+        flexible.reduce((n, d) => n + d.currentOutstanding, 0) / 24,
+        1000,
+      ) / 500,
+    ) * 500;
+  const [input, setInput] = useState<string | null>(null);
+  const [extra, setExtra] = useState("1000");
+  const [strategy, setStrategy] = useState<Strategy>("avalanche");
+  const [saving, setSaving] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const normal = flexible.length ? (input ?? String(suggested)) : "0";
+  const addition = canPay ? extra : "0";
+  const validInput = valid(normal) && valid(addition);
+  const start = today.slice(0, 7);
+  const cases = useMemo(() => {
+    const amounts = canPay
+      ? Array.from(
+          new Set([0, 500, 1000, 2000, valid(addition) ? Number(addition) : 0]),
+        ).sort((a, b) => a - b)
+      : [0];
+    return amounts.map((amount) => ({
+      amount,
+      ...simulatePayoff(
+        debts,
+        valid(normal) ? Number(normal) : 0,
+        amount,
+        strategy,
+        start,
+      ),
+    }));
+  }, [debts, normal, addition, strategy, start, canPay]);
+  const base = cases[0];
+  const chosen = cases.find((c) => c.amount === Number(addition)) ?? base;
+  const other = useMemo(
+    () =>
+      simulatePayoff(
+        debts,
+        valid(normal) ? Number(normal) : 0,
+        chosen.amount,
+        strategy === "avalanche" ? "snowball" : "avalanche",
+        start,
+      ),
+    [debts, normal, chosen.amount, strategy, start],
+  );
+  const chart = useMemo(() => {
+    const points = new Map<string, Point>();
+    const point = (m: string) => {
+      if (!points.has(m)) points.set(m, { month: m });
+      return points.get(m)!;
+    };
+    const from = monthKey(
+      Math.min(
+        monthNumber(start) - 11,
+        monthNumber(saved?.[0]?.month ?? start),
+      ),
     );
-    const rough = Math.max(monthlyInterest * 1.5, totalOutstanding / 24, 1000);
-    return Math.ceil(rough / 500) * 500;
-  }, [debts, totalOutstanding]);
-
-  const [budgetInput, setBudgetInput] = useState<string>(() => minRecommendedBudget.toString());
-  const [selectedStrategy, setSelectedStrategy] = useState<"avalanche" | "snowball">("avalanche");
-
-  useEffect(() => {
-    if (!budgetInput || parseFloat(budgetInput) <= 0) {
-      setBudgetInput(minRecommendedBudget.toString());
+    for (const r of actualHistory(debts, transactions, today, from, key))
+      point(r.month).actual = r.actual;
+    for (const r of saved ?? []) point(r.month).original = r.remaining;
+    if (validInput) {
+      for (const r of base.timeline) point(r.month).baseline = r.remaining;
+      for (const r of chosen.timeline) point(r.month).projected = r.remaining;
+      if (chosen.end && base.end && chosen.end < base.end) {
+        for (const r of base.timeline)
+          if (r.month > chosen.end) point(r.month).projected = 0;
+      }
     }
-  }, [minRecommendedBudget, budgetInput]);
-
-  const monthlyBudget = Math.max(0, parseFloat(budgetInput) || 0);
-
-  const avalanche = useMemo(
-    () => simulatePayoff(debts, monthlyBudget, "avalanche"),
-    [debts, monthlyBudget]
-  );
-  const snowball = useMemo(
-    () => simulatePayoff(debts, monthlyBudget, "snowball"),
-    [debts, monthlyBudget]
-  );
-
-  const chartData = useMemo(() => {
-    if (avalanche.unpayable && snowball.unpayable) return [];
-    const maxLen = Math.max(avalanche.timeline.length, snowball.timeline.length);
-    const step = maxLen > 36 ? Math.ceil(maxLen / 24) : 1;
-    const rows: { month: string; avalanche: number; snowball: number }[] = [];
-
-    for (let i = 0; i < maxLen; i += step) {
-      rows.push({
-        month: `ด.${i}`,
-        avalanche: avalanche.timeline[i]?.remaining ?? 0,
-        snowball: snowball.timeline[i]?.remaining ?? 0,
-      });
+    return Array.from(points.values()).sort((a, b) =>
+      a.month.localeCompare(b.month),
+    );
+  }, [debts, transactions, today, start, saved, base, chosen, validInput]);
+  const tracked = chart
+    .filter(
+      (p) =>
+        p.actual !== undefined && p.original !== undefined && p.month < start,
+    )
+    .at(-1);
+  const gap = tracked
+    ? Math.round((tracked.actual! - tracked.original!) * 100) / 100
+    : 0;
+  const active = debts.some((d) => d.currentOutstanding > 0);
+  async function save() {
+    if (!user || saving || chosen.problem || !validInput || !active) return;
+    if (saved?.length && !confirm) {
+      setConfirm(true);
+      return;
     }
-    const lastIdx = maxLen - 1;
-    if (lastIdx > 0 && rows[rows.length - 1]?.month !== `ด.${lastIdx}`) {
-      rows.push({
-        month: `ด.${lastIdx}`,
-        avalanche: avalanche.timeline[lastIdx]?.remaining ?? 0,
-        snowball: snowball.timeline[lastIdx]?.remaining ?? 0,
-      });
+    setSaving(true);
+    try {
+      await setDoc(
+        doc(db, "settings", user.uid),
+        {
+          payoffBaseline: chosen.timeline.map(({ month, remaining }) => ({
+            month,
+            remaining,
+          })),
+        },
+        { merge: true },
+      );
+      toast.success("บันทึกเป้าหมายยอดคงเหลือรายเดือนแล้ว");
+      setConfirm(false);
+    } catch {
+      toast.error("บันทึกแผนไม่สำเร็จ");
+    } finally {
+      setSaving(false);
     }
-    return rows;
-  }, [avalanche, snowball]);
-
-  const interestSavedByAvalanche = Math.max(0, snowball.totalInterest - avalanche.totalInterest);
-  const activePlan = selectedStrategy === "avalanche" ? avalanche : snowball;
-
-  if (debts.length === 0) return null;
-
+  }
   return (
-    <Card className="shadow-none">
-      <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border flex flex-col lg:flex-row lg:items-center justify-between gap-3 space-y-0">
-        <div className="flex items-center gap-2">
-          <Calculator className="w-4 h-4 text-primary shrink-0" />
-          <div>
-            <CardTitle className="text-sm sm:text-base font-semibold">
-              <span className="inline-flex items-center gap-1.5">วางแผนปลดหนี้ (Avalanche vs. Snowball)<HelpTip title="Avalanche vs. Snowball" content="Avalanche โปะหนี้ดอกเบี้ยสูงสุดก่อน (ประหยัดดอกเบี้ยมากที่สุด) ส่วน Snowball โปะหนี้ยอดเล็กสุดก่อน (ปิดก้อนได้เร็ว สร้างกำลังใจ)" align="start" /></span>
-            </CardTitle>
-            <CardDescription className="text-xs">
-              จำลองระยะเวลาปลดหนี้และเปรียบเทียบดอกเบี้ยรวมตามงบผ่อนชำระต่อเดือนของคุณ
-            </CardDescription>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <Label className="text-xs text-muted-foreground whitespace-nowrap inline-flex items-center gap-1">งบจ่ายหนี้/เดือน<HelpTip title="งบจ่ายหนี้ต่อเดือน" content="ยอดเงินรวมทั้งหมดที่คุณพร้อมจ่ายหนี้ต่อเดือน (ต้องไม่น้อยกว่ายอดผ่อนขั้นต่ำรวม) ส่วนที่เกินขั้นต่ำจะถูกนำไปโปะตามกลยุทธ์ที่เลือก" align="end" /></Label>
-            <div className="relative w-32">
-              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                ฿
-              </span>
-              <Input
-                type="number"
-                min="100"
-                step="500"
-                value={budgetInput}
-                onChange={(e) => setBudgetInput(e.target.value)}
-                className="h-8 pl-6 text-xs font-semibold tabular-nums text-right"
-              />
-            </div>
-          </div>
-          {[1000, 3000, 5000].map((inc) => (
-            <Button
-              key={inc}
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setBudgetInput((monthlyBudget + inc).toString())}
-              className="h-8 px-2 text-[11px] tabular-nums"
-            >
-              +฿{(inc / 1000).toFixed(0)}k
-            </Button>
-          ))}
-        </div>
-      </CardHeader>
-
-      <CardContent className="p-4 sm:p-5 space-y-5">
-        {avalanche.unpayable ? (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <div>
-              งบจ่ายหนี้ <strong>{formatBaht(monthlyBudget)}/เดือน</strong> ยังไม่เพียงพอครอบคลุมดอกเบี้ยและตัดเงินต้น
-              ลองเพิ่มงบเป็นประมาณ <strong>{formatBaht(minRecommendedBudget)}/เดือน</strong> ขึ้นไปเพื่อดูแผนปลดหนี้
-            </div>
-          </div>
-        ) : (
-          <>
-            {/* Side-by-side strategy cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setSelectedStrategy("avalanche")}
-                className={`text-left rounded-xl border p-4 space-y-2 transition-colors ${
-                  selectedStrategy === "avalanche"
-                    ? "border-primary bg-primary/5"
-                    : "border-border bg-muted/20 hover:border-primary/40"
-                }`}
+    <Card className="space-y-5 p-4 sm:p-5 shadow-none min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <Calculator className="size-4 text-primary" />
+          จำลองแผนปลดหนี้
+        </h2>
+        {active && canPay && (
+          <div className="flex gap-1 rounded-lg bg-muted p-1">
+            {(["avalanche", "snowball"] as const).map((k) => (
+              <Button
+                key={k}
+                variant={strategy === k ? "default" : "ghost"}
+                size="sm"
+                className="text-xs"
+                aria-pressed={strategy === k}
+                onClick={() => setStrategy(k)}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold flex items-center gap-1.5">
-                    <Flame className="w-4 h-4 text-rose-500" />
-                    Avalanche (โปะดอกเบี้ยสูงสุดก่อน)
-                  </span>
-                  {interestSavedByAvalanche > 0 && (
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+                {methods[k]}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+      {active && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {!!flexible.length && (
+              <label className="text-sm">
+                งบปกติสำหรับหนี้แบบเดิมต่อเดือน (บาท)
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={normal}
+                  onChange={(e) => setInput(e.target.value)}
+                  className="mt-1"
+                />
+              </label>
+            )}
+            {canPay ? (
+              <label className="text-sm">
+                โปะเพิ่มต่อเดือน (บาท)
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={addition}
+                  onChange={(e) => setExtra(e.target.value)}
+                  className="mt-1"
+                />
+              </label>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                หนี้ที่เหลือจ่ายตามงวดเท่านั้น หากสัญญาอนุญาตให้โปะได้ ให้แก้ไขเงื่อนไขในหนี้ก้อนนั้น
+              </p>
+            )}
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            เริ่มจำลองเดือนนี้ด้วยยอดคงเหลือปัจจุบัน กรอกงบที่ยังจ่ายได้หลังกันงวดบังคับ
+            งวดบังคับจะบวกแยกตามเดือน ส่วนยอดค้างรวมในเดือนแรก
+          </p>
+          {!validInput ? (
+            <p role="alert" className="text-sm text-destructive">
+              กรอกยอดตั้งแต่ 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง
+            </p>
+          ) : (
+            <>
+              {canPay && (
+                <div className="rounded-xl border overflow-hidden text-xs sm:text-sm tabular-nums">
+                  <div className="grid grid-cols-3 bg-muted p-3 font-medium">
+                    <span>โปะต่อเดือน</span>
+                    <span className="text-center">ปิดหนี้</span>
+                    <span className="text-right">ประหยัดสุทธิ</span>
+                  </div>
+                  {cases.map((c) => (
+                    <button
+                      type="button"
+                      aria-pressed={chosen === c}
+                      key={c.amount}
+                      onClick={() => setExtra(String(c.amount))}
+                      className={
+                        "grid grid-cols-3 w-full items-center text-left border-t p-3 " +
+                        (chosen === c
+                          ? "bg-primary/10 font-semibold"
+                          : "hover:bg-muted/60")
+                      }
                     >
-                      ประหยัดกว่า {formatBaht(interestSavedByAvalanche)}
-                    </Badge>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
-                  <div>
-                    <p className="text-muted-foreground">ระยะเวลาปลดหนี้</p>
-                    <p className="text-base font-bold tabular-nums">{formatMonths(avalanche.months)}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">ดอกเบี้ยรวม</p>
-                    <p className="text-base font-bold tabular-nums text-rose-600 dark:text-rose-400">
-                      {formatBaht(avalanche.totalInterest)}
-                    </p>
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedStrategy("snowball")}
-                className={`text-left rounded-xl border p-4 space-y-2 transition-colors ${
-                  selectedStrategy === "snowball"
-                    ? "border-primary bg-primary/5"
-                    : "border-border bg-muted/20 hover:border-primary/40"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold flex items-center gap-1.5">
-                    <Snowflake className="w-4 h-4 text-sky-500" />
-                    Snowball (ปิดก้อนเล็กสุดก่อน)
-                  </span>
-                  <Badge variant="secondary" className="text-[10px] font-normal">
-                    เห็นผลไว มีกำลังใจ
-                  </Badge>
-                </div>
-                <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
-                  <div>
-                    <p className="text-muted-foreground">ระยะเวลาปลดหนี้</p>
-                    <p className="text-base font-bold tabular-nums">{formatMonths(snowball.months)}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">ดอกเบี้ยรวม</p>
-                    <p className="text-base font-bold tabular-nums text-rose-600 dark:text-rose-400">
-                      {formatBaht(snowball.totalInterest)}
-                    </p>
-                  </div>
-                </div>
-              </button>
-            </div>
-
-            {/* Chart + Payoff Order */}
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-              <div className="xl:col-span-7 space-y-2">
-                <p className="text-xs font-semibold text-muted-foreground">
-                  เส้นทางยอดหนี้คงเหลือรายเดือน
-                </p>
-                <div className="h-[220px] w-full">
-                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                    <LineChart data={chartData} margin={{ top: 8, right: 10, left: -12, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                      <XAxis
-                        dataKey="month"
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
-                      />
-                      <YAxis
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
-                        tickFormatter={(v) =>
-                          v >= 1_000_000
-                            ? `฿${(v / 1_000_000).toFixed(1)}M`
-                            : v >= 1_000
-                              ? `฿${Math.round(v / 1_000)}k`
-                              : `฿${v}`
-                        }
-                      />
-                      <Tooltip
-                        formatter={(val: any, name: any) => [
-                          formatBaht(Number(val)),
-                          name === "avalanche" ? "Avalanche" : "Snowball",
-                        ]}
-                        contentStyle={{
-                          backgroundColor: "hsl(var(--card))",
-                          color: "hsl(var(--foreground))",
-                          borderRadius: "10px",
-                          border: "1px solid hsl(var(--border))",
-                          fontSize: "12px",
-                        }}
-                      />
-                      <Legend
-                        formatter={(v) => (v === "avalanche" ? "Avalanche" : "Snowball")}
-                        wrapperStyle={{ fontSize: "11px" }}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="avalanche"
-                        stroke="#10b981"
-                        strokeWidth={2}
-                        dot={false}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="snowball"
-                        stroke="#3b82f6"
-                        strokeWidth={2}
-                        strokeDasharray="4 4"
-                        dot={false}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              <div className="xl:col-span-5 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-muted-foreground">
-                    ลำดับการปิดหนี้ ({selectedStrategy === "avalanche" ? "Avalanche" : "Snowball"})
-                  </p>
-                  <Tabs
-                    value={selectedStrategy}
-                    onValueChange={(v) => setSelectedStrategy(v as "avalanche" | "snowball")}
-                  >
-                    <TabsList className="h-7">
-                      <TabsTrigger value="avalanche" className="text-[11px] h-5 px-2">
-                        Avalanche
-                      </TabsTrigger>
-                      <TabsTrigger value="snowball" className="text-[11px] h-5 px-2">
-                        Snowball
-                      </TabsTrigger>
-                    </TabsList>
-                  </Tabs>
-                </div>
-
-                <div className="space-y-1.5 max-h-[210px] overflow-y-auto pr-1">
-                  {activePlan.payoffOrder.map((step, idx) => (
-                    <div
-                      key={step.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-xs"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-5 h-5 rounded-full bg-primary/15 text-primary font-bold flex items-center justify-center text-[11px] shrink-0">
-                          {idx + 1}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="font-medium truncate">{step.name}</p>
-                          <p className="text-[10px] text-muted-foreground">
-                            ดอกเบี้ย {step.rate > 0 ? `${step.rate}%/ปี` : "0%"}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 shrink-0">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        เดือนที่ {step.paidOffMonth}
+                      <span>{c.amount ? "+" + baht(c.amount) : "ไม่โปะ"}</span>
+                      <span className="text-center">
+                        {c.end ? month(c.end) : "—"}
                       </span>
-                    </div>
+                      <span className="text-right">
+                        {base.problem || c.problem || !c.amount
+                          ? "—"
+                          : baht(base.cost - c.cost)}
+                      </span>
+                    </button>
                   ))}
                 </div>
-              </div>
+              )}
+              {chosen.problem ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {chosen.problem}
+                </p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    {[
+                      ["คาดว่าปิดหนี้", month(chosen.end!)],
+                      [
+                        "เร็วขึ้น",
+                        base.problem
+                          ? "—"
+                          : base.months - chosen.months + " เดือน",
+                      ],
+                      [
+                        "ดอกเบี้ยหนี้แบบเดิม",
+                        flexible.length ? baht(chosen.interest) : "—",
+                      ],
+                      ["ค่าปรับปิดยอด", baht(chosen.fees)],
+                    ].map(([name, value]) => (
+                      <div key={name} className="rounded-lg bg-muted/60 p-3">
+                        <div className="text-muted-foreground">{name}</div>
+                        <strong className="block text-base break-words mt-1">
+                          {value}
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                  {canPay && !other.problem && (
+                    <p className="text-xs text-muted-foreground">
+                      เทียบที่ยอดโปะเท่ากัน · {methods[strategy]} {chosen.months}{" "}
+                      เดือน ต้นทุน {baht(chosen.cost)} ·{" "}
+                      {
+                        methods[
+                          strategy === "avalanche" ? "snowball" : "avalanche"
+                        ]
+                      }{" "}
+                      {other.months} เดือน ต้นทุน {baht(other.cost)}
+                    </p>
+                  )}
+                  <details className="rounded-lg border p-3 text-sm">
+                    <summary className="cursor-pointer">
+                      แผนจ่ายรายเดือน · {chosen.months} เดือน
+                    </summary>
+                    <div className="divide-y max-h-72 overflow-auto">
+                      {chosen.timeline.map((r) => (
+                        <div key={r.month} className="py-2">
+                          <div className="flex justify-between">
+                            <strong>{month(r.month)}</strong>
+                            <strong>{baht(r.payment)}</strong>
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            งวดบังคับ {baht(r.scheduled)} · คงเหลือ{" "}
+                            {baht(r.remaining)}
+                            {r.saved > 0 && " · สะสมรอปิดยอด " + baht(r.saved)}
+                          </div>
+                          {r.payments.map((d) => (
+                            <div
+                              key={d.id}
+                              className="flex justify-between gap-2 pt-1 text-xs"
+                            >
+                              <span className="truncate">{d.name}</span>
+                              <span>{baht(d.amount)}</span>
+                            </div>
+                          ))}
+                          {chosen.order
+                            .filter((d) => d.month === r.month)
+                            .map((d) => (
+                              <p
+                                className="text-xs text-emerald-600"
+                                key={d.id}
+                              >
+                                ปิด {d.name}
+                              </p>
+                            ))}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                </>
+              )}
+            </>
+          )}
+          <details className="text-xs text-muted-foreground leading-relaxed">
+            <summary className="cursor-pointer">วิธีคำนวณและข้อจำกัด</summary>
+            คิดดอกเบี้ยหนี้แบบเดิมจากยอดคงเหลือ × อัตราต่อปี ÷ 12 กันขั้นต่ำหรือดอกเบี้ยที่สูงกว่าก่อน
+            หนี้รายงวดใช้ยอดตามสัญญาโดยไม่สมมติส่วนลดดอกเบี้ย
+            การปิดเต็มยอดสะสมเงินไว้จนพอรวมค่าปรับ
+            ประหยัดสุทธิเทียบดอกเบี้ยและค่าปรับกับกรณีไม่โปะ ผลจำลองไม่เปลี่ยนยอดเรียกเก็บจริง
+          </details>
+        </>
+      )}
+      <div className="border-t pt-4 space-y-3">
+        <div className="flex flex-wrap gap-2 justify-between items-center">
+          <h3 className="font-semibold">เส้นทางปลดหนี้</h3>
+          {active && (
+            <div className="flex gap-2">
+              {confirm && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfirm(false)}
+                >
+                  ยกเลิก
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={saving || !validInput || !!chosen.problem}
+                onClick={save}
+              >
+                {confirm
+                  ? "ยืนยันแทนแผนเดิม"
+                  : saved?.length
+                    ? "บันทึกแผนใหม่"
+                    : "บันทึกแผนไว้เทียบ"}
+              </Button>
             </div>
-          </>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          ยอดคงเหลือปลายเดือนจากธุรกรรมที่ผูกกับหนี้ โดยเดือนนี้แสดงยอดจริงล่าสุดเทียบเป้าสิ้นเดือน
+        </p>
+        {tracked && (
+          <p className="text-sm">
+            {month(tracked.month)} ·{" "}
+            {gap === 0
+              ? "ตรงตามแผน"
+              : (gap < 0 ? "หนี้ต่ำกว่าเป้า " : "หนี้สูงกว่าเป้า ") + baht(Math.abs(gap))}
+          </p>
         )}
-      </CardContent>
+        <div className="h-72 w-full min-w-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={chart} margin={{ left: 0, right: 14, top: 10 }}>
+              <CartesianGrid
+                vertical={false}
+                strokeDasharray="3 4"
+                opacity={0.35}
+              />
+              <XAxis
+                dataKey="month"
+                tickFormatter={month}
+                minTickGap={28}
+                fontSize={11}
+                tickLine={false}
+              />
+              <YAxis
+                width={55}
+                domain={[0, "auto"]}
+                tickFormatter={(v) =>
+                  Number(v).toLocaleString("en", { notation: "compact" })
+                }
+                fontSize={11}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip
+                labelFormatter={(v) => month(String(v))}
+                formatter={(v) => baht(Number(v))}
+                contentStyle={{
+                  background: "hsl(var(--card))",
+                  borderRadius: 12,
+                  fontSize: 12,
+                }}
+              />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
+              {active && validInput && chosen.amount > 0 && (
+                <Line
+                  dataKey="baseline"
+                  name="ไม่โปะ"
+                  stroke="#94a3b8"
+                  dot={false}
+                  strokeDasharray="5 5"
+                  isAnimationActive={false}
+                />
+              )}
+              {active && validInput && (
+                <Line
+                  dataKey="projected"
+                  name="แผนจำลอง"
+                  stroke="#10b981"
+                  strokeWidth={3}
+                  dot={chosen.months <= 12}
+                  connectNulls
+                  isAnimationActive={false}
+                />
+              )}
+              {!!saved?.length && (
+                <Line
+                  dataKey="original"
+                  name="แผนที่บันทึก"
+                  stroke="#e69b25"
+                  strokeWidth={2}
+                  strokeDasharray="4 4"
+                  dot={saved.length === 1}
+                  isAnimationActive={false}
+                />
+              )}
+              <Line
+                dataKey="actual"
+                name="ยอดจริง"
+                stroke="#4285f4"
+                strokeWidth={3}
+                dot={{ r: 3 }}
+                isAnimationActive={false}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
     </Card>
   );
 }

@@ -1,3 +1,4 @@
+import { reserveModule } from "./reserve-helper.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,7 +10,7 @@ const require = createRequire(import.meta.url);
 const owner = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8")
   .match(/request.auth.uid == '([^']+)'/)[1];
 
-function fixture(overrides = {}, { settings = { monthlyBudget: 3000, paydayDate: 1 }, txDocs = [] } = {}) {
+function fixture(overrides = {}, { debts=[], subscriptions=[], payments=[], settings = { monthlyBudget: 3000, paydayDate: 1 }, txDocs = [] } = {}) {
   let record;
   const state = {
     get: () => ({ data: () => record }),
@@ -18,6 +19,10 @@ function fixture(overrides = {}, { settings = { monthlyBudget: 3000, paydayDate:
   };
   const query = (label, filters = []) => ({
     where(field, op, value) {
+      if (field === "debtId") {
+        assert.equal(op,"in");
+        return { select:()=>({ get:()=>({docs:payments.filter(t=>value.includes(t.debtId)).map(t=>({data:()=>t}))}) }) };
+      }
       if (field === "date") {
         assert.ok([">=", "<"].includes(op));
         assert.match(value, /^\d{4}-\d{2}-\d{2}$/);
@@ -27,6 +32,7 @@ function fixture(overrides = {}, { settings = { monthlyBudget: 3000, paydayDate:
       if (field === "userId") assert.equal(value, owner);
       return query(field === "type" ? value : label);
     },
+    get:()=>({docs:(label==="debts"?debts:subscriptions).map(d=>({id:d.id,data:()=>d}))}),
     orderBy(field, direction) {
       assert.equal(direction, "desc");
       return query(label, [...filters, field]);
@@ -51,6 +57,7 @@ function fixture(overrides = {}, { settings = { monthlyBudget: 3000, paydayDate:
     }),
   };
   const modules = {
+    "@/lib/reserve": reserveModule,
     "@/lib/firebaseAdmin": { getAdminDb: () => db },
     "firebase-admin/auth": { getAuth: () => ({
       verifyIdToken: async token => ({ uid: token === "owner" ? owner : "other" }),
@@ -141,4 +148,18 @@ test("balance endpoint computes today's daily budget and excludes unforgiven len
     Number(body.dailyRemaining).toFixed(2),
     (Number(body.dailyBudget) - 200).toFixed(2),
   );
+});
+
+test("widget reserves only unpaid installments plus pending bills without altering account balance",async()=>{
+  const {call}=fixture({},{
+    debts:[{id:"d",installments:[{date:"2024-01-05",amount:12.25}]}],
+    payments:[{type:"expense",amount:2,debtId:"d"}],
+    subscriptions:[{isActive:true,nextBillingDate:new Date(Date.now()+7*3600000).toISOString().slice(0,10),amount:3,cycle:"yearly"}],
+  });
+  const {code}=await (await call("issue","owner")).json();
+  const {key}=await (await call("pair",code)).json();
+  const body=await (await call("balance",key)).json();
+  assert.equal(body.balance,"25.25");
+  assert.equal(body.debtReserve,"10.25");
+  assert.equal(body.billReserve,"3.00");
 });

@@ -11,9 +11,18 @@ export function dailyLimit(
   spent: number,
   today: number,
   days: number,
+  plan?: { reserved: number; fixedToday: number; available: number },
 ) {
   if (budget <= 0) return { limit: 0, remaining: 0 };
-  const limit = Math.max(0, (budget - (spent - today)) / Math.max(1, days));
+  // A payment moved from reserved to spent must not consume today's discretionary allowance.
+  const fixed = Math.min(today, plan?.fixedToday ?? 0);
+  const remainingBudget = budget - spent - (plan?.reserved ?? 0);
+  const usable =
+    plan && (plan.reserved || fixed)
+      ? Math.min(remainingBudget, plan.available)
+      : remainingBudget;
+  const limit =
+    fixed + Math.max(0, (usable + today - fixed) / Math.max(1, days));
   return { limit, remaining: limit - today };
 }
 

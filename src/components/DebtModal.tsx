@@ -1,3 +1,5 @@
+import { ScheduleEditor } from "./Installments";
+import { readPlan, type Draft } from "@/lib/installments";
 import React, { useState, useEffect } from "react";
 import {
   Dialog,
@@ -18,15 +20,30 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   existingDebt?: Debt;
+  paid: number;
 }
 
 const COLORS = [
-  "#ef4444", "#f97316", "#f59e0b", "#84cc16", "#22c55e",
-  "#06b6d4", "#3b82f6", "#6366f1", "#a855f7", "#ec4899",
-  "#64748b", "#333333"
+  "#ef4444",
+  "#f97316",
+  "#f59e0b",
+  "#84cc16",
+  "#22c55e",
+  "#06b6d4",
+  "#3b82f6",
+  "#6366f1",
+  "#a855f7",
+  "#ec4899",
+  "#64748b",
+  "#333333",
 ];
 
-export const DebtModal: React.FC<Props> = ({ isOpen, onClose, existingDebt }) => {
+export const DebtModal: React.FC<Props> = ({
+  isOpen,
+  onClose,
+  existingDebt,
+  paid,
+}) => {
   const { user } = useAuth();
   const [name, setName] = useState("");
   const [totalAmount, setTotalAmount] = useState("");
@@ -36,7 +53,29 @@ export const DebtModal: React.FC<Props> = ({ isOpen, onClose, existingDebt }) =>
   const [color, setColor] = useState(COLORS[0]);
   const [loading, setLoading] = useState(false);
 
+  const [mode, setMode] = useState<NonNullable<Debt["prepayment"]>>("partial");
+  const [minimum, setMinimum] = useState("");
+  const [fee, setFee] = useState("");
+  const [scheduled, setScheduled] = useState(false);
+  const [draft, setDraft] = useState<Draft[]>([]);
+  const plan = scheduled ? readPlan(draft) : null;
+  const valid = scheduled
+    ? !!plan && plan.total >= paid
+    : !!totalAmount && !!remainingAmount;
   useEffect(() => {
+    setMode(
+      existingDebt?.prepayment ??
+        (existingDebt?.installments?.length ? "locked" : "partial"),
+    );
+    setMinimum(String(existingDebt?.minimumPayment || ""));
+    setFee(String(existingDebt?.closingFeePercent || ""));
+    setScheduled(!!existingDebt?.installments?.length);
+    setDraft(
+      existingDebt?.installments?.map((r) => ({
+        date: r.date,
+        amount: String(r.amount),
+      })) ?? [{ date: "", amount: "" }],
+    );
     if (existingDebt) {
       setName(existingDebt.name);
       setTotalAmount(existingDebt.totalAmount.toString());
@@ -56,17 +95,22 @@ export const DebtModal: React.FC<Props> = ({ isOpen, onClose, existingDebt }) =>
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !name || !totalAmount || !remainingAmount) return;
+    if (!user || !name.trim() || !valid) return;
 
     setLoading(true);
     try {
       const data = {
         userId: user.uid,
-        name,
-        totalAmount: parseFloat(totalAmount),
-        remainingAmount: parseFloat(remainingAmount),
-        interestRate: interestRate ? parseFloat(interestRate) : null,
-        dueDate: dueDate ? parseInt(dueDate, 10) : null,
+        name: name.trim(),
+        prepayment: mode,
+        minimumPayment: scheduled ? 0 : Number(minimum),
+        closingFeePercent: mode === "locked" ? 0 : Number(fee),
+        installments: plan?.rows ?? null,
+        totalAmount: plan?.total ?? parseFloat(totalAmount),
+        remainingAmount: plan?.total ?? parseFloat(remainingAmount),
+        interestRate:
+          !scheduled && interestRate ? parseFloat(interestRate) : null,
+        dueDate: !scheduled && dueDate ? parseInt(dueDate, 10) : null,
         color,
       };
 
@@ -93,7 +137,9 @@ export const DebtModal: React.FC<Props> = ({ isOpen, onClose, existingDebt }) =>
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[425px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{existingDebt ? "แก้ไขข้อมูลหนี้สิน" : "เพิ่มหนี้สินก้อนใหม่"}</DialogTitle>
+          <DialogTitle>
+            {existingDebt ? "แก้ไขข้อมูลหนี้สิน" : "เพิ่มหนี้สินก้อนใหม่"}
+          </DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           <div className="space-y-2">
@@ -106,66 +152,151 @@ export const DebtModal: React.FC<Props> = ({ isOpen, onClose, existingDebt }) =>
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>ยอดหนี้ทั้งหมด (บาท)</Label>
-              <Input
-                type="number"
-                step="0.01"
-                min="0"
-                value={totalAmount}
-                onChange={(e) => setTotalAmount(e.target.value)}
-                placeholder="เช่น 1000000"
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>ยอดคงเหลือปัจจุบัน (บาท)</Label>
-              <Input
-                type="number"
-                step="0.01"
-                min="0"
-                value={remainingAmount}
-                onChange={(e) => setRemainingAmount(e.target.value)}
-                placeholder="เช่น 950000"
-                required
-              />
-            </div>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant={scheduled ? "outline" : "default"}
+              aria-pressed={!scheduled}
+              onClick={() => {
+                if (scheduled) setMode("partial");
+                setScheduled(false);
+              }}
+            >
+              แบบเดิม
+            </Button>
+            <Button
+              type="button"
+              variant={scheduled ? "default" : "outline"}
+              aria-pressed={scheduled}
+              onClick={() => {
+                if (!scheduled) setMode("locked");
+                setScheduled(true);
+              }}
+            >
+              กำหนดยอดรายงวด
+            </Button>
           </div>
+          {scheduled ? (
+            <ScheduleEditor
+              rows={draft}
+              change={setDraft}
+              total={plan?.total}
+              paid={paid}
+            />
+          ) : (
+            <>
+              {existingDebt?.installments && (
+                <p className="text-sm text-destructive">
+                  บันทึกแบบเดิมจะลบตารางงวด แต่เก็บประวัติการจ่ายไว้
+                </p>
+              )}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>ยอดหนี้ทั้งหมด (บาท)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={totalAmount}
+                    onChange={(e) => setTotalAmount(e.target.value)}
+                    placeholder="เช่น 1000000"
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>ยอดคงเหลือปัจจุบัน (บาท)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={remainingAmount}
+                    onChange={(e) => setRemainingAmount(e.target.value)}
+                    placeholder="เช่น 950000"
+                    required
+                  />
+                </div>
+              </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>ดอกเบี้ยต่อปี (%) (ไม่บังคับ)</Label>
-              <Input
-                type="number"
-                step="0.01"
-                min="0"
-                value={interestRate}
-                onChange={(e) => setInterestRate(e.target.value)}
-                placeholder="เช่น 3.5"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>วันครบกำหนดชำระของเดือน (ไม่บังคับ)</Label>
-              <Input
-                type="number"
-                min="1"
-                max="31"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                placeholder="เช่น 15"
-              />
-            </div>
-          </div>
-
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>ดอกเบี้ยต่อปี (%) (ไม่บังคับ)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={interestRate}
+                    onChange={(e) => setInterestRate(e.target.value)}
+                    placeholder="เช่น 3.5"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>วันครบกำหนดชำระของเดือน (ไม่บังคับ)</Label>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    placeholder="เช่น 15"
+                  />
+                </div>
+              </div>
+            </>
+          )}
+          <fieldset className="space-y-3 rounded-lg border p-3">
+            <legend className="px-1 text-sm font-semibold">
+              เงื่อนไขสำหรับตัวจำลอง
+            </legend>
+            <select
+              className="h-10 w-full rounded-md border bg-background px-2 text-sm"
+              aria-label="การโปะหนี้"
+              value={mode}
+              onChange={(e) => setMode(e.target.value as typeof mode)}
+            >
+              <option value="locked">จ่ายตามงวดเท่านั้น</option>
+              <option value="partial">โปะบางส่วนหรือปิดก่อนกำหนดได้</option>
+              <option value="full">ปิดก่อนกำหนดได้เฉพาะเต็มยอด</option>
+            </select>
+            {!scheduled && (
+              <Label className="block">
+                ขั้นต่ำต่อเดือน (บาท)
+                <Input
+                  type="number"
+                  min={mode === "partial" ? 0 : 0.01}
+                  required={mode !== "partial"}
+                  step="0.01"
+                  value={minimum}
+                  onChange={(e) => setMinimum(e.target.value)}
+                  placeholder="ถ้าไม่ระบุ จะกันดอกเบี้ยก่อน"
+                />
+              </Label>
+            )}
+            {mode !== "locked" && (
+              <Label className="block">
+                ค่าปรับปิดก่อนกำหนด (% ของยอดปิด)
+                <Input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={fee}
+                  onChange={(e) => setFee(e.target.value)}
+                  placeholder="0"
+                />
+              </Label>
+            )}
+            <p className="text-xs text-muted-foreground">
+              ใช้จำลองเท่านั้น ไม่เปลี่ยนยอดชำระจริงตามสัญญา
+            </p>
+          </fieldset>
           <div className="space-y-2">
             <Label>สีประจำหนี้ก้อนนี้</Label>
             <div className="flex flex-wrap gap-2 mt-1">
-              {COLORS.map(c => (
+              {COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
-                  className={`w-6 h-6 rounded-full border-2 transition-all ${color === c ? 'border-primary scale-110' : 'border-transparent hover:scale-110'}`}
+                  className={`w-6 h-6 rounded-full border-2 transition-all ${color === c ? "border-primary scale-110" : "border-transparent hover:scale-110"}`}
                   style={{ backgroundColor: c }}
                   onClick={() => setColor(c)}
                   aria-label={`Select color ${c}`}
@@ -178,7 +309,7 @@ export const DebtModal: React.FC<Props> = ({ isOpen, onClose, existingDebt }) =>
             <Button type="button" variant="outline" onClick={onClose}>
               ยกเลิก
             </Button>
-            <Button type="submit" disabled={loading || !name || !totalAmount || !remainingAmount}>
+            <Button type="submit" disabled={loading || !name.trim() || !valid}>
               {loading ? "กำลังบันทึก..." : "บันทึก"}
             </Button>
           </div>

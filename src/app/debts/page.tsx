@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { useReserve } from "@/hooks/useReserve";
+import { DebtCalendar } from "@/components/DebtCalendar";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { db } from "@/lib/firebase";
 import { deleteDoc, doc } from "firebase/firestore";
@@ -35,6 +37,8 @@ import { AppHeader } from "@/components/AppHeader";
 import { HelpTip } from "@/components/HelpTip";
 import { DebtModal } from "@/components/DebtModal";
 import { DebtPaymentModal } from "@/components/DebtPaymentModal";
+import { allocate } from "@/lib/installments";
+import { ScheduleList, RequiredPlan } from "@/components/Installments";
 import { DebtPayoffPlanner } from "@/components/DebtPayoffPlanner";
 import { formatThaiDate } from "@/lib/utils";
 import { toast } from "sonner";
@@ -57,6 +61,7 @@ type DebtFilter = "all" | "active" | "paid";
 type DebtSort = "outstanding_desc" | "interest_desc" | "snowball" | "due_date";
 
 interface EnrichedDebt extends Debt {
+  plan: ReturnType<typeof allocate>;
   totalPaid: number;
   currentOutstanding: number;
   progressPercent: number;
@@ -66,7 +71,7 @@ interface EnrichedDebt extends Debt {
 }
 
 function formatBaht(value: number): string {
-  return `฿${Math.max(0, Math.round(value)).toLocaleString("th-TH")}`;
+  return `฿${Math.max(0, value).toLocaleString("th-TH", {maximumFractionDigits: 2})}`;
 }
 
 export default function DebtsPage() {
@@ -80,6 +85,7 @@ export default function DebtsPage() {
   }, [user, loading, router]);
 
   const { debts, transactions, ready } = useFinanceData();
+  const reserve = useReserve();
   const loadingData = !(ready.debts && ready.transactions);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -131,8 +137,8 @@ export default function DebtsPage() {
 
     const enriched: EnrichedDebt[] = debts.map((debt) => {
       const paidTxs = txsByDebt[debt.id] || [];
-      const totalPaid = paidTxs.reduce((sum, t) => sum + t.amount, 0);
-      const currentOutstanding = Math.max(0, debt.remainingAmount - totalPaid);
+      const totalPaid = paidTxs.reduce((sum, t) => sum + Math.round(t.amount * 100), 0) / 100;
+      const currentOutstanding = Math.max(0, Math.round((debt.remainingAmount - totalPaid) * 100) / 100);
       const progressPercent =
         debt.totalAmount > 0
           ? Math.min(100, Math.max(0, ((debt.totalAmount - currentOutstanding) / debt.totalAmount) * 100))
@@ -150,6 +156,7 @@ export default function DebtsPage() {
 
       return {
         ...debt,
+        plan: allocate(debt.installments ?? [], totalPaid),
         totalPaid,
         currentOutstanding,
         progressPercent,
@@ -166,10 +173,12 @@ export default function DebtsPage() {
     const paidOff = enriched.filter((d) => d.isPaidOff).length;
 
     const activeDebts = enriched.filter((d) => !d.isPaidOff);
+    const flexible = activeDebts.filter(d => !d.plan.length);
+    const flexibleBalance = flexible.reduce((sum,d) => sum+d.currentOutstanding,0);
     const weightedRate =
-      outstandingSum > 0
-        ? activeDebts.reduce((sum, d) => sum + d.currentOutstanding * (d.interestRate || 0), 0) /
-          outstandingSum
+      flexibleBalance > 0
+        ? flexible.reduce((sum, d) => sum + d.currentOutstanding * (d.interestRate || 0), 0) /
+          flexibleBalance
         : 0;
 
     const highestRate = activeDebts
@@ -201,7 +210,8 @@ export default function DebtsPage() {
       if (sortBy === "outstanding_desc") return b.currentOutstanding - a.currentOutstanding;
       if (sortBy === "interest_desc") return (b.interestRate || 0) - (a.interestRate || 0);
       if (sortBy === "snowball") return a.currentOutstanding - b.currentOutstanding;
-      return (a.dueDate || 99) - (b.dueDate || 99);
+      const dueDay = (d: EnrichedDebt) => Number(d.plan.find(r => r.due > 0)?.date.slice(-2)) || d.dueDate || 99;
+      return dueDay(a) - dueDay(b);
     });
   }, [enrichedDebts, filter, sortBy]);
 
@@ -319,7 +329,7 @@ export default function DebtsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ดอกเบี้ยเฉลี่ยถ่วงน้ำหนัก<HelpTip title="ดอกเบี้ยเฉลี่ยถ่วงน้ำหนัก" content="อัตราดอกเบี้ยเฉลี่ยต่อปีของหนี้ทั้งหมดโดยถ่วงน้ำหนักตามยอดหนี้คงเหลือของแต่ละก้อน (หนี้ก้อนใหญ่มีผลต่อค่าเฉลี่ยมากกว่า)" align="end" /></span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ดอกเบี้ยเฉลี่ยถ่วงน้ำหนัก<HelpTip title="ดอกเบี้ยเฉลี่ยถ่วงน้ำหนัก" content="อัตราดอกเบี้ยเฉลี่ยต่อปีของหนี้แบบเดิม ไม่รวมแผนรายงวด คำนวณโดยถ่วงน้ำหนักตามยอดหนี้คงเหลือของแต่ละก้อน (หนี้ก้อนใหญ่มีผลต่อค่าเฉลี่ยมากกว่า)" align="end" /></span>
                 <Percent className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (
@@ -327,12 +337,12 @@ export default function DebtsPage() {
               ) : (
                 <>
                   <div className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums">
-                    {weightedInterestRate > 0 ? `${weightedInterestRate.toFixed(2)}%` : "0%"}
+                    {!enrichedDebts.some(d => !d.plan.length && !d.isPaidOff) ? "—" : weightedInterestRate > 0 ? `${weightedInterestRate.toFixed(2)}%` : "0%"}
                   </div>
                   <p className="text-xs text-muted-foreground truncate">
                     {highestRateDebt
                       ? `สูงสุด: ${highestRateDebt.name} (${highestRateDebt.interestRate}%)`
-                      : "ไม่มีหนี้ที่มีดอกเบี้ย"}
+                      : "เฉพาะหนี้แบบเดิม"}
                   </p>
                 </>
               )}
@@ -340,20 +350,11 @@ export default function DebtsPage() {
           </Card>
         </section>
 
-        {/* Interactive Debt Payoff Planner (Avalanche vs Snowball) */}
-        {!loadingData && activeCount > 0 && (
+        <DebtCalendar plan={reserve} />
+        {!loadingData && <RequiredPlan debts={enrichedDebts} />}
+        {!loadingData && reserve && enrichedDebts.length > 0 && (
           <section data-tour="debts-planner">
-            <DebtPayoffPlanner
-              debts={enrichedDebts
-                .filter((d) => !d.isPaidOff)
-                .map((d) => ({
-                  id: d.id,
-                  name: d.name,
-                  currentOutstanding: d.currentOutstanding,
-                  interestRate: d.interestRate,
-                  color: d.color,
-                }))}
-            />
+            <DebtPayoffPlanner debts={enrichedDebts} today={reserve.today} />
           </section>
         )}
 
@@ -423,7 +424,7 @@ export default function DebtsPage() {
                             <CheckCircle2 className="w-3 h-3 mr-1" />
                             ปลดหนี้แล้ว
                           </Badge>
-                        ) : debt.dueDate ? (
+                        ) : debt.plan.length ? (<Badge variant="outline">ผ่อนตามงวด</Badge>) : debt.dueDate ? (
                           <Badge
                             variant="outline"
                             className="text-[11px] font-normal text-muted-foreground"
@@ -507,6 +508,7 @@ export default function DebtsPage() {
                       />
                     </div>
 
+                    {!!debt.plan.length && <ScheduleList plan={debt.plan} />}
                     {/* Micro-metrics box */}
                     <div className="grid grid-cols-2 gap-2 rounded-lg border border-border/60 bg-muted/25 p-2.5 text-xs">
                       <div className="space-y-0.5 min-w-0">
@@ -524,7 +526,7 @@ export default function DebtsPage() {
                               : "text-foreground"
                           }`}
                         >
-                          {debt.interestRate ? `${debt.interestRate}% / ปี` : "ปลอดดอกเบี้ย"}
+                          {debt.plan.length ? "ตามยอดรายงวด" : debt.interestRate ? `${debt.interestRate}% / ปี` : "ปลอดดอกเบี้ย"}
                         </p>
                       </div>
                     </div>
@@ -598,13 +600,15 @@ export default function DebtsPage() {
       <DebtModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+        paid={enrichedDebts.find(d=>d.id===debtToEdit?.id)?.totalPaid ?? 0}
         existingDebt={debtToEdit}
       />
 
       <DebtPaymentModal
         isOpen={!!paymentDebt}
         onClose={() => setPaymentDebt(undefined)}
-        debt={paymentDebt}
+        debt={enrichedDebts.find(d=>d.id===paymentDebt?.id)}
+        next={enrichedDebts.find(d=>d.id===paymentDebt?.id)?.plan.find(r=>r.due>0)}
       />
 
       <AlertDialog open={!!debtToDelete} onOpenChange={(open) => !open && setDebtToDelete(null)}>

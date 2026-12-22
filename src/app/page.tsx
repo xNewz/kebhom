@@ -7,6 +7,8 @@ import { cycleRange, getCurrentCycleMonthYear } from "@/lib/cycle";
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { useReserve } from "@/hooks/useReserve";
+import { DebtCalendar } from "@/components/DebtCalendar";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { db } from "@/lib/firebase";
 import {
@@ -153,6 +155,7 @@ export default function Dashboard() {
   }, [user, loading, router]);
 
   const { transactions, accounts, debts, userSettings, ready } = useFinanceData();
+  const reserve = useReserve();
   const loadingTxs = !ready.transactions;
   const loadingAccs = !ready.accounts;
   const settingsLoaded = ready.settings;
@@ -790,12 +793,14 @@ export default function Dashboard() {
     );
   }
 
-  const daily = dailyLimit(budget,totalExpense,spentToday,daysLeftIncludingToday);
-  const averageBudgetPerDay = isCurrentMonth ? daily.limit : budget/daysInMonth;
+  const currentPlan = isCurrentMonth && (viewMode === "cycle" || actualPayday === 1) ? reserve ?? undefined : undefined;
+  const reserved = currentPlan?.reserved ?? 0;
+  const daily = dailyLimit(budget,totalExpense,spentToday,daysLeftIncludingToday,currentPlan);
+  const averageBudgetPerDay = isCurrentMonth ? daily.limit - Math.min(spentToday,currentPlan?.fixedToday ?? 0) : budget/daysInMonth;
   const remainingDailyBudget = isCurrentMonth ? daily.remaining : averageBudgetPerDay;
   const daysLeftAfterToday = daysLeftIncludingToday - 1;
   const futureAverageBudget =
-    daysLeftAfterToday > 0 ? Math.max(0, (budget - totalExpense) / daysLeftAfterToday) : 0;
+    daysLeftAfterToday > 0 ? Math.max(0, (budget - totalExpense - reserved) / daysLeftAfterToday) : 0;
 
   // Outstanding Lent amounts
   const lentOutBalances: Record<
@@ -1178,7 +1183,8 @@ export default function Dashboard() {
           </Card>
         </section>
 
-        <SpendingPlan balance={overallBalance} hidden={hideBalance} />
+        {!hideBalance && <DebtCalendar plan={reserve} compact />}
+        {reserve && <SpendingPlan balance={reserve.liquid} reserved={reserve.reserved} hidden={hideBalance} />}
         {/* Quick Templates (1-Click Logging) */}
         <QuickTemplatesBar
           templates={userSettings?.quickTemplates || []}

@@ -1,3 +1,4 @@
+import { allocate } from "@/lib/installments";
 import { positiveAmount } from "@/lib/money";
 import React, { useState, useEffect, useMemo } from "react";
 import {
@@ -212,6 +213,22 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
       toast.error("กรอกยอดเงินมากกว่า 0 และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
       return;
     }
+    const linkedDebt = type === "expense" && EXPENSE_CATEGORY_GROUPS["เงินผ่อนหนี้"].includes(category) && debtId !== "none" ? debtId || null : null;
+    const schedule = debts.find(d => d.id === linkedDebt)?.installments;
+    const samePayment = existingTransaction?.debtId === linkedDebt && existingTransaction?.type === "expense";
+    if (schedule?.length && samePayment && existingTransaction?.amount !== checkedAmount) {
+      toast.error("ยอดงวดถูกกำหนดไว้แล้ว หากจ่ายผิดให้ลบรายการแล้วบันทึกใหม่");
+      return;
+    }
+    if (schedule?.length && !samePayment) {
+      const paid = allTransactions.reduce((sum, t) =>
+        t.type === "expense" && t.debtId === linkedDebt ? sum + Math.round(t.amount * 100) : sum, 0);
+      const next = allocate(schedule, paid / 100).find(r => r.due > 0);
+      if (checkedAmount !== next?.due) {
+        toast.error(next ? `งวด ${next.date} ต้องจ่าย ${next.due.toFixed(2)} บาท` : "ชำระครบแล้ว");
+        return;
+      }
+    }
     saving.current = true;
     setLoading(true);
     try {
@@ -232,7 +249,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
         date,
         note,
         tags: finalTags,
-        debtId: EXPENSE_CATEGORY_GROUPS["เงินผ่อนหนี้"].includes(category) && debtId ? debtId : null,
+        debtId: linkedDebt,
         goalId: category === "เงินออม" && goalId ? goalId : null,
         repayDueDate: type === "expense" && category === "ให้ยืม" && repayDueDate ? repayDueDate : null,
       };

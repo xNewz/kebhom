@@ -194,7 +194,7 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
   // Firestore snapshots include local edits before the widget API can see them.
   useEffect(() => {
     const bridge = window.webkit?.messageHandlers?.kebhom;
-    if (!bridge || !user || !ready.transactions || !ready.accounts || !ready.settings) return;
+    if (!bridge || !user || !ready.transactions || !ready.accounts || !ready.debts || !ready.subscriptions || !ready.settings) return;
     let timer: number | undefined;
     let revision = 0;
     const schedule = () => {
@@ -220,7 +220,7 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
       window.removeEventListener("online", schedule);
     };
   }, [user, ready.transactions, ready.accounts, ready.settings, transactions,
-    accounts, userSettings?.monthlyBudget, userSettings?.paydayDate]);
+    accounts, debts, subscriptions, ready.debts, ready.subscriptions, userSettings?.monthlyBudget, userSettings?.paydayDate]);
 
   const value = useMemo<FinanceDataContextValue>(
     () => ({

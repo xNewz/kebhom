@@ -19,6 +19,15 @@ const template = z.object({
   tags: z.array(text).optional(),
 });
 const settings = z.object({
+  payoffBaseline: z
+    .array(
+      z.object({
+        month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+        remaining: number.nonnegative(),
+      }),
+    )
+    .max(360)
+    .optional(),
   monthlyBudget: number.optional(),
   paydayDate: day.optional(),
   lendReminderDays: number.optional(),
@@ -53,8 +62,15 @@ export const backupSchema = z.object({
     named.extend({
       totalAmount: number,
       remainingAmount: number,
+      prepayment: z.enum(["locked", "partial", "full"]).optional(),
+      minimumPayment: number.nonnegative().optional(),
+      closingFeePercent: number.min(0).max(100).optional(),
       interestRate: number.nullish(),
       dueDate: day.nullish(),
+      installments: z
+        .array(z.object({ date: z.string().date(), amount }))
+        .min(1)
+        .nullish(),
     }),
   ),
   goals: z.array(

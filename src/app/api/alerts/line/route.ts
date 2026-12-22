@@ -1,3 +1,4 @@
+import { reservePlan, debtAlerts } from "@/lib/reserve";
 import { dailyLimit } from "@/lib/money";
 import { getCurrentCycleRange } from "@/lib/cycle";
 import { NextResponse } from "next/server";
@@ -219,6 +220,7 @@ async function handleAlertRequest(request: Request) {
       })
       .reduce((sum, t) => sum + t.amount, 0);
 
+    const reserve = reservePlan(debts, subscriptions, transactions, overallBalance, paydayDate);
     const budget = settings.monthlyBudget || 0;
     const todayStart = new Date(nowBkk.year, nowBkk.month, nowBkk.day);
     const daysLeftIncludingToday = Math.max(
@@ -226,8 +228,8 @@ async function handleAlertRequest(request: Request) {
       Math.round((cycleEndDate.getTime() - todayStart.getTime()) / 86400000)
     );
     const { limit:averageBudgetPerDay, remaining:remainingDailyBudget } =
-      dailyLimit(budget,totalExpense,spentToday,daysLeftIncludingToday);
-    const remainingMonthlyBudget = budget - totalExpense;
+      dailyLimit(budget,totalExpense,spentToday,daysLeftIncludingToday,reserve);
+    const remainingMonthlyBudget = budget - totalExpense - reserve.reserved;
 
     // Collect smart alerts (respecting user's smartAlerts config)
     const smart = {
@@ -307,33 +309,8 @@ async function handleAlertRequest(request: Request) {
         }
       });
 
-      // 4. Upcoming debt due dates (within billAdvanceDays)
-      debts.forEach((debt) => {
-        const paid = transactions
-          .filter((t) => t.debtId === debt.id && t.type === "expense")
-          .reduce((s, t) => s + t.amount, 0);
-        const outstanding = Math.max(0, debt.remainingAmount - paid);
-        if (outstanding <= 0 || !debt.dueDate) return;
-
-        const daysInCurrentMonth = new Date(nowBkk.year, nowBkk.month + 1, 0).getDate();
-        const clampedDay = Math.min(debt.dueDate, daysInCurrentMonth);
-        let due = new Date(nowBkk.year, nowBkk.month, clampedDay);
-        if (due < todayStart) {
-          const nextMonthDays = new Date(nowBkk.year, nowBkk.month + 2, 0).getDate();
-          due = new Date(nowBkk.year, nowBkk.month + 1, Math.min(debt.dueDate, nextMonthDays));
-        }
-        const diffDays = Math.round((due.getTime() - todayStart.getTime()) / 86400000);
-        if (diffDays >= 0 && diffDays <= smart.billAdvanceDays) {
-          alerts.push({
-            level: diffDays === 0 ? "danger" : "warning",
-            title:
-              diffDays === 0
-                ? `ครบกำหนดจ่ายหนี้วันนี้: ${debt.name}`
-                : `ครบกำหนดจ่ายหนี้ในอีก ${diffDays} วัน: ${debt.name}`,
-            detail: `ยอดคงเหลือ ${fmtBaht(outstanding)}`,
-          });
-        }
-      });
+      // Keep fixed deadlines ahead of category alerts when LINE truncates a long list.
+      if (settings.lineAlert?.enabled !== false) alerts.unshift(...debtAlerts(reserve));
     }
 
     // 5. Lending reminders (overdue or due today)

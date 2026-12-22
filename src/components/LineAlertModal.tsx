@@ -410,7 +410,7 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
                     }
                   />
                   <Label htmlFor="smart-bills" className="text-xs cursor-pointer truncate">
-                    เตือนบิลประจำ / จ่ายหนี้ล่วงหน้า
+                    เตือนบิลประจำและหนี้
                   </Label>
                 </div>
                 <Select
@@ -432,6 +432,7 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
                 </Select>
               </div>
 
+              <p className="text-xs text-muted-foreground">จำนวนวันที่เลือกใช้กับบิลประจำ ส่วนหนี้เตือนก่อน 7, 3, 1 วัน และวันครบกำหนด พร้อมแจ้งเมื่อคาดว่าเงินไม่พอในรอบนี้</p>
               {/* Instant alert on save */}
               <div className="flex items-center justify-between gap-2 text-xs pt-0.5 border-t border-border/60">
                 <div className="flex items-center gap-1.5 min-w-0">

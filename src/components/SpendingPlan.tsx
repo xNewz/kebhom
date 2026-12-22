@@ -3,22 +3,23 @@ import { useMemo, useState, useEffect } from "react";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { getBangkokDateParts } from "@/lib/bangkokDate";
 import {
-  dateKey,
   getCurrentCycleRange,
   cycleRange,
   getCurrentCycleMonthYear,
 } from "@/lib/cycle";
 import { outlook, spending } from "@/lib/money";
-import { nextDue } from "@/lib/recurring";
+
 
 export function SpendingPlan({
   balance,
+  reserved,
   hidden,
 }: {
   balance: number;
+  reserved: number;
   hidden: boolean;
 }) {
-  const { transactions, subscriptions, userSettings, loading, ready } =
+  const { transactions, userSettings, loading, ready } =
     useFinanceData();
   const [todayKey, setTodayKey] = useState(() =>
     Math.floor((Date.now() + 7 * 3600000) / 86400000),
@@ -41,26 +42,17 @@ export function SpendingPlan({
       total: 0,
       seen: false,
     }));
-    let spent = 0,
-      bills = 0;
+    let spent = 0;
+    const bills = reserved;
     for (const tx of transactions) {
       const point = getBangkokDateParts(tx.date);
       const date = new Date(point.year, point.month, point.day);
       if (date >= cycle.start && date <= cycle.end) spent += spending(tx);
-      if (tx.subscriptionId || tx.note?.startsWith("รายจ่ายประจำ:")) continue;
+      if (tx.debtId || tx.subscriptionId || tx.note?.startsWith("รายจ่ายประจำ:")) continue;
       const past = history.find((h) => date >= h.start && date <= h.end);
       if (past && tx.type === "expense" && spending(tx) > 0) {
         past.total += tx.amount;
         past.seen = true;
-      }
-    }
-    for (const sub of subscriptions) {
-      if (!sub.isActive) continue;
-      let due = sub.nextBillingDate;
-      const anchor = sub.billingDay || Number(due.slice(-2));
-      for (let i = 0; i < 48 && due <= dateKey(cycle.end); i++) {
-        bills += sub.amount;
-        due = nextDue(due, sub.cycle === "yearly", anchor);
       }
     }
     const samples = history.filter((h) => h.seen).map((h) => h.total);
@@ -74,7 +66,7 @@ export function SpendingPlan({
       days,
     );
     return { ...plan, bills, days, count: samples.length, end: cycle.end };
-  }, [transactions, subscriptions, userSettings, balance, todayKey]);
+  }, [transactions, reserved, userSettings, balance, todayKey]);
   if (loading || !ready.subscriptions || hidden) return null;
   const fmt = (v: number) =>
     "฿" + v.toLocaleString("th-TH", { maximumFractionDigits: 2 });
@@ -86,11 +78,11 @@ export function SpendingPlan({
           day: "numeric",
           month: "short",
         })}{" "}
-        · ใช้ได้หลังกันบิล {fmt(data.available)}
+        · ใช้ได้หลังกันหนี้และบิล {fmt(data.available)}
       </summary>
       <div className="grid gap-4 sm:grid-cols-3 mt-4">
         {[
-          ["บิลที่ยังไม่ตัด", fmt(data.bills)],
+          ["งวดหนี้และบิล", fmt(data.bills)],
           ["คาดว่าเหลือปลายรอบ", data.count ? fmt(data.projected) : "รอประวัติ"],
           [
             "คะแนนสภาพคล่อง",
@@ -111,7 +103,7 @@ export function SpendingPlan({
           </p>
         )}
         <p>
-          กันเฉพาะรายจ่ายประจำที่เปิดใช้ ยอดใช้ได้จำกัดตามงบเมื่อกำหนดไว้
+          กันงวดบังคับและรายจ่ายประจำที่เปิดใช้ ยอดใช้ได้จำกัดตามงบเมื่อกำหนดไว้
           คาดการณ์จากค่าใช้จ่ายเฉลี่ยต่อวันอีก {data.days} วัน ไม่รวมรายรับในอนาคต
         </p>
         <p>

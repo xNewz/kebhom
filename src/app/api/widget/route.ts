@@ -1,3 +1,5 @@
+import { reservePlan } from "@/lib/reserve";
+import type { Debt, Subscription, Transaction } from "@/types";
 import { dailyLimit, spending } from "@/lib/money";
 import { getCurrentCycleRange, dateKey } from "@/lib/cycle";
 import { getBangkokDateParts, parseBangkokDate } from "@/lib/bangkokDate";
@@ -95,27 +97,87 @@ export async function POST(request: Request) {
         .get();
     const settings = (await db.collection("settings").doc(owner).get()).data();
     const monthlyBudget = Number(settings?.monthlyBudget) || 0;
-    const cycle = currentCycle(Date.now(), Number(settings?.paydayDate) || 1);
+    const now = Date.now();
+    const payday = Number(settings?.paydayDate) || 1;
+    const cycle = currentCycle(now, payday);
     // Legacy UTC ISO strings and local datetime inputs coexist. Include boundary
     // dates on either side, then filter exact instants in Bangkok below.
     const lower = new Date(cycle.start - DAY_MS).toISOString().slice(0, 10);
     const upper = new Date(cycle.end + 2 * DAY_MS).toISOString().slice(0, 10);
-    const [initial, income, expense, txSnap] = await Promise.all([
-      accounts.aggregate({ total: AggregateField.sum("initialBalance") }).get(),
-      sum("income"),
-      sum("expense"),
-      items
-        .where("date", ">=", lower)
-        .where("date", "<", upper)
-        // Match the existing userId/date/createdAt composite index.
-        .orderBy("date", "desc")
-        .orderBy("createdAt", "desc")
-        .select("amount", "type", "category", "date", "isForgiven")
-        .get(),
-    ]);
+    const [initial, income, expense, txSnap, debtSnap, subSnap] =
+      await Promise.all([
+        accounts
+          .aggregate({ total: AggregateField.sum("initialBalance") })
+          .get(),
+        sum("income"),
+        sum("expense"),
+        items
+          .where("date", ">=", lower)
+          .where("date", "<", upper)
+          // Match the existing userId/date/createdAt composite index.
+          .orderBy("date", "desc")
+          .orderBy("createdAt", "desc")
+          .select(
+            "amount",
+            "type",
+            "category",
+            "date",
+            "isForgiven",
+            "debtId",
+            "subscriptionId",
+          )
+          .get(),
+        db.collection("debts").where("userId", "==", owner).get(),
+        db.collection("subscriptions").where("userId", "==", owner).get(),
+      ]);
     const balance =
       initial.data().total + income.data().total - expense.data().total;
 
+    const debts = debtSnap.docs.map((d) => ({
+      ...d.data(),
+      id: d.id,
+    })) as Debt[];
+    const subscriptions = subSnap.docs.map((d) => d.data()) as Subscription[];
+    const ids = debts.filter((d) => d.installments?.length).map((d) => d.id);
+    // Only read linked payments, including prior cycles, never the full ledger.
+    const payments: Transaction[] = [];
+    for (let i = 0; i < ids.length; i += 30) {
+      const linked = await items
+        .where("debtId", "in", ids.slice(i, i + 30))
+        .select("amount", "type", "debtId", "date")
+        .get();
+      for (const doc of linked.docs) {
+        const tx = doc.data() as Transaction;
+        if (tx.type === "expense") payments.push(tx);
+      }
+    }
+    for (const doc of txSnap.docs) {
+      const tx = doc.data() as Transaction;
+      if (tx.type === "income" || (tx.subscriptionId && !tx.debtId))
+        payments.push(tx);
+    }
+    // Account aggregates include future-dated deposits beyond the selected cycle.
+    if (ids.length || subscriptions.some((s) => s.isActive)) {
+      const future = await items
+        .where("date", ">=", upper)
+        .where("date", "<", "9999-12-31")
+        .orderBy("date", "desc")
+        .orderBy("createdAt", "desc")
+        .select("amount", "type", "date")
+        .get();
+      for (const doc of future.docs) {
+        const tx = doc.data() as Transaction;
+        if (tx.type === "income") payments.push(tx);
+      }
+    }
+    const reserve = reservePlan(
+      debts,
+      subscriptions,
+      payments,
+      balance,
+      payday,
+      now,
+    );
     let monthlySpent = 0;
     let spentToday = 0;
     for (const doc of txSnap.docs) {
@@ -147,10 +209,13 @@ export async function POST(request: Request) {
       monthlySpent,
       spentToday,
       daysLeftIncludingToday,
+      reserve,
     );
 
     return reply({
       balance: balance.toFixed(2),
+      debtReserve: reserve.debt.toFixed(2),
+      billReserve: reserve.bills.toFixed(2),
       dailyBudget: dailyBudget.toFixed(2),
       dailyRemaining: dailyRemaining.toFixed(2),
       spentToday: spentToday.toFixed(2),
