@@ -180,7 +180,7 @@ export function QuickTemplatesBar({
 
   return (
     <>
-      <section className="space-y-2">
+      <section data-tour="quick-templates" className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Zap className="w-3.5 h-3.5 text-amber-500" />

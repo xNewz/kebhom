@@ -951,6 +951,7 @@ export default function Dashboard() {
               <span>เพิ่มบัญชี</span>
             </Button>
             <Button
+              data-tour="add-transaction"
               onClick={() => {
                 setTransactionToEdit(undefined);
                 setIsModalOpen(true);
@@ -982,6 +983,7 @@ export default function Dashboard() {
             <CreditCard className="w-4 h-4" />
           </Button>
           <Button
+            data-tour="add-transaction-mobile"
             type="button"
             size="icon"
             onClick={() => {
@@ -1002,7 +1004,7 @@ export default function Dashboard() {
         />
 
         {/* Period Control Strip */}
-        <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <section data-tour="period-control" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 flex-wrap">
             <Select
               value={selectedMonth.toString()}
@@ -1079,7 +1081,7 @@ export default function Dashboard() {
         </section>
 
         {/* 4-Card Executive KPI Strip */}
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <section data-tour="kpi-strip" className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
@@ -1202,7 +1204,7 @@ export default function Dashboard() {
         />
 
         {/* Expense Structure & Budget Progress */}
-        <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <section data-tour="budget-section" className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           <Card className={`shadow-none ${budget > 0 ? "xl:col-span-7" : "xl:col-span-12"}`}>
             <CardHeader className="p-4 sm:p-5 pb-3">
               <div className="flex items-center justify-between gap-2">
@@ -1500,7 +1502,7 @@ export default function Dashboard() {
         )}
 
         {/* My Accounts */}
-        <section className="space-y-2.5">
+        <section data-tour="accounts-section" className="space-y-2.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <h2 className="text-sm sm:text-base font-semibold tracking-tight">บัญชีของฉัน</h2>
@@ -2018,7 +2020,7 @@ export default function Dashboard() {
         </section>
 
         {/* Transactions List */}
-        <section id="transactions-section">
+        <section id="transactions-section" data-tour="transactions-section">
           <Card className="shadow-none overflow-hidden">
             <CardHeader className="border-b border-border py-3.5 px-4 sm:px-5 space-y-3">
               <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2.5">

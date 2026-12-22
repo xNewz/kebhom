@@ -24,6 +24,7 @@ import {
   CalendarDays,
   Bell,
   ShieldCheck,
+  Compass,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -124,7 +125,7 @@ export function AppSidebar() {
         </SidebarHeader>
 
         <SidebarContent>
-          <SidebarGroup>
+          <SidebarGroup data-tour="sidebar-nav">
             <SidebarGroupLabel>เมนูหลัก</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
@@ -150,7 +151,7 @@ export function AppSidebar() {
 
           <SidebarSeparator />
 
-          <SidebarGroup>
+          <SidebarGroup data-tour="sidebar-tools">
             <SidebarGroupLabel>เครื่องมือและตั้งค่า</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
@@ -197,6 +198,18 @@ export function AppSidebar() {
                   >
                     <Download />
                     <span>ส่งออกข้อมูล (CSV)</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    onClick={() => {
+                      closeMobile();
+                      window.dispatchEvent(new CustomEvent("kebhom:start-tour"));
+                    }}
+                    tooltip="แนะนำการใช้งาน"
+                  >
+                    <Compass />
+                    <span>แนะนำการใช้งาน</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>
