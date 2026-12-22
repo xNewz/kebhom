@@ -1,3 +1,5 @@
+import { OWNER_UID } from "@/lib/owner";
+import { reportAccess } from "@/lib/reportAuth";
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import QuickChart from 'quickchart-js';
@@ -9,14 +11,11 @@ export async function GET(
   { params }: { params: Promise<{ userId: string }> }
 ) {
   try {
+    const denied = reportAccess(request);
+    if (denied) return denied;
     const url = new URL(request.url);
-    const apiKey = url.searchParams.get('apiKey');
-    
-    if (process.env.API_SECRET_KEY && apiKey !== process.env.API_SECRET_KEY) {
-      return NextResponse.json({ success: false, error: 'Unauthorized: Invalid API Key' }, { status: 401 });
-    }
-
     const { userId } = await params;
+    if (userId !== OWNER_UID) return NextResponse.json({success:false,error:"Forbidden"},{status:403});
     const adminDb = getAdminDb();
     
     // Parse query params for month/year if provided
@@ -99,12 +98,12 @@ export async function GET(
     return new NextResponse(imageBuffer, {
       headers: {
         'Content-Type': 'image/png',
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': 'private, no-store',
       },
     });
     
   } catch (error: any) {
     console.error("Chart API Error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Unable to generate chart" }, { status: 500 });
   }
 }

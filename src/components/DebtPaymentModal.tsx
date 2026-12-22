@@ -1,3 +1,4 @@
+import { positiveAmount } from "@/lib/money";
 import React, { useState, useEffect } from "react";
 import {
   Dialog,
@@ -16,7 +17,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { type Debt, type Account, EXTENDED_BANK_LISTS } from "@/types";
+import { type Debt, EXTENDED_BANK_LISTS } from "@/types";
 
 interface Props {
   isOpen: boolean;
@@ -47,6 +48,7 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt }) => 
     }
   }, [isOpen]);
 
+  const saving = React.useRef(false);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !debt || !amount || !date) return;
@@ -56,13 +58,20 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt }) => 
       return;
     }
 
+    if (saving.current) return;
+    const checkedAmount = positiveAmount(amount);
+    if (checkedAmount === null) {
+      toast.error("กรอกยอดเงินมากกว่า 0 และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
+      return;
+    }
+    saving.current = true;
     setLoading(true);
     try {
       const data = {
         userId: user.uid,
         accountId: accountId || null,
         toAccountId: null,
-        amount: parseFloat(amount),
+        amount: checkedAmount,
         type: "expense",
         category: "สินเชื่อ/ผ่อนชำระ", // default category for debt payment
         date,
@@ -80,6 +89,7 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt }) => 
       console.error("Error saving payment: ", error);
       toast.error("ไม่สามารถบันทึกการชำระหนี้ได้");
     } finally {
+      saving.current = false;
       setLoading(false);
     }
   };

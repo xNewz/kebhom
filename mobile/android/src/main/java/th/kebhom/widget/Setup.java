@@ -25,12 +25,12 @@ public class Setup extends Activity {
         title.setText("Kebhom Widget");
         root.addView(title);
         TextView status = new TextView(this);
-        status.setText(p.contains("key") ? "จับคู่แล้ว · เพิ่มวิดเจ็ตจากหน้าจอหลัก" : "คัดลอกรหัสจากเมนูวิดเจ็ตหน้าจอหลักในเว็บ Kebhom");
+        status.setText((p.contains("key") || p.contains("session")) ? "จับคู่แล้ว · เพิ่มวิดเจ็ตจากหน้าจอหลัก" : "คัดลอกรหัสจากเมนูวิดเจ็ตหน้าจอหลักในเว็บ Kebhom");
         root.addView(status);
         EditText code = new EditText(this);
         code.setHint("วางรหัสจับคู่");
-        code.setInputType(129);
-        code.setImportantForAutofill(2);
+        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        code.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
         root.addView(code);
         Button pair = new Button(this);
         pair.setText("จับคู่");
@@ -65,7 +65,7 @@ public class Setup extends Activity {
             Balance.queue.execute(() -> {
                 try {
                     String key = Balance.call(parts[0], "pair", parts[1]).getString("key");
-                    p.edit().putString("site", parts[0]).putString("key", key).apply();
+                    WidgetStore.pair(p, parts[0], key);
                     runOnUiThread(() -> status.setText("จับคู่แล้ว · เพิ่มวิดเจ็ตจากหน้าจอหลัก"));
                     Balance.refresh(getApplicationContext());
                     DailyBudget.refresh(getApplicationContext());

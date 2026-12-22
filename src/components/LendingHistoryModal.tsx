@@ -7,10 +7,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { format } from "date-fns";
 import { formatThaiDate } from "@/lib/utils";
 import type { Transaction, Account } from "@/types";
-import { isRawLendingTransaction, isRawLendingExpense, isLendingIncome, isForgivenLending } from "@/types";
+import { isRawLendingTransaction, isLendingIncome } from "@/types";
 import {
   Users,
   Clock,

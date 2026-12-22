@@ -7,7 +7,11 @@
     "dev": "next dev -p 3001",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "oxlint src tests",
+    "test": "node --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit --incremental false",
+    "test:firestore": "node tests/firestore-emulator.mjs",
+    "test:bundle": "node --no-experimental-require-module tests/widget-build.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",

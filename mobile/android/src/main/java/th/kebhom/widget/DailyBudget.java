@@ -12,15 +12,16 @@ public class DailyBudget extends AppWidgetProvider {
     static void refresh(Context c) {
         SharedPreferences p = Balance.prefs(c);
         String site = p.getString("site", "");
-        String key = p.getString("key", "");
+        String key = WidgetStore.key(p);
         boolean visible = p.getBoolean("visible", false);
         String value = key.isEmpty() ? "แตะเพื่อจับคู่" : "฿ ••••••";
         String status = "Kebhom · งบวันนี้";
         String sub = "";
         if (visible && !key.isEmpty()) {
             try {
-                JSONObject result = Balance.call(site, "balance", key);
+                JSONObject result = WidgetStore.balance(p, site, key);
                 if (result == null) {
+                    if (!key.equals(WidgetStore.key(p))) return;
                     p.edit().clear().apply();
                     key = "";
                     value = "จับคู่ใหม่";
@@ -39,12 +40,13 @@ public class DailyBudget extends AppWidgetProvider {
                         value = String.format(Locale.US, "฿ %,.0f", dailyRemaining);
                         sub = String.format(Locale.US, "ใช้ไป ฿ %,.0f / งบวันละ ฿ %,.0f", spentToday, dailyBudget);
                     }
+                    if (result.optBoolean("cached")) status = "ข้อมูลเดิม";
                     status += " · " + new java.text.SimpleDateFormat("dd/MM HH:mm", Locale.US)
                         .format(new java.util.Date(result.getLong("updated")));
                 }
             } catch (Exception e) { value = "อัปเดตไม่ได้"; }
         }
-        if (!key.equals(p.getString("key", "")) || (visible != p.getBoolean("visible", false) && !key.isEmpty())) return;
+        if (!key.equals(WidgetStore.key(p)) || (visible != p.getBoolean("visible", false) && !key.isEmpty())) return;
         RemoteViews views = new RemoteViews(c.getPackageName(), R.layout.widget_daily);
         views.setTextViewText(R.id.value, value);
         views.setTextViewText(R.id.status, status);

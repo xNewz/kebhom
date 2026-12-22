@@ -1,5 +1,6 @@
 "use client";
 
+import { cycleRange, getCurrentCycleMonthYear } from "@/lib/cycle";
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
@@ -91,25 +92,19 @@ export default function Insights() {
   const loadingData = !ready.transactions;
   const [insightFilter, setInsightFilter] = useState<InsightFilter>("all");
 
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
-  const YEARS = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i);
+  const active = getCurrentCycleMonthYear(new Date(), userSettings?.paydayDate || 1);
+  const [chosenMonth, setSelectedMonth] = useState<number>();
+  const [chosenYear, setSelectedYear] = useState<number>();
+  const selectedMonth = chosenMonth ?? active.month;
+  const selectedYear = chosenYear ?? active.year;
+  const YEARS = Array.from({ length: 5 }, (_, i) => Math.max(active.year, new Date().getFullYear()) - i);
 
   const analysis = useMemo(() => {
     const paydayDate = userSettings?.paydayDate || 1;
-    const monthOffset = paydayDate > 15 ? -1 : 0;
+    const { start: cycleStart, end: cycleEnd } = cycleRange(selectedYear, selectedMonth, paydayDate);
+    const { start: lastCycleStart, end: lastCycleEnd } = cycleRange(selectedYear, selectedMonth - 1, paydayDate);
 
-    const cycleStart = new Date(selectedYear, selectedMonth + monthOffset, paydayDate);
-    cycleStart.setHours(0, 0, 0, 0);
-    const cycleEnd = new Date(selectedYear, selectedMonth + monthOffset + 1, paydayDate - 1);
-    cycleEnd.setHours(23, 59, 59, 999);
-
-    const lastCycleStart = new Date(selectedYear, selectedMonth + monthOffset - 1, paydayDate);
-    lastCycleStart.setHours(0, 0, 0, 0);
-    const lastCycleEnd = new Date(selectedYear, selectedMonth + monthOffset, paydayDate - 1);
-    lastCycleEnd.setHours(23, 59, 59, 999);
-
-    const totalCycleDays = Math.max(1, Math.round((cycleEnd.getTime() - cycleStart.getTime()) / 86400000) + 1);
+    const totalCycleDays = Math.max(1, Math.round((cycleEnd.getTime() - cycleStart.getTime()) / 86400000));
     const today = new Date();
     const isCurrentCycle = today >= cycleStart && today <= cycleEnd;
     const elapsedDays = isCurrentCycle

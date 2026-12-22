@@ -1,5 +1,6 @@
 "use client";
 
+import { DataSettings } from "./DataSettings";
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -73,6 +74,7 @@ export function AppSidebar() {
   const { user, logout } = useAuth();
   const { isMobile, setOpenMobile } = useSidebar();
 
+  const [dataOpen,setDataOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isClearDataOpen, setIsClearDataOpen] = useState(false);
   const [isWidgetSetupOpen, setIsWidgetSetupOpen] = useState(false);
@@ -270,6 +272,9 @@ export function AppSidebar() {
                     <UserCircle />
                     <span>แก้ไขโปรไฟล์</span>
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => { closeMobile(); setDataOpen(true); }}>
+                    <Download /> สำรองข้อมูลและโหมดออฟไลน์
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => {
@@ -299,6 +304,7 @@ export function AppSidebar() {
         <SidebarRail />
       </Sidebar>
 
+      {dataOpen && <DataSettings close={()=>setDataOpen(false)} />}
       {isWidgetSetupOpen && <WidgetSetup close={() => setIsWidgetSetupOpen(false)} />}
       <LineAlertModal isOpen={isLineAlertOpen} onClose={() => setIsLineAlertOpen(false)} />
       <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />

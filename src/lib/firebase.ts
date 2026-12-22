@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 
 // TODO: Replace with your actual Firebase config
 // You can get this from the Firebase Console -> Project Settings -> General -> Your apps
@@ -15,7 +15,24 @@ const firebaseConfig = {
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+export let offlineEnabled = false;
+function database() {
+  if (typeof window !== "undefined") {
+    try {
+      if (localStorage.getItem("offlineCache") === "enabled") {
+        const instance = initializeFirestore(app, {
+          localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+        });
+        offlineEnabled = true;
+        return instance;
+      }
+    } catch {
+      console.warn("Persistent cache unavailable");
+    }
+  }
+  return getFirestore(app);
+}
+export const db = database();
 export const googleProvider = new GoogleAuthProvider();
 
 // Allowed Email (Restrict to only one user)

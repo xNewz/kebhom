@@ -16,13 +16,25 @@ function fixture(overrides = {}, { settings = { monthlyBudget: 3000, paydayDate:
     set: data => { record = { ...record, ...data }; },
     delete: () => { record = undefined; },
   };
-  const query = label => ({
+  const query = (label, filters = []) => ({
     where(field, op, value) {
+      if (field === "date") {
+        assert.ok([">=", "<"].includes(op));
+        assert.match(value, /^\d{4}-\d{2}-\d{2}$/);
+        return query(label, [...filters, op]);
+      }
       assert.equal(op, "==");
       if (field === "userId") assert.equal(value, owner);
       return query(field === "type" ? value : label);
     },
-    select: () => ({ get: () => ({ docs: txDocs.map(d => ({ data: () => d })) }) }),
+    orderBy(field, direction) {
+      assert.equal(direction, "desc");
+      return query(label, [...filters, field]);
+    },
+    select() {
+      assert.deepEqual(filters, [">=", "<", "date", "createdAt"]);
+      return { get: () => ({ docs: txDocs.map(d => ({ data: () => d })) }) };
+    },
     aggregate: () => ({ get: () => ({ data: () => ({
       total: { accounts: 10, income: 20, expense: 4.75 }[label],
     }) }) }),
@@ -50,7 +62,7 @@ function fixture(overrides = {}, { settings = { monthlyBudget: 3000, paydayDate:
   const source = readFileSync(new URL("../src/app/api/widget/route.ts", import.meta.url), "utf8");
   const exports = {};
   compileFunction(ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }),
-    ["require", "exports"])(name => modules[name] ?? require(name), exports);
+    ["require", "exports"])(name => modules[name] ?? (name.startsWith("@/lib/") ? require("../src/" + name.slice(2) + ".ts") : require(name)), exports);
   const call = (action, token) => exports.POST(new Request("https://example.test/api/widget?action=" + action, {
     method: "POST", headers: { Authorization: "Bearer " + token },
   }));

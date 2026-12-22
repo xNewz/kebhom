@@ -1,3 +1,4 @@
+import Security
 import Foundation
 import SwiftUI
 import ActivityKit
@@ -16,21 +17,82 @@ struct KebhomActivityAttributes: ActivityAttributes {
     var title: String = "Kebhom"
 }
 
+private enum Vault {
+    static func query(_ name: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrAccessGroup as String: Bundle.main.object(forInfoDictionaryKey: "WidgetKeyGroup") as? String ?? "",
+         kSecAttrService as String: "th.kebhom.widget",
+         kSecAttrAccount as String: name]
+    }
+
+    static func read(_ name: String) -> Data? {
+        var item: CFTypeRef?
+        var request = query(name)
+        request[kSecReturnData as String] = true
+        guard SecItemCopyMatching(request as CFDictionary, &item) == errSecSuccess else { return nil }
+        return item as? Data
+    }
+
+    static func write(_ data: Data, to name: String) -> Bool {
+        let request = query(name)
+        let attrs: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        let result = SecItemUpdate(request as CFDictionary, attrs as CFDictionary)
+        if result != errSecItemNotFound { return result == errSecSuccess }
+        return SecItemAdd(request.merging(attrs) { _, value in value } as CFDictionary, nil) == errSecSuccess
+    }
+
+    static func remove(_ name: String) { SecItemDelete(query(name) as CFDictionary) }
+}
+
 enum Store {
     static let prefs = UserDefaults(suiteName: "group.th.kebhom.widget")!
     static var site: String { prefs.string(forKey: "site") ?? "" }
-    static var key: String { prefs.string(forKey: "key") ?? "" }
+    static var key: String {
+        guard !site.isEmpty else { return "" }
+        if let legacy = prefs.string(forKey: "key"), !legacy.isEmpty {
+            guard setKey(legacy) else { return "" }
+        }
+        return Vault.read("key:" + site).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+
+    static func setKey(_ key: String) -> Bool {
+        guard !site.isEmpty, Vault.write(Data(key.utf8), to: "key:" + site) else { return false }
+        prefs.removeObject(forKey: "key")
+        Vault.remove("last:" + site)
+        return true
+    }
+
+    static func cache(_ reply: Reply, for token: String) {
+        guard visible, key == token, let data = try? JSONEncoder().encode(reply) else { return }
+        _ = Vault.write(data, to: "last:" + site)
+    }
+
+    static func cached(for token: String) -> Reply? {
+        guard visible, key == token, let data = Vault.read("last:" + site),
+              let reply = try? JSONDecoder().decode(Reply.self, from: data),
+              let timestamp = reply.updated else { return nil }
+        let date = Date(timeIntervalSince1970: timestamp / 1000)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Bangkok")!
+        guard calendar.isDateInToday(date), (-21600...0).contains(date.timeIntervalSinceNow) else { return nil }
+        return reply
+    }
     static var visible: Bool { prefs.bool(forKey: "visible") }
     static var liveActivityEnabled: Bool {
         if prefs.object(forKey: "liveActivityEnabled") == nil { return true }
         return prefs.bool(forKey: "liveActivityEnabled")
     }
     static func clear() {
+        Vault.remove("key:" + site)
+        Vault.remove("last:" + site)
         for field in ["site", "key", "visible", "liveActivityEnabled"] { prefs.removeObject(forKey: field) }
     }
 }
 
-struct Reply: Decodable {
+struct Reply: Codable {
     var key: String?
     var balance: String?
     var updated: Double?
@@ -56,7 +118,10 @@ final class API: NSObject, URLSessionTaskDelegate {
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         let (data, response) = try await URLSession.shared.data(for: request, delegate: API())
         let status = (response as? HTTPURLResponse)?.statusCode
-        if status == 401 { throw URLError(.userAuthenticationRequired) }
+        if status == 401 || status == 403 {
+            if action == "balance", token == Store.key { Vault.remove("last:" + site) }
+            throw URLError(.userAuthenticationRequired)
+        }
         guard status == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(Reply.self, from: data)
     }

@@ -544,6 +544,13 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
     }
 
     func setSite(_ newSite: String) {
+        if Store.site != newSite {
+            pendingAuthToken = nil
+            Store.clear()
+            isPaired = false
+            WidgetCenter.shared.reloadAllTimelines()
+            Task { await stopLiveActivity() }
+        }
         Store.prefs.set(newSite, forKey: "site")
         site = newSite
         loadError = nil
@@ -623,7 +630,9 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
     }
 
     private func completeWebAuth(_ token: String) {
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let url = self.webView?.url,
+                  normalizeSiteURL(url.absoluteString) == self.site else { return }
             guard let encoded = try? JSONEncoder().encode(token),
                   let literal = String(data: encoded, encoding: .utf8) else { return }
             let js = "if (window.__kebhomCompleteAuth) { window.__kebhomCompleteAuth(\(literal)); true; } else { false; }"
@@ -662,7 +671,9 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
     // MARK: - JS Bridge
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "kebhom", let body = message.body as? [String: Any],
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              normalizeSiteURL(url.absoluteString) == site,
+              message.name == "kebhom", let body = message.body as? [String: Any],
               let type = body["type"] as? String else { return }
 
         switch type {
@@ -715,13 +726,18 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let currentSite = Store.site
         let currentKey = Store.key
-        guard !currentSite.isEmpty, !currentKey.isEmpty else { return }
+        guard Store.visible, !currentSite.isEmpty, !currentKey.isEmpty else {
+            await stopLiveActivity()
+            return
+        }
 
         let existing = Activity<KebhomActivityAttributes>.activities
         guard forceStart || Store.liveActivityEnabled || !existing.isEmpty else { return }
 
         do {
             let data = try await API.call(currentSite, "balance", currentKey)
+            guard currentKey == Store.key, currentSite == Store.site else { return }
+            Store.cache(data, for: currentKey)
             let balance = Double(data.balance ?? "") ?? 0
             let dailyBudget = Double(data.dailyBudget ?? "") ?? 0
             let dailyRemaining = Double(data.dailyRemaining ?? "") ?? 0
@@ -752,7 +768,10 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
                 )
             }
         } catch {
-            // Ignore transient network or Live Activity errors
+            if (error as? URLError)?.code == .userAuthenticationRequired {
+                await stopLiveActivity()
+                WidgetCenter.shared.reloadAllTimelines()
+            }
         }
     }
 
@@ -773,9 +792,11 @@ final class WebAppController: NSObject, ObservableObject, WKNavigationDelegate, 
 
     private func pairWidget(origin: String, code: String, notify: Bool) async {
         do {
-            guard let key = try await API.call(origin, "pair", code).key else { return }
-            Store.prefs.set(origin, forKey: "site")
-            Store.prefs.set(key, forKey: "key")
+            guard origin == Store.site, let key = try await API.call(origin, "pair", code).key else { return }
+            guard origin == Store.site, Store.setKey(key) else {
+                showToast("เก็บรหัสจับคู่ใน Keychain ไม่สำเร็จ")
+                return
+            }
             if Store.prefs.object(forKey: "visible") == nil {
                 Store.prefs.set(true, forKey: "visible")
             }

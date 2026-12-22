@@ -1,3 +1,4 @@
+import { positiveAmount } from "@/lib/money";
 import React, { useState, useEffect } from "react";
 import {
   Dialog,
@@ -75,6 +76,7 @@ export const SubscriptionModal: React.FC<Props> = ({ isOpen, onClose, existingSu
     }
   }, [existingSubscription, isOpen, accounts]);
 
+  const saving = React.useRef(false);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
@@ -84,16 +86,25 @@ export const SubscriptionModal: React.FC<Props> = ({ isOpen, onClose, existingSu
       return;
     }
 
+    if (saving.current) return;
+    const checkedAmount = positiveAmount(amount);
+    if (checkedAmount === null) {
+      toast.error("กรอกยอดเงินมากกว่า 0 และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
+      return;
+    }
+    saving.current = true;
     setLoading(true);
     try {
       const data = {
         userId: user.uid,
         name,
-        amount: parseFloat(amount),
+        amount: checkedAmount,
         accountId,
         category,
         cycle,
         nextBillingDate,
+        billingDay: existingSubscription?.nextBillingDate === nextBillingDate && existingSubscription.billingDay
+          ? existingSubscription.billingDay : Number(nextBillingDate.slice(-2)),
         color,
         icon: iconName,
         isActive,
@@ -114,6 +125,7 @@ export const SubscriptionModal: React.FC<Props> = ({ isOpen, onClose, existingSu
       console.error("Error saving subscription: ", error);
       toast.error("ไม่สามารถบันทึกได้");
     } finally {
+      saving.current = false;
       setLoading(false);
     }
   };

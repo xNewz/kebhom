@@ -1,3 +1,4 @@
+import { positiveAmount } from "@/lib/money";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   Dialog,
@@ -10,8 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EXPENSE_CATEGORY_GROUPS, INCOME_CATEGORIES, type TransactionType, type Transaction, type Account, EXTENDED_BANK_LISTS } from "@/types";
-import { db } from "@/lib/firebase";
-import { collection, addDoc, doc, updateDoc } from "firebase/firestore";
+import { db, offlineEnabled } from "@/lib/firebase";
+import { collection, doc, setDoc, updateDoc } from "firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { format, addDays } from "date-fns";
@@ -111,18 +112,24 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
       setDebtId("");
       setGoalId("");
       setRepayDueDate("");
-      if (accounts.length > 0) {
-        setAccountId(current => current || accounts[0].id);
-      }
-    }
-  }, [existingTransaction, isOpen, accounts]);
 
+    }
+  }, [existingTransaction, isOpen]);
+
+  useEffect(() => {
+    if (isOpen && !existingTransaction && accounts.length > 0) {
+      setAccountId(current => accounts.some(a => a.id === current) ? current : accounts[0].id);
+    }
+  }, [isOpen, existingTransaction, accounts]);
+
+  const [slipHash, setSlipHash] = useState("");
   const scanRef = React.useRef<AbortController | null>(null);
-  const [preview, setPreview] = useState<Awaited<ReturnType<typeof scanSlip>> | null>(null);
+  const [preview, setPreview] = useState<(Awaited<ReturnType<typeof scanSlip>> & { hash: string }) | null>(null);
 
   useEffect(() => {
     return () => {
       setPreview(null);
+      setSlipHash("");
       setIsProcessingSlip(false);
       scanRef.current?.abort();
       scanRef.current = null;
@@ -149,9 +156,16 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
       toast.error("อ่านสลิปนานเกินไป กรุณาลองอีกครั้ง");
     }, 60000);
     try {
+      const bytes = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+      const hash = Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, "0")).join("");
+      if (controller.signal.aborted) return;
+      if (allTransactions.some(item => item.slipHash === hash && item.id !== existingTransaction?.id)) {
+        toast.warning("เคยบันทึกสลิปนี้แล้ว กรุณาตรวจประวัติรายการ");
+        return;
+      }
       const result = await scanSlip(file, controller.signal);
       if (controller.signal.aborted) return;
-      if (result.amount || result.date || result.time) setPreview(result);
+      if (result.amount || result.date || result.time) setPreview({ ...result, hash });
       else toast.warning("อ่านข้อมูลไม่ชัดเจน ลองใช้ภาพต้นฉบับหรือกรอกเอง");
     } catch {
       if (!controller.signal.aborted) toast.error("อ่านสลิปไม่ได้ กรุณาตรวจสอบไฟล์และการเชื่อมต่อ");
@@ -164,10 +178,15 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
     }
   };
 
+  const saving = React.useRef(false);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isProcessingSlip || preview) return;
     if (!user || !amount || !date) return;
+    if (!navigator.onLine && !offlineEnabled) {
+      toast.error("ออฟไลน์อยู่ กรุณาเชื่อมต่อก่อนบันทึก");
+      return;
+    }
     
     if (type !== "transfer" && !category) return;
 
@@ -187,6 +206,13 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
       }
     }
 
+    if (saving.current) return;
+    const checkedAmount = positiveAmount(amount);
+    if (checkedAmount === null) {
+      toast.error("กรอกยอดเงินมากกว่า 0 และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
+      return;
+    }
+    saving.current = true;
     setLoading(true);
     try {
       const pendingTags = tagInput
@@ -199,7 +225,8 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
         userId: user.uid,
         accountId: accountId || null,
         toAccountId: type === "transfer" ? (toAccountId || null) : null,
-        amount: Math.round(((parseFloat(amount) || 0) + Number.EPSILON) * 100) / 100,
+        amount: checkedAmount,
+        ...(slipHash && { slipHash }),
         type,
         category: type === "transfer" ? "โอนเงิน" : category,
         date,
@@ -210,22 +237,27 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
         repayDueDate: type === "expense" && category === "ให้ยืม" && repayDueDate ? repayDueDate : null,
       };
 
-      if (existingTransaction) {
-        await updateDoc(doc(db, "transactions", existingTransaction.id), data);
-        toast.success("อัปเดตรายการสำเร็จ");
-      } else {
-        await addDoc(collection(db, "transactions"), {
-          ...data,
-          createdAt: Date.now(),
-        });
-        toast.success("เพิ่มรายการสำเร็จ");
+      const ref = existingTransaction ? doc(db, "transactions", existingTransaction.id)
+        : slipHash ? doc(db, "transactions", "slip_" + slipHash) : doc(collection(db, "transactions"));
+      if (!existingTransaction && slipHash && allTransactions.some(tx => tx.id === ref.id || tx.slipHash === slipHash)) {
+        toast.warning("สลิปนี้ถูกบันทึกแล้ว");
+        return;
       }
-      void triggerInstantBudgetAlert(user, data.type, data.category);
+      const write = existingTransaction ? updateDoc(ref, data) : setDoc(ref, { ...data, createdAt: Date.now() });
+      if (!navigator.onLine && offlineEnabled) {
+        toast.info("รอซิงก์รายการเมื่อกลับมาออนไลน์");
+        void write.then(() => toast.success("ซิงก์รายการแล้ว")).catch(() => toast.error("ซิงก์ไม่สำเร็จ โปรดตรวจสอบประวัติ"));
+      } else {
+        await write;
+        toast.success(existingTransaction ? "อัปเดตรายการสำเร็จ" : "เพิ่มรายการสำเร็จ");
+        void triggerInstantBudgetAlert(user, data.type, data.category);
+      }
       onClose();
     } catch (error) {
       console.error("Error saving document: ", error);
       toast.error("ไม่สามารถบันทึกรายการได้");
     } finally {
+      saving.current = false;
       setLoading(false);
     }
   };
@@ -271,6 +303,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                 <div className="flex gap-2">
                   <Button type="button" size="sm" disabled={!date && !(preview.date && preview.time) && !preview.amount}
                     onClick={() => {
+                      setSlipHash(preview.hash);
                       if (preview.amount) setAmount(preview.amount);
                       const [day, clock] = date.split("T");
                       if ((preview.date || day) && (preview.time || clock)) {
@@ -317,6 +350,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
             <Label>จำนวนเงิน (บาท)</Label>
             <Input
               type="number"
+              min="0.01"
               placeholder="0.00"
               step="0.01"
               value={amount}

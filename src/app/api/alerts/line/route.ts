@@ -1,3 +1,5 @@
+import { dailyLimit } from "@/lib/money";
+import { getCurrentCycleRange } from "@/lib/cycle";
 import { NextResponse } from "next/server";
 import QuickChart from "quickchart-js";
 import { getAdminDb } from "@/lib/firebaseAdmin";
@@ -45,25 +47,6 @@ function formatThaiShort(year: number, month: number, day: number): string {
   return `${day} ${THAI_MONTHS_SHORT[month]} ${year + 543}`;
 }
 
-function getCurrentCycleRange(year: number, month: number, day: number, paydayDate: number) {
-  const todayLocal = new Date(year, month, day);
-  const monthOffset = paydayDate > 15 ? -1 : 0;
-
-  const makeRange = (y: number, m: number) => {
-    const start = new Date(y, m + monthOffset, paydayDate);
-    const end = new Date(y, m + monthOffset + 1, paydayDate - 1, 23, 59, 59, 999);
-    return { start, end };
-  };
-
-  for (const delta of [0, -1, 1]) {
-    const probe = new Date(year, month + delta, 1);
-    const range = makeRange(probe.getFullYear(), probe.getMonth());
-    if (todayLocal >= range.start && todayLocal <= range.end) {
-      return range;
-    }
-  }
-  return makeRange(year, month);
-}
 
 function extractApiKey(request: Request, url: URL): string | null {
   const headerKey = request.headers.get("x-api-key");
@@ -242,9 +225,8 @@ async function handleAlertRequest(request: Request) {
       1,
       Math.round((cycleEndDate.getTime() - todayStart.getTime()) / 86400000)
     );
-    const expenseBeforeToday = totalExpense - spentToday;
-    const averageBudgetPerDay = Math.max(0, (budget - expenseBeforeToday) / daysLeftIncludingToday);
-    const remainingDailyBudget = averageBudgetPerDay - spentToday;
+    const { limit:averageBudgetPerDay, remaining:remainingDailyBudget } =
+      dailyLimit(budget,totalExpense,spentToday,daysLeftIncludingToday);
     const remainingMonthlyBudget = budget - totalExpense;
 
     // Collect smart alerts (respecting user's smartAlerts config)

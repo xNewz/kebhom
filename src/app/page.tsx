@@ -1,5 +1,8 @@
 "use client";
 
+import { SpendingPlan } from "@/components/SpendingPlan";
+import { dailyLimit, spending } from "@/lib/money";
+import { cycleRange, getCurrentCycleMonthYear } from "@/lib/cycle";
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
@@ -7,16 +10,13 @@ import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { db } from "@/lib/firebase";
 import {
   collection,
-  query,
-  where,
   deleteDoc,
   doc,
   addDoc,
   updateDoc,
-  getDocs,
   setDoc,
 } from "firebase/firestore";
-import type { Transaction, Account, UserSettings, Debt, Subscription } from "@/types";
+import type { Transaction, Account } from "@/types";
 import {
   EXPENSE_CATEGORY_GROUPS,
   EXTENDED_BANK_LISTS,
@@ -55,7 +55,6 @@ import {
   Hash,
   X,
 } from "lucide-react";
-import { WidgetSetup } from "@/components/WidgetSetup";
 import { QuickTemplatesBar } from "@/components/QuickTemplatesBar";
 import { TransactionModal } from "@/components/TransactionModal";
 import { TransactionDetailsModal } from "@/components/TransactionDetailsModal";
@@ -142,33 +141,6 @@ function formatAxisBaht(val: number): string {
   return `฿${val}`;
 }
 
-function getCurrentCycleMonthYear(date: Date, paydayDate: number) {
-  const monthOffset = paydayDate > 15 ? -1 : 0;
-  const checkMonth = (y: number, m: number) => {
-    const start = new Date(y, m + monthOffset, paydayDate);
-    const end = new Date(y, m + monthOffset + 1, paydayDate - 1);
-    end.setHours(23, 59, 59, 999);
-    return date >= start && date <= end;
-  };
-
-  const y = date.getFullYear();
-  const m = date.getMonth();
-
-  if (checkMonth(y, m)) return { month: m, year: y };
-
-  const prevDate = new Date(y, m - 1, 1);
-  if (checkMonth(prevDate.getFullYear(), prevDate.getMonth())) {
-    return { month: prevDate.getMonth(), year: prevDate.getFullYear() };
-  }
-
-  const nextDate = new Date(y, m + 1, 1);
-  if (checkMonth(nextDate.getFullYear(), nextDate.getMonth())) {
-    return { month: nextDate.getMonth(), year: nextDate.getFullYear() };
-  }
-
-  return { month: m, year: y };
-}
-
 export default function Dashboard() {
   const { user, loading } = useAuth();
   const router = useRouter();
@@ -184,8 +156,8 @@ export default function Dashboard() {
   const loadingAccs = !ready.accounts;
   const settingsLoaded = ready.settings;
 
+  const [transactionToEdit, setTransactionToEdit] = useState<Transaction | undefined>(undefined);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [widgetSetup, setWidgetSetup] = useState(false);
   const [scanMode, setScanMode] = useState(false);
 
   useEffect(() => {
@@ -242,7 +214,6 @@ export default function Dashboard() {
   const [isLendingHistoryOpen, setIsLendingHistoryOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isClearDataModalOpen, setIsClearDataModalOpen] = useState(false);
-  const [transactionToEdit, setTransactionToEdit] = useState<Transaction | undefined>(undefined);
   const [transactionToView, setTransactionToView] = useState<Transaction | undefined>(undefined);
   const [accountToEdit, setAccountToEdit] = useState<Account | undefined>(undefined);
   const [txIdToDelete, setTxIdToDelete] = useState<string | null>(null);
@@ -343,72 +314,9 @@ export default function Dashboard() {
 
 
 
-  // Subscription Auto-Processor
-  useEffect(() => {
-    if (!user) return;
-
-    const processSubscriptions = async () => {
-      try {
-        const qSubs = query(
-          collection(db, "subscriptions"),
-          where("userId", "==", user.uid),
-          where("isActive", "==", true)
-        );
-        const querySnapshot = await getDocs(qSubs);
-
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        querySnapshot.forEach(async (docSnap) => {
-          const sub = { id: docSnap.id, ...docSnap.data() } as Subscription;
-          const nextDate = new Date(sub.nextBillingDate);
-          nextDate.setHours(0, 0, 0, 0);
-
-          let hasUpdates = false;
-          const currentNextDate = nextDate;
-
-          while (currentNextDate <= today) {
-            hasUpdates = true;
-
-            await addDoc(collection(db, "transactions"), {
-              userId: user.uid,
-              accountId: sub.accountId,
-              amount: sub.amount,
-              type: "expense",
-              category: sub.category,
-              date: currentNextDate.toISOString(),
-              note: `รายจ่ายประจำ: ${sub.name}`,
-              createdAt: Date.now(),
-            });
-
-            if (sub.cycle === "monthly") {
-              currentNextDate.setMonth(currentNextDate.getMonth() + 1);
-            } else {
-              currentNextDate.setFullYear(currentNextDate.getFullYear() + 1);
-            }
-          }
-
-          if (hasUpdates) {
-            await updateDoc(doc(db, "subscriptions", sub.id), {
-              nextBillingDate: currentNextDate.toISOString().split("T")[0],
-            });
-            toast.success(`หักเงินรายจ่าย ${sub.name} อัตโนมัติ`);
-          }
-        });
-      } catch (error) {
-        console.error("Error processing subscriptions:", error);
-      }
-    };
-
-    processSubscriptions();
-  }, [user]);
-
   const actualPayday = userSettings?.paydayDate || 1;
   const paydayDate = viewMode === "calendar" ? 1 : actualPayday;
-  const monthOffset = paydayDate > 15 ? -1 : 0;
-  const cycleStartDate = new Date(selectedYear, selectedMonth + monthOffset, paydayDate);
-  const cycleEndDate = new Date(selectedYear, selectedMonth + monthOffset + 1, paydayDate - 1);
-  cycleEndDate.setHours(23, 59, 59, 999);
+  const { start: cycleStartDate, end: cycleEndDate } = cycleRange(selectedYear, selectedMonth, paydayDate);
 
   const filteredTransactions = transactions.filter((t) => {
     const d = new Date(t.date);
@@ -512,9 +420,7 @@ export default function Dashboard() {
     return acc + excess;
   }, 0);
 
-  const totalExpense = filteredTransactions
-    .filter((t) => t.type === "expense" && !isLendingExpense(t))
-    .reduce((acc, t) => acc + t.amount, 0);
+  const totalExpense = filteredTransactions.reduce((sum,t)=>sum+spending(t),0);
 
   const incomeTxCount = filteredTransactions.filter((t) => {
     if (t.type !== "income") return false;
@@ -816,7 +722,7 @@ export default function Dashboard() {
   };
 
   const handleExportRef = React.useRef(handleExport);
-  handleExportRef.current = handleExport;
+  useEffect(() => { handleExportRef.current = handleExport; });
 
   useEffect(() => {
     const onBudget = () => setIsBudgetModalOpen(true);
@@ -901,13 +807,9 @@ export default function Dashboard() {
     );
   }
 
-  const expenseBeforeToday = isCurrentMonth ? totalExpense - spentToday : totalExpense;
-
-  const averageBudgetPerDay = isCurrentMonth
-    ? Math.max(0, (budget - expenseBeforeToday) / daysLeftIncludingToday)
-    : budget / daysInMonth;
-
-  const remainingDailyBudget = averageBudgetPerDay - spentToday;
+  const daily = dailyLimit(budget,totalExpense,spentToday,daysLeftIncludingToday);
+  const averageBudgetPerDay = isCurrentMonth ? daily.limit : budget/daysInMonth;
+  const remainingDailyBudget = isCurrentMonth ? daily.remaining : averageBudgetPerDay;
   const daysLeftAfterToday = daysLeftIncludingToday - 1;
   const futureAverageBudget =
     daysLeftAfterToday > 0 ? Math.max(0, (budget - totalExpense) / daysLeftAfterToday) : 0;
@@ -1291,6 +1193,7 @@ export default function Dashboard() {
           </Card>
         </section>
 
+        <SpendingPlan balance={overallBalance} hidden={hideBalance} />
         {/* Quick Templates (1-Click Logging) */}
         <QuickTemplatesBar
           templates={userSettings?.quickTemplates || []}
@@ -2590,7 +2493,6 @@ export default function Dashboard() {
         </section>
       </main>
 
-      {widgetSetup && <WidgetSetup close={() => setWidgetSetup(false)} />}
       <TransactionModal
         scanMode={scanMode}
         isOpen={isModalOpen}

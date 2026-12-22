@@ -1,46 +1,40 @@
+import { dailyLimit, spending } from "@/lib/money";
+import { getCurrentCycleRange, dateKey } from "@/lib/cycle";
+import { getBangkokDateParts, parseBangkokDate } from "@/lib/bangkokDate";
 import { createHash, randomBytes } from "node:crypto";
 import { getAuth } from "firebase-admin/auth";
 import { AggregateField, Timestamp } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebaseAdmin";
-import { parseBangkokDate } from "@/lib/bangkokDate";
 
 // Same single-owner boundary as firestore.rules. Admin SDK bypasses rules.
-const owner = "aWBhtKFUOiMG2hnm4AgFhkA1BWI3";
+import { OWNER_UID as owner } from "@/lib/owner";
 const secret = () => randomBytes(32).toString("hex");
-const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+const digest = (value: string) =>
+  createHash("sha256").update(value).digest("hex");
 const reply = (body: object, status = 200) =>
-  Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+  Response.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
 
-const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 86400000;
 
-function bkkMs(year: number, month: number, day: number, endOfDay = false) {
-  return Date.UTC(year, month, day, endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0) - BANGKOK_OFFSET_MS;
-}
-
-function currentCycle(nowMs: number, paydayDate: number) {
-  const bkk = new Date(nowMs + BANGKOK_OFFSET_MS);
-  const y = bkk.getUTCFullYear();
-  const m = bkk.getUTCMonth();
-  const d = bkk.getUTCDate();
-  const monthOffset = paydayDate > 15 ? -1 : 0;
-  const rangeFor = (year: number, month: number) => ({
-    start: bkkMs(year, month + monthOffset, paydayDate, false),
-    end: bkkMs(year, month + monthOffset + 1, paydayDate - 1, true),
-  });
-  for (const delta of [0, -1, 1]) {
-    const r = rangeFor(y, m + delta);
-    if (nowMs >= r.start && nowMs <= r.end) {
-      return { ...r, todayStart: bkkMs(y, m, d, false), todayEnd: bkkMs(y, m, d, true) };
-    }
-  }
-  const r = rangeFor(y, m);
-  return { ...r, todayStart: bkkMs(y, m, d, false), todayEnd: bkkMs(y, m, d, true) };
+function currentCycle(now: number, payday: number) {
+  const { year, month, day } = getBangkokDateParts(now);
+  const range = getCurrentCycleRange(year, month, day, payday);
+  const start = parseBangkokDate(dateKey(range.start)).getTime();
+  const end = parseBangkokDate(dateKey(range.end)).getTime() + DAY_MS - 1;
+  const todayStart = parseBangkokDate(
+    dateKey(new Date(year, month, day)),
+  ).getTime();
+  return { start, end, todayStart, todayEnd: todayStart + DAY_MS - 1 };
 }
 
 export async function POST(request: Request) {
   const action = new URL(request.url).searchParams.get("action");
-  const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
+  const token = request.headers
+    .get("authorization")
+    ?.match(/^Bearer (\S+)$/)?.[1];
   if (!token) return reply({}, 401);
   let stage = "init";
   try {
@@ -57,7 +51,10 @@ export async function POST(request: Request) {
         return reply({ revoked: true });
       }
       const code = secret();
-      await state.set({ code: digest(code), until: Date.now() + 300000 }, { merge: true });
+      await state.set(
+        { code: digest(code), until: Date.now() + 300000 },
+        { merge: true },
+      );
       if (action === "native_auth") {
         stage = "auth";
         const customToken = await getAuth().createCustomToken(owner);
@@ -68,12 +65,19 @@ export async function POST(request: Request) {
     if (!/^[a-f0-9]{64}$/.test(token)) return reply({}, 401);
     if (action === "pair") {
       const key = secret();
-      const ok = await db.runTransaction(async tx => {
+      const ok = await db.runTransaction(async (tx) => {
         const data = (await tx.get(state)).data();
-        if (!data || data.code !== digest(token) || data.until <= Date.now()) return false;
+        if (!data || data.code !== digest(token) || data.until <= Date.now())
+          return false;
         const now = Date.now();
-        const keys = Object.fromEntries(Object.entries(data.keys ?? {}).filter(([, expiry]) => Number(expiry) > now));
-        tx.set(state, { keys: { ...keys, [digest(key)]: now + 30 * 86400000 } });
+        const keys = Object.fromEntries(
+          Object.entries(data.keys ?? {}).filter(
+            ([, expiry]) => Number(expiry) > now,
+          ),
+        );
+        tx.set(state, {
+          keys: { ...keys, [digest(key)]: now + 30 * 86400000 },
+        });
         return true;
       });
       return ok ? reply({ key }) : reply({}, 401);
@@ -84,40 +88,66 @@ export async function POST(request: Request) {
 
     const accounts = db.collection("accounts").where("userId", "==", owner);
     const items = db.collection("transactions").where("userId", "==", owner);
-    const sum = (type: string) => items.where("type", "==", type)
-      .aggregate({ total: AggregateField.sum("amount") }).get();
-    const [initial, income, expense, settingsSnap, txSnap] = await Promise.all([
+    const sum = (type: string) =>
+      items
+        .where("type", "==", type)
+        .aggregate({ total: AggregateField.sum("amount") })
+        .get();
+    const settings = (await db.collection("settings").doc(owner).get()).data();
+    const monthlyBudget = Number(settings?.monthlyBudget) || 0;
+    const cycle = currentCycle(Date.now(), Number(settings?.paydayDate) || 1);
+    // Legacy UTC ISO strings and local datetime inputs coexist. Include boundary
+    // dates on either side, then filter exact instants in Bangkok below.
+    const lower = new Date(cycle.start - DAY_MS).toISOString().slice(0, 10);
+    const upper = new Date(cycle.end + 2 * DAY_MS).toISOString().slice(0, 10);
+    const [initial, income, expense, txSnap] = await Promise.all([
       accounts.aggregate({ total: AggregateField.sum("initialBalance") }).get(),
       sum("income"),
       sum("expense"),
-      db.collection("settings").doc(owner).get(),
-      items.select("amount", "type", "category", "date", "isForgiven").get(),
+      items
+        .where("date", ">=", lower)
+        .where("date", "<", upper)
+        // Match the existing userId/date/createdAt composite index.
+        .orderBy("date", "desc")
+        .orderBy("createdAt", "desc")
+        .select("amount", "type", "category", "date", "isForgiven")
+        .get(),
     ]);
-    const balance = initial.data().total + income.data().total - expense.data().total;
-
-    const settings = settingsSnap.data() as { monthlyBudget?: number; paydayDate?: number } | undefined;
-    const monthlyBudget = Number(settings?.monthlyBudget) || 0;
-    const paydayDate = Number(settings?.paydayDate) || 1;
-    const nowMs = Date.now();
-    const cycle = currentCycle(nowMs, paydayDate);
+    const balance =
+      initial.data().total + income.data().total - expense.data().total;
 
     let monthlySpent = 0;
     let spentToday = 0;
     for (const doc of txSnap.docs) {
-      const tx = doc.data() as { amount?: number; type?: string; category?: string; date?: string; isForgiven?: boolean };
-      if (tx.type !== "expense") continue;
-      if (tx.category === "ให้ยืม" && !tx.isForgiven) continue;
+      const tx = doc.data() as {
+        amount?: number;
+        type?: string;
+        category?: string;
+        date?: string;
+        isForgiven?: boolean;
+      };
+      const amt = spending({
+        ...tx,
+        type: tx.type ?? "",
+        amount: Number(tx.amount) || 0,
+      });
+      if (!amt) continue;
       const ms = tx.date ? parseBangkokDate(tx.date).getTime() : NaN;
       if (!Number.isFinite(ms) || ms < cycle.start || ms > cycle.end) continue;
-      const amt = Number(tx.amount) || 0;
       monthlySpent += amt;
       if (ms >= cycle.todayStart && ms <= cycle.todayEnd) spentToday += amt;
     }
 
-    const daysLeftIncludingToday = Math.max(1, Math.round((cycle.end - cycle.todayStart) / DAY_MS));
-    const expenseBeforeToday = monthlySpent - spentToday;
-    const dailyBudget = monthlyBudget > 0 ? Math.max(0, (monthlyBudget - expenseBeforeToday) / daysLeftIncludingToday) : 0;
-    const dailyRemaining = monthlyBudget > 0 ? dailyBudget - spentToday : 0;
+    const daysLeftIncludingToday = Math.max(
+      1,
+      Math.round((cycle.end - cycle.todayStart) / DAY_MS),
+    );
+    const { limit: dailyBudget, remaining: dailyRemaining } = dailyLimit(
+      monthlyBudget,
+      monthlySpent,
+      spentToday,
+      daysLeftIncludingToday,
+    );
 
     return reply({
       balance: balance.toFixed(2),
@@ -130,13 +160,25 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     const code = String((error as { code?: unknown })?.code ?? "unknown");
-    if (stage === "auth" && [
-      "auth/argument-error", "auth/id-token-expired", "auth/id-token-revoked",
-      "auth/invalid-id-token", "auth/user-disabled", "auth/user-not-found",
-    ].includes(code)) return reply({ error: "login_required" }, 401);
+    if (
+      stage === "auth" &&
+      [
+        "auth/argument-error",
+        "auth/id-token-expired",
+        "auth/id-token-revoked",
+        "auth/invalid-id-token",
+        "auth/user-disabled",
+        "auth/user-not-found",
+      ].includes(code)
+    )
+      return reply({ error: "login_required" }, 401);
 
     // Log only the failed operation and SDK code, never credentials or raw error messages.
-    console.error("[widget]", stage, /^(?:[a-z]+\/[a-z-]+|\d+)$/.test(code) ? code : "unknown");
+    console.error(
+      "[widget]",
+      stage,
+      /^(?:[a-z]+\/[a-z-]+|\d+)$/.test(code) ? code : "unknown",
+    );
     return reply({ error: "widget_" + stage }, 503);
   }
 }

@@ -27,7 +27,7 @@ public class Balance extends AppWidgetProvider {
             conn.setReadTimeout(4000);
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Authorization", "Bearer " + token);
-            if (conn.getResponseCode() == 401) return null;
+            if (conn.getResponseCode() == 401 || conn.getResponseCode() == 403) return null;
             if (conn.getResponseCode() != 200) throw new java.io.IOException();
             try (Scanner input = new Scanner(conn.getInputStream(), "UTF-8")) {
                 return new JSONObject(input.useDelimiter("\\A").next());
@@ -38,25 +38,27 @@ public class Balance extends AppWidgetProvider {
     static void refresh(Context c) {
         SharedPreferences p = prefs(c);
         String site = p.getString("site", "");
-        String key = p.getString("key", "");
+        String key = WidgetStore.key(p);
         boolean visible = p.getBoolean("visible", false);
         String value = key.isEmpty() ? "แตะเพื่อจับคู่" : "฿ ••••••";
         String status = "Kebhom · ยอดคงเหลือ";
         if (visible && !key.isEmpty()) {
             try {
-                JSONObject result = call(site, "balance", key);
+                JSONObject result = WidgetStore.balance(p, site, key);
                 if (result == null) {
+                    if (!key.equals(WidgetStore.key(p))) return;
                     p.edit().clear().apply();
                     key = "";
                     value = "จับคู่ใหม่";
                 } else {
                     value = String.format(Locale.US, "฿ %,.2f", result.getDouble("balance"));
+                    if (result.optBoolean("cached")) status = "ข้อมูลเดิม";
                     status += " · " + new java.text.SimpleDateFormat("dd/MM HH:mm", Locale.US)
                         .format(new java.util.Date(result.getLong("updated")));
                 }
             } catch (Exception e) { value = "อัปเดตไม่ได้"; }
         }
-        if (!key.equals(p.getString("key", "")) || (visible != p.getBoolean("visible", false) && !key.isEmpty())) return;
+        if (!key.equals(WidgetStore.key(p)) || (visible != p.getBoolean("visible", false) && !key.isEmpty())) return;
         RemoteViews views = new RemoteViews(c.getPackageName(), R.layout.widget);
         views.setTextViewText(R.id.value, value);
         views.setTextViewText(R.id.status, status);

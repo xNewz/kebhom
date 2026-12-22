@@ -1,6 +1,7 @@
 const HAS_TIMEZONE_RE = /(?:[zZ]|[+-]\d{2}:?\d{2})$/;
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const NAIVE_DATETIME_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
+const NAIVE_DATETIME_RE =
+  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
 
 /**
  * Parse a transaction date into a Date instant anchored to Asia/Bangkok (+07:00)
@@ -38,16 +39,11 @@ export function getBangkokDateParts(input: string | Date | number): {
   if (Number.isNaN(d.getTime())) {
     return { year: NaN, month: NaN, day: NaN };
   }
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Bangkok",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(d);
-
+  // Modern Thai financial records use UTC+7, independent of the host timezone.
+  const bkk = new Date(d.getTime() + 7 * 3600000);
   return {
-    year: Number(parts.find((p) => p.type === "year")?.value),
-    month: Number(parts.find((p) => p.type === "month")?.value) - 1,
-    day: Number(parts.find((p) => p.type === "day")?.value),
+    year: bkk.getUTCFullYear(),
+    month: bkk.getUTCMonth(),
+    day: bkk.getUTCDate(),
   };
 }

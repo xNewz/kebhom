@@ -1,10 +1,11 @@
 "use client";
 
+import { spending } from "@/lib/money";
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
-import { EXPENSE_CATEGORY_GROUPS, isLendingExpense, isLendingIncome } from "@/types";
+import { EXPENSE_CATEGORY_GROUPS, isLendingIncome } from "@/types";
 import { getLendingIncomeExcessMap } from "@/lib/lendingIncome";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -196,7 +197,7 @@ export default function Reports() {
             ? lendingExcessMap.get(tx.id) || 0
             : tx.amount
           : 0;
-      const effectiveExpense = tx.type === "expense" && !isLendingExpense(tx) ? tx.amount : 0;
+      const effectiveExpense = spending(tx);
 
       if (isCurrentPeriod) {
         if (effectiveIncome > 0) {

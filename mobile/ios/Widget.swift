@@ -8,6 +8,7 @@ enum LoadState {
 
 struct Entry: TimelineEntry {
     var date = Date()
+    var stale = false
     var site = ""
     var updated: Date?
     var state: LoadState = .hidden
@@ -48,7 +49,16 @@ struct Provider: TimelineProvider {
                 entry.state = .unpaired
             } else if Store.visible {
                 do {
-                    let data = try await API.call(site, "balance", key)
+                    let data: Reply
+                    do {
+                        data = try await API.call(site, "balance", key)
+                        Store.cache(data, for: key)
+                    } catch {
+                        guard (error as? URLError)?.code != .userAuthenticationRequired,
+                              let cached = Store.cached(for: key) else { throw error }
+                        data = cached
+                        entry.stale = true
+                    }
                     guard let balance = Double(data.balance ?? ""), let updated = data.updated else {
                         throw URLError(.cannotParseResponse)
                     }
@@ -67,7 +77,7 @@ struct Provider: TimelineProvider {
                     entry = Entry(site: Store.site, state: Store.key.isEmpty ? .unpaired : .hidden)
                 }
             }
-            completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(1800))))
+            completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(entry.stale || entry.state == .failed ? 900 : 1800))))
         }
     }
 }
@@ -94,6 +104,7 @@ private func actionURL(_ site: String, _ action: String) -> URL? {
 private struct WidgetHeader: View {
     let title: String
     let updated: Date?
+    var stale: Bool
     var compact: Bool = false
 
     var body: some View {
@@ -104,6 +115,7 @@ private struct WidgetHeader: View {
                 .foregroundStyle(KebhomTheme.mint)
                 .lineLimit(1)
             Spacer(minLength: 4)
+            if stale { Image(systemName: "wifi.slash").accessibilityLabel("ข้อมูลล่าสุดที่บันทึกไว้") }
             if let updated {
                 if compact {
                     Text(updated, format: .dateTime.hour().minute())
@@ -192,7 +204,9 @@ struct DailyBudgetView: View {
 
     private var inlineLockView: some View {
         Group {
-            if entry.state != .loaded {
+            if entry.stale, let updated = entry.updated {
+                Text("ข้อมูลเดิม · ") + Text(updated, style: .time)
+            } else if entry.state != .loaded {
                 Text("Kebhom · " + statusText(entry.state))
             } else if !hasBudget {
                 Text("Kebhom · ยังไม่ตั้งงบ")
@@ -230,7 +244,7 @@ struct DailyBudgetView: View {
 
     private var smallView: some View {
         VStack(alignment: .leading, spacing: 6) {
-            WidgetHeader(title: "งบวันนี้", updated: entry.updated, compact: true)
+            WidgetHeader(title: "งบวันนี้", updated: entry.updated, stale: entry.stale, compact: true)
             Spacer(minLength: 0)
             if entry.state != .loaded {
                 Text(statusText(entry.state))
@@ -266,7 +280,7 @@ struct DailyBudgetView: View {
 
     private var mediumView: some View {
         VStack(alignment: .leading, spacing: 8) {
-            WidgetHeader(title: "Kebhom · งบรายวัน", updated: entry.updated)
+            WidgetHeader(title: "Kebhom · งบรายวัน", updated: entry.updated, stale: entry.stale)
 
             if entry.state != .loaded {
                 Spacer(minLength: 0)
@@ -351,7 +365,7 @@ struct OverviewView: View {
 
     private var mediumView: some View {
         VStack(alignment: .leading, spacing: 8) {
-            WidgetHeader(title: "Kebhom · ภาพรวม", updated: entry.updated)
+            WidgetHeader(title: "Kebhom · ภาพรวม", updated: entry.updated, stale: entry.stale)
 
             if entry.state != .loaded {
                 Spacer(minLength: 0)
@@ -405,7 +419,7 @@ struct OverviewView: View {
 
     private var largeView: some View {
         VStack(alignment: .leading, spacing: 11) {
-            WidgetHeader(title: "Kebhom · ภาพรวมการเงิน", updated: entry.updated)
+            WidgetHeader(title: "Kebhom · ภาพรวมการเงิน", updated: entry.updated, stale: entry.stale)
 
             if entry.state != .loaded {
                 Spacer()
@@ -513,7 +527,7 @@ struct BalanceCardView: View {
 
         case .systemSmall:
             VStack(alignment: .leading, spacing: 6) {
-                WidgetHeader(title: "Kebhom", updated: entry.updated, compact: true)
+                WidgetHeader(title: "Kebhom", updated: entry.updated, stale: entry.stale, compact: true)
                 Spacer(minLength: 0)
                 Text("ยอดคงเหลือ").font(.caption2).foregroundStyle(.white.opacity(0.75))
                 Text(entry.state == .loaded ? baht(entry.balance ?? 0, decimals: 2) : statusText(entry.state))
@@ -529,7 +543,7 @@ struct BalanceCardView: View {
 
         default:
             VStack(alignment: .leading, spacing: 6) {
-                WidgetHeader(title: "Kebhom · ยอดคงเหลือ", updated: entry.updated)
+                WidgetHeader(title: "Kebhom · ยอดคงเหลือ", updated: entry.updated, stale: entry.stale)
                 Spacer(minLength: 0)
                 Text(entry.state == .loaded ? baht(entry.balance ?? 0, decimals: 2) : statusText(entry.state))
                     .font(.title.bold())
@@ -562,7 +576,7 @@ struct QuickActionsView: View {
     let entry: Entry
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            WidgetHeader(title: "Kebhom", updated: nil, compact: true)
+            WidgetHeader(title: "Kebhom", updated: nil, stale: false, compact: true)
             if let add = actionURL(entry.site, "add"), let scan = actionURL(entry.site, "scan") {
                 Link(destination: add) {
                     Label("เพิ่มรายการ", systemImage: "plus.circle.fill")

@@ -4,12 +4,20 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // กฎสำหรับคอลเล็กชัน transactions
     match /transactions/{transactionId} {
-      allow read, update, delete: if request.auth != null 
-                                  && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3'
-                                  && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null 
-                    && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3'
-                    && request.resource.data.userId == request.auth.uid;
+      function owner() {
+        return request.auth != null && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3';
+      }
+      function validWrite() {
+        let tx = request.resource.data;
+        return tx.userId == request.auth.uid && tx.amount is number
+          && tx.amount >= 0.01 && tx.amount < 1000000000000
+          && tx.createdAt is number && tx.date is string
+          && tx.type in ['income', 'expense', 'transfer'];
+      }
+      allow read, delete: if owner() && resource.data.userId == request.auth.uid;
+      allow create: if owner() && validWrite();
+      allow update: if owner() && resource.data.userId == request.auth.uid && validWrite()
+        && request.resource.data.createdAt == resource.data.createdAt;
     }
 
     match /accounts/{accountId} {

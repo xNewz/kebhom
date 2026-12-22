@@ -1,3 +1,4 @@
+import { getCurrentCycleRange } from "@/lib/cycle";
 import { NextResponse } from "next/server";
 import { getAuth } from "firebase-admin/auth";
 import { getAdminDb } from "@/lib/firebaseAdmin";
@@ -19,25 +20,6 @@ function envValue(value?: string): string | undefined {
 
 
 
-function getCurrentCycleRange(year: number, month: number, day: number, paydayDate: number) {
-  const todayLocal = new Date(year, month, day);
-  const monthOffset = paydayDate > 15 ? -1 : 0;
-
-  const makeRange = (y: number, m: number) => {
-    const start = new Date(y, m + monthOffset, paydayDate);
-    const end = new Date(y, m + monthOffset + 1, paydayDate - 1, 23, 59, 59, 999);
-    return { start, end };
-  };
-
-  for (const delta of [0, -1, 1]) {
-    const probe = new Date(year, month + delta, 1);
-    const range = makeRange(probe.getFullYear(), probe.getMonth());
-    if (todayLocal >= range.start && todayLocal <= range.end) {
-      return range;
-    }
-  }
-  return makeRange(year, month);
-}
 
 function fmtBaht(val: number): string {
   return `฿${Math.abs(Math.round(val)).toLocaleString("th-TH")}`;

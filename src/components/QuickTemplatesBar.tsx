@@ -1,5 +1,6 @@
 "use client";
 
+import { positiveAmount } from "@/lib/money";
 import React, { useState } from "react";
 import { db } from "@/lib/firebase";
 import { addDoc, collection, deleteDoc, doc, setDoc } from "firebase/firestore";
@@ -69,8 +70,12 @@ export function QuickTemplatesBar({
     setIsManageOpen(true);
   };
 
+  const logging = React.useRef(false);
   const handleQuickLog = async (tpl: QuickTemplate) => {
-    if (!user || loggingId) return;
+    if (!user || loggingId || logging.current) return;
+    const checkedAmount = positiveAmount(tpl.amount);
+    if (checkedAmount === null) return void toast.error("ยอดเงินไม่ถูกต้อง");
+    logging.current = true;
     setLoggingId(tpl.id);
     try {
       const targetAccountId =
@@ -82,7 +87,7 @@ export function QuickTemplatesBar({
         userId: user.uid,
         accountId: targetAccountId,
         toAccountId: null,
-        amount: Math.round((tpl.amount + Number.EPSILON) * 100) / 100,
+        amount: checkedAmount,
         type: tpl.type,
         category: tpl.category,
         date: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
@@ -109,6 +114,7 @@ export function QuickTemplatesBar({
       console.error("Quick log error:", error);
       toast.error("ไม่สามารถบันทึกรายการด่วนได้");
     } finally {
+      logging.current = false;
       setLoggingId(null);
     }
   };
@@ -117,8 +123,8 @@ export function QuickTemplatesBar({
     e.preventDefault();
     if (!user || !name.trim() || !amount || !category) return;
 
-    const numAmount = Math.round(((parseFloat(amount) || 0) + Number.EPSILON) * 100) / 100;
-    if (numAmount <= 0) {
+    const numAmount = positiveAmount(amount);
+    if (numAmount === null) {
       toast.error("กรุณาระบุยอดเงินมากกว่า 0");
       return;
     }

@@ -35,6 +35,8 @@ export interface Goal {
 }
 
 export interface Transaction {
+  slipHash?: string;
+  subscriptionId?: string;
   id: string;
   userId: string;
   accountId?: string;
@@ -87,6 +89,7 @@ export interface AssetItem {
 }
 
 export interface Subscription {
+  billingDay?: number;
   id: string;
   userId: string;
   name: string;

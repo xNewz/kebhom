@@ -5,11 +5,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { format } from "date-fns";
 import { formatThaiDate } from "@/lib/utils";
 import type { Transaction, Account } from "@/types";
-import { isLendingTransaction, isForgivenLending } from "@/types";
-import { ArrowRightLeft, Users, HeartHandshake, Undo2 } from "lucide-react";
+import { isLendingTransaction } from "@/types";
+import { HeartHandshake, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TransactionIcon } from "@/components/TransactionIcon";
 import { TransactionAmount } from "@/components/TransactionAmount";
@@ -32,7 +31,6 @@ export function TransactionDetailsModal({
   if (!transaction) return null;
 
   const isTransfer = transaction.type === "transfer";
-  const isIncome = transaction.type === "income";
   const isLend = isLendingTransaction(transaction);
 
   const acc = accounts.find((a) => a.id === transaction.accountId);

@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
-import { useAuth } from "@/contexts/AuthContext";
+import React, { useState, useMemo } from "react";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { isLendingIncome } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -57,7 +56,6 @@ function formatBaht(value: number): string {
 }
 
 export default function TaxCalculator() {
-  const { user } = useAuth();
   const { transactions } = useFinanceData();
   const [dataSource, setDataSource] = useState<"manual" | "auto">("manual");
 

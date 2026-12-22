@@ -1,3 +1,7 @@
+import { OWNER_UID } from "@/lib/owner";
+import { dailyLimit } from "@/lib/money";
+import { getCurrentCycleRange } from "@/lib/cycle";
+import { reportAccess } from "@/lib/reportAuth";
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { isLendingExpense, isLendingIncome } from '@/types';
@@ -9,14 +13,10 @@ export async function GET(
   { params }: { params: Promise<{ userId: string }> }
 ) {
   try {
-    const url = new URL(request.url);
-    const apiKey = url.searchParams.get('apiKey');
-    
-    if (process.env.API_SECRET_KEY && apiKey !== process.env.API_SECRET_KEY) {
-      return NextResponse.json({ success: false, error: 'Unauthorized: Invalid API Key' }, { status: 401 });
-    }
-
+    const denied = reportAccess(request);
+    if (denied) return denied;
     const { userId } = await params;
+    if (userId !== OWNER_UID) return NextResponse.json({success:false,error:"Forbidden"},{status:403});
     const adminDb = getAdminDb();
 
     // Fetch accounts
@@ -41,14 +41,9 @@ export async function GET(
     const paydayDate = settings?.paydayDate || 1;
     const nowBkk = getBangkokDateParts(new Date());
     const now = new Date(nowBkk.year, nowBkk.month, nowBkk.day);
-    const selectedYear = nowBkk.year;
-    const selectedMonth = nowBkk.month;
-    const monthOffset = paydayDate > 15 ? -1 : 0;
-    
-    const cycleStartDate = new Date(selectedYear, selectedMonth + monthOffset, paydayDate);
-    const cycleEndDate = new Date(selectedYear, selectedMonth + monthOffset + 1, paydayDate - 1);
-    cycleEndDate.setHours(23, 59, 59, 999);
-    
+    const { start: cycleStartDate, end: cycleEndDate } =
+      getCurrentCycleRange(nowBkk.year, nowBkk.month, nowBkk.day, paydayDate);
+
     const currentCycleTxs = transactions.filter((t: any) => {
       const p = getBangkokDateParts(t.date);
       if (Number.isNaN(p.year)) return false;
@@ -88,13 +83,8 @@ export async function GET(
       daysLeftIncludingToday = Math.round((cycleEndDate.getTime() - todayStart.getTime()) / 86400000);
     }
 
-    const expenseBeforeToday = isCurrentMonth ? totalExpense - spentToday : totalExpense;
-    
-    const averageBudgetPerDay = isCurrentMonth 
-      ? Math.max(0, (budget - expenseBeforeToday) / daysLeftIncludingToday)
-      : budget / daysInMonth;
-
-    const remainingDailyBudget = averageBudgetPerDay - spentToday;
+    const { limit:averageBudgetPerDay, remaining:remainingDailyBudget } =
+      dailyLimit(budget,totalExpense,spentToday,daysLeftIncludingToday);
     const remainingMonthlyBudget = budget - totalExpense;
 
     return NextResponse.json({
@@ -117,9 +107,9 @@ export async function GET(
           .sort((a: any, b: any) => b.createdAt - a.createdAt)
           .slice(0, 5)
       }
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error: any) {
     console.error("API Error:", error);
-    return NextResponse.json({ success: false, error: error.message || "Failed to fetch data" }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Failed to fetch data" }, { status: 500 });
   }
 }
