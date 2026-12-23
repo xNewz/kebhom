@@ -220,7 +220,7 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
       window.removeEventListener("online", schedule);
     };
   }, [user, ready.transactions, ready.accounts, ready.settings, transactions,
-    accounts, debts, subscriptions, ready.debts, ready.subscriptions, userSettings?.monthlyBudget, userSettings?.paydayDate]);
+    accounts, debts, subscriptions, ready.debts, ready.subscriptions, userSettings?.monthlyBudget, userSettings?.paydayDate, userSettings?.budgetQuotaMode]);
 
   const value = useMemo<FinanceDataContextValue>(
     () => ({

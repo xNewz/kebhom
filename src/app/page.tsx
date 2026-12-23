@@ -267,12 +267,22 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
+    if (!settingsLoaded) return;
     const remoteMode = userSettings?.budgetQuotaMode;
     if (remoteMode === "reserved" || remoteMode === "budget") {
       setBudgetQuotaMode(remoteMode);
       localStorage.setItem("budgetQuotaMode", remoteMode);
+    } else if (user) {
+      const savedLocal = localStorage.getItem("budgetQuotaMode");
+      if (savedLocal === "reserved" || savedLocal === "budget") {
+        setDoc(
+          doc(db, "settings", user.uid),
+          { budgetQuotaMode: savedLocal, updatedAt: Date.now() },
+          { merge: true }
+        ).catch((err) => console.error("Error migrating budgetQuotaMode:", err));
+      }
     }
-  }, [userSettings?.budgetQuotaMode]);
+  }, [settingsLoaded, user, userSettings?.budgetQuotaMode]);
 
   const handleBudgetQuotaModeChange = (mode: BudgetQuotaMode) => {
     setBudgetQuotaMode(mode);
@@ -282,7 +292,10 @@ export default function Dashboard() {
       doc(db, "settings", user.uid),
       { budgetQuotaMode: mode, updatedAt: Date.now() },
       { merge: true }
-    ).catch((err) => console.error("Error saving budgetQuotaMode:", err));
+    ).catch((err) => {
+      console.error("Error saving budgetQuotaMode:", err);
+      toast.error("บันทึกโหมดงบประมาณไม่สำเร็จ");
+    });
   };
 
   const toggleHideBalance = () => {
