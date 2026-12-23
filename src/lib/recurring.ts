@@ -5,13 +5,10 @@ import {
   type Firestore,
 } from "firebase/firestore";
 import type { Subscription } from "@/types";
-import { dateKey, billingDate } from "./cycle";
+import { advanceBilling } from "./cycle";
 import { positiveAmount } from "./money";
 
-export function nextDue(date: string, yearly: boolean, anchor: number) {
-  const [year, month] = date.split("-").map(Number);
-  return dateKey(billingDate(year, month - 1 + (yearly ? 12 : 1), anchor));
-}
+export const nextDue = advanceBilling;
 
 // The subscription is the cursor. Concurrent clients must re-read it before
 // committing a charge. On a retry a completed period is never charged twice.

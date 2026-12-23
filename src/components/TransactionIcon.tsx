@@ -1,4 +1,5 @@
 import React from "react";
+import { Cloud, Shield, GraduationCap, PawPrint } from "lucide-react";
 import {
   ArrowRightLeft,
   ArrowDownLeft,
@@ -38,6 +39,13 @@ const CATEGORY_ICON_MAP: Record<string, LucideIcon> = {
   // Expense - Fixed
   "สาธารณูปโภค": Zap,
   "ค่าเช่า/ผ่อนบ้าน": Home,
+  "ค่าเช่าห้อง": Home,
+  "ค่าส่วนกลาง": Building2,
+  "ประกัน": Shield,
+  "การศึกษา": GraduationCap,
+  "ครอบครัว": HeartHandshake,
+  "สัตว์เลี้ยง": PawPrint,
+  "บริการออนไลน์": Cloud,
   "ค่าเน็ต/โทรศัพท์": Wifi,
   // Expense - Variable
   "อาหาร": Utensils,

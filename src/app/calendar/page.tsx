@@ -1,5 +1,6 @@
 "use client";
 
+import { billingDate, dateKey } from "@/lib/cycle";
 import { credited } from "@/lib/payoff";
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -145,17 +146,10 @@ export default function CalendarPage() {
     subscriptions
       .filter((s) => s.isActive)
       .forEach((sub) => {
-        const nextDate = new Date(sub.nextBillingDate);
-        if (Number.isNaN(nextDate.getTime())) return;
-        const billingDay = nextDate.getDate();
-
-        const matchesMonth =
-          sub.cycle === "monthly" ||
-          (sub.cycle === "yearly" && nextDate.getMonth() === viewMonth);
-
-        if (matchesMonth) {
-          const clampedDay = Math.min(billingDay, daysInMonth);
-          const key = format(new Date(viewYear, viewMonth, clampedDay), "yyyy-MM-dd");
+        const [year,month,day]=sub.nextBillingDate.split("-").map(Number);
+        if(!year||!month||!day)return;
+        const key=dateKey(billingDate(viewYear,viewMonth,sub.billingDay||day));
+        if(key>=sub.nextBillingDate && (sub.cycle==="monthly"||month===viewMonth+1)){
           subTotal += sub.amount;
           addEvent(key, {
             id: `sub-${sub.id}-${key}`,

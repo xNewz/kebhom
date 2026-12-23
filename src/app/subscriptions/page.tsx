@@ -34,7 +34,8 @@ import {
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { AppHeader } from "@/components/AppHeader";
 import { HelpTip } from "@/components/HelpTip";
-import { formatThaiDate } from "@/lib/utils";
+import { billPreview, displayBillDate } from "@/lib/cycle";
+import {subscriptionIcons as ICONS} from "@/components/subscriptionOptions";
 import { toast } from "sonner";
 import {
   PlusCircle,
@@ -44,29 +45,13 @@ import {
   Calendar,
   CreditCard,
   MonitorPlay,
-  Music,
-  Wifi,
-  Dumbbell,
-  Shield,
-  Zap,
-  Sparkles,
   CalendarClock,
+  Zap,
   Wallet,
   CheckCircle2,
   PauseCircle,
   Clock,
 } from "lucide-react";
-
-const ICONS: Record<string, React.ElementType> = {
-  MonitorPlay,
-  Music,
-  Wifi,
-  Dumbbell,
-  CreditCard,
-  Shield,
-  Zap,
-  Sparkles,
-};
 
 type SubFilter = "all" | "active" | "paused";
 type SubSort = "next_billing" | "amount_desc" | "name";
@@ -144,18 +129,11 @@ export default function SubscriptionsPage() {
     upcoming7DaysCount,
     upcoming7DaysTotal,
   } = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Bangkok"}).format(new Date());
     const accMap = new Map(accounts.map((a) => [a.id, a.name]));
 
     const enriched: EnrichedSubscription[] = subscriptions.map((sub) => {
-      const nextDate = new Date(sub.nextBillingDate);
-      const nextStart = new Date(
-        nextDate.getFullYear(),
-        nextDate.getMonth(),
-        nextDate.getDate()
-      ).getTime();
-      const diffDays = Math.ceil((nextStart - today.getTime()) / 86400000);
+      const diffDays = (Date.parse(sub.nextBillingDate.slice(0,10))-Date.parse(today))/86400000;
       const monthlyEquivalent = sub.cycle === "monthly" ? sub.amount : sub.amount / 12;
 
       return {
@@ -248,7 +226,7 @@ export default function SubscriptionsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">เฉลี่ยต่อเดือน<HelpTip title="ค่าสมาชิกเฉลี่ยต่อเดือน" content="ค่าใช้จ่ายสมาชิกทั้งหมดที่แปลงเป็นต้นทุนเฉลี่ยต่อเดือน (รายการรายปีจะถูกหาร 12 และรายสัปดาห์จะคูณ 4.33)" align="start" /></span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">เฉลี่ยต่อเดือน<HelpTip title="รายจ่ายประจำเฉลี่ยต่อเดือน" content="รวมรายจ่ายรายเดือนและรายจ่ายรายปีหาร 12" align="start" /></span>
                 <Wallet className="w-4 h-4 text-primary" />
               </div>
               {loadingData ? (
@@ -269,7 +247,7 @@ export default function SubscriptionsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ประมาณการต่อปี<HelpTip title="ประมาณการต่อปี" content="ยอดค่าบริการสมาชิกรวมตลอด 12 เดือนหากยังใช้งานทุกรายการที่เปิดอยู่ต่อเนื่อง ช่วยเห็นต้นทุนแฝงระยะยาว" align="center" /></span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ประมาณการต่อปี<HelpTip title="ประมาณการต่อปี" content="ยอดรายจ่ายประจำรวมตลอด 12 เดือนหากยังใช้งานทุกรายการที่เปิดอยู่ต่อเนื่อง ช่วยเห็นต้นทุนแฝงระยะยาว" align="center" /></span>
                 <Calendar className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (
@@ -496,12 +474,18 @@ export default function SubscriptionsPage() {
                       </div>
                     </CardContent>
 
+                    {sub.isActive && <details className="pl-5 pr-4 pb-3 text-xs text-muted-foreground">
+                      <summary className="cursor-pointer">ดูอีก 3 รอบหลังจากรอบถัดไป</summary>
+                      <div className="mt-2 flex flex-wrap gap-2 tabular-nums">
+                        {billPreview(sub.nextBillingDate,sub.cycle==="yearly",sub.billingDay||Number(sub.nextBillingDate.slice(8,10))).map(d=><span key={d} className="rounded-md bg-muted px-2 py-1">{displayBillDate(d)}</span>)}
+                      </div>
+                    </details>}
                     {/* Footer */}
                     <div className="pl-5 pr-4 py-2.5 border-t border-border/60 bg-muted/10 flex items-center justify-between gap-2">
                       <div className="text-[11px] text-muted-foreground flex items-center gap-1 min-w-0">
                         <Clock className="w-3 h-3 shrink-0" />
                         <span className="truncate">
-                          รอบถัดไป {formatThaiDate(sub.nextBillingDate, "d MMM yy")}
+                          รอบถัดไป {displayBillDate(sub.nextBillingDate)}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -537,7 +521,7 @@ export default function SubscriptionsPage() {
                   ยังไม่มีรายการรายจ่ายประจำ
                 </h3>
                 <p className="text-xs sm:text-sm max-w-md mx-auto mb-4">
-                  เพิ่มรายการที่ต้องจ่ายเป็นประจำทุกเดือนหรือทุกปี เช่น ค่าเน็ต ค่าสตรีมมิ่ง หรือค่าสมาชิก เพื่อให้ระบบช่วยติดตามรอบบิลให้อัตโนมัติ
+                  เพิ่มรายการที่ต้องจ่ายเป็นประจำทุกเดือนหรือทุกปี เช่น ค่าเช่าห้อง ค่าน้ำ ค่าไฟ หรือเบี้ยประกัน เพื่อให้ระบบช่วยติดตามรอบบิลให้อัตโนมัติ
                 </p>
                 <Button
                   onClick={() => {
