@@ -235,6 +235,14 @@ export function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number>(0);
   const currentTab = SHOWCASE_TABS.find((t) => t.id === activeTab) || SHOWCASE_TABS[0];
 
+  const scrollToSection = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    e.preventDefault();
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.history.replaceState(null, "", `#${id}`);
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground font-sans antialiased selection:bg-primary/20">
       {/* Navigation */}
@@ -246,16 +254,32 @@ export function LandingPage() {
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-sm text-muted-foreground">
-            <a href="#preview" className="hover:text-foreground transition-colors">
+            <a
+              href="#preview"
+              onClick={(e) => scrollToSection(e, "preview")}
+              className="hover:text-foreground transition-colors"
+            >
               หน้าจอระบบ
             </a>
-            <a href="#features" className="hover:text-foreground transition-colors">
+            <a
+              href="#features"
+              onClick={(e) => scrollToSection(e, "features")}
+              className="hover:text-foreground transition-colors"
+            >
               ฟีเจอร์
             </a>
-            <a href="#how-it-works" className="hover:text-foreground transition-colors">
+            <a
+              href="#how-it-works"
+              onClick={(e) => scrollToSection(e, "how-it-works")}
+              className="hover:text-foreground transition-colors"
+            >
               วิธีเริ่มใช้งาน
             </a>
-            <a href="#faq" className="hover:text-foreground transition-colors">
+            <a
+              href="#faq"
+              onClick={(e) => scrollToSection(e, "faq")}
+              className="hover:text-foreground transition-colors"
+            >
               คำถามที่พบบ่อย
             </a>
           </nav>
@@ -282,10 +306,6 @@ export function LandingPage() {
 
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-14 pb-16 sm:pt-20 sm:pb-24 space-y-12 sm:space-y-14">
             <div className="max-w-3xl mx-auto text-center space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-card/80 text-xs font-medium text-muted-foreground">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                ระบบจัดการการเงินส่วนบุคคลสำหรับรอบเงินเดือนไทย
-              </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-semibold tracking-[-0.03em] leading-[1.12] text-foreground">
                 รู้ทันทีว่าวันนี้ใช้เงินได้อีกเท่าไหร่
@@ -304,7 +324,9 @@ export function LandingPage() {
                   </Link>
                 </Button>
                 <Button size="lg" variant="outline" asChild className="h-11 px-7 text-sm font-medium w-full sm:w-auto">
-                  <a href="#preview">ดูหน้าจอจริงของระบบ</a>
+                  <a href="#preview" onClick={(e) => scrollToSection(e, "preview")}>
+                    ดูหน้าจอจริงของระบบ
+                  </a>
                 </Button>
               </div>
 
@@ -359,7 +381,7 @@ export function LandingPage() {
         </section>
 
         {/* Interactive Real Components Showcase */}
-        <section id="preview" className="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-24 space-y-8">
+        <section id="preview" className="scroll-mt-16 max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-24 space-y-8">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="space-y-2 max-w-xl">
               <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -416,7 +438,7 @@ export function LandingPage() {
         </section>
 
         {/* Feature Architecture (Editorial 2-column groups without card soup) */}
-        <section id="features" className="border-t border-border/80 bg-muted/20 py-20 sm:py-24">
+        <section id="features" className="scroll-mt-16 border-t border-border/80 bg-muted/20 py-20 sm:py-24">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-16">
             <div className="max-w-2xl space-y-2">
               <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -473,7 +495,7 @@ export function LandingPage() {
         </section>
 
         {/* How It Works */}
-        <section id="how-it-works" className="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-24 space-y-14">
+        <section id="how-it-works" className="scroll-mt-16 max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-24 space-y-14">
           <div className="max-w-2xl space-y-2">
             <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Getting Started
@@ -519,7 +541,7 @@ export function LandingPage() {
         </section>
 
         {/* Interactive FAQ */}
-        <section id="faq" className="border-t border-border/80 bg-muted/20 py-20 sm:py-24">
+        <section id="faq" className="scroll-mt-16 border-t border-border/80 bg-muted/20 py-20 sm:py-24">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
             <div className="lg:col-span-4 space-y-2">
               <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -603,27 +625,36 @@ export function LandingPage() {
       <footer className="border-t border-border/80 bg-muted/15 py-12">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-8">
-            <div className="col-span-2 space-y-3">
-              <Link href="/" className="flex items-center gap-2.5 w-fit">
-                <img src="/icon.svg" alt="Kebhom" className="w-6 h-6" />
-                <span className="font-semibold text-sm tracking-tight">Kebhom</span>
-              </Link>
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-xs">
-                ระบบจัดการการเงินส่วนบุคคลสำหรับรอบเงินเดือนไทย พร้อมรายงานรายปี แผนปลดหนี้ และคำนวณภาษี
-              </p>
-            </div>
 
             <div className="space-y-3">
               <div className="text-xs font-semibold text-foreground">ผลิตภัณฑ์</div>
               <ul className="space-y-2 text-xs sm:text-sm text-muted-foreground">
                 <li>
-                  <a href="#preview" className="hover:text-foreground transition-colors">หน้าจอระบบ</a>
+                  <a
+                    href="#preview"
+                    onClick={(e) => scrollToSection(e, "preview")}
+                    className="hover:text-foreground transition-colors"
+                  >
+                    หน้าจอระบบ
+                  </a>
                 </li>
                 <li>
-                  <a href="#features" className="hover:text-foreground transition-colors">ฟีเจอร์ทั้งหมด</a>
+                  <a
+                    href="#features"
+                    onClick={(e) => scrollToSection(e, "features")}
+                    className="hover:text-foreground transition-colors"
+                  >
+                    ฟีเจอร์ทั้งหมด
+                  </a>
                 </li>
                 <li>
-                  <a href="#how-it-works" className="hover:text-foreground transition-colors">วิธีเริ่มใช้งาน</a>
+                  <a
+                    href="#how-it-works"
+                    onClick={(e) => scrollToSection(e, "how-it-works")}
+                    className="hover:text-foreground transition-colors"
+                  >
+                    วิธีเริ่มใช้งาน
+                  </a>
                 </li>
               </ul>
             </div>
@@ -638,7 +669,13 @@ export function LandingPage() {
                   <Link href="/register" className="hover:text-foreground transition-colors">สมัครใช้งาน</Link>
                 </li>
                 <li>
-                  <a href="#faq" className="hover:text-foreground transition-colors">คำถามที่พบบ่อย</a>
+                  <a
+                    href="#faq"
+                    onClick={(e) => scrollToSection(e, "faq")}
+                    className="hover:text-foreground transition-colors"
+                  >
+                    คำถามที่พบบ่อย
+                  </a>
                 </li>
               </ul>
             </div>
