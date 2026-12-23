@@ -565,37 +565,33 @@ export function LandingPage() {
 
         {/* Final CTA */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-24">
-          <div className="rounded-2xl border border-border bg-foreground text-background p-8 sm:p-12 lg:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-            <div className="space-y-3 max-w-xl">
-              <div className="inline-flex items-center gap-2 text-xs font-medium text-background/70">
+          <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-8 sm:p-12 lg:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_90%_at_0%_50%,rgba(16,185,129,0.08),transparent_70%)] dark:bg-[radial-gradient(ellipse_55%_90%_at_0%_50%,rgba(52,211,153,0.10),transparent_70%)]"
+            />
+            <div className="relative space-y-3 max-w-xl">
+              <div className="inline-flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                 <Wallet className="w-3.5 h-3.5" />
                 Kebhom Personal Finance
               </div>
-              <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] leading-tight">
-                จัดการเงินตามรอบเงินเดือนของคุณได้ในที่เดียว
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] leading-snug text-foreground">
+                จัดการเงินตามรอบเงินเดือน
+                <br className="hidden sm:inline" />
+                ของคุณได้ในที่เดียว
               </h2>
-              <p className="text-sm sm:text-base text-background/75 leading-relaxed">
+              <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
                 สมัครบัญชีเพื่อส่งคำขออนุมัติแล้วเริ่มบันทึกและวางแผนการเงินของคุณได้ทันทีเมื่อเปิดสิทธิ์
               </p>
             </div>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-              <Button
-                size="lg"
-                variant="secondary"
-                asChild
-                className="h-11 px-7 text-sm font-medium gap-2 bg-background text-foreground hover:bg-background/90"
-              >
+            <div className="relative flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+              <Button size="lg" asChild className="h-11 px-7 text-sm font-medium gap-2">
                 <Link href="/register">
                   สมัครใช้งาน
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                asChild
-                className="h-11 px-7 text-sm font-medium border-background/25 bg-transparent text-background hover:bg-background/10 hover:text-background"
-              >
+              <Button size="lg" variant="outline" asChild className="h-11 px-7 text-sm font-medium">
                 <Link href="/login">เข้าสู่ระบบ</Link>
               </Button>
             </div>
