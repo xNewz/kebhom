@@ -279,12 +279,17 @@ function main() {
   }
 
   const branch = runCapture('git', ['branch', '--show-current']);
-  const dirtyStatus = runCapture('git', ['status', '--porcelain']);
+  const ignoredDirtyFiles = new Set(['next-env.d.ts']);
+  const dirtyLines = runCapture('git', ['status', '--porcelain'])
+    .split('\n')
+    .filter(Boolean)
+    .filter((line) => !ignoredDirtyFiles.has(line.replace(/^\s*[A-Z?!]{1,2}\s+/, '').trim()));
+  const dirtyStatus = dirtyLines.join('\n');
   const existingTag = runCapture('git', ['tag', '-l', tagName]);
 
   if (!options.dryRun && !options.allowDirty && dirtyStatus) {
     throw new Error(
-      'มีไฟล์ที่ยังไม่ commit ใน working tree กรุณา commit หรือ stash ก่อน (หรือใช้ --allow-dirty)',
+      `มีไฟล์ที่ยังไม่ commit ใน working tree:\n${dirtyStatus}\nกรุณา commit หรือ stash ก่อน (หรือใช้ --allow-dirty)`,
     );
   }
 
@@ -331,6 +336,9 @@ function main() {
 
   if (!options.skipBuild) {
     runStep('Next.js Production Build', 'npm', ['run', 'build'], { dryRun: options.dryRun });
+    if (!options.dryRun) {
+      runCapture('git', ['checkout', '--', 'next-env.d.ts'], { allowFail: true });
+    }
   } else {
     console.log('\n⏭ ข้าม Next.js build (--skip-build)');
   }
