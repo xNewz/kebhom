@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { db } from "@/lib/firebase";
 import { useAuth, type UserApprovalStatus } from "@/contexts/AuthContext";
 import { isAdminUid } from "@/lib/owner";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { AppHeader } from "@/components/AppHeader";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -160,64 +160,62 @@ export default function AdminUsersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur px-4 sm:px-6 h-14 flex items-center gap-3">
-        <SidebarTrigger />
-        <div className="flex items-center gap-2 min-w-0">
-          <Users className="w-5 h-5 text-primary shrink-0" />
-          <h1 className="text-base sm:text-lg font-semibold truncate">จัดการผู้ใช้งาน</h1>
-        </div>
-      </header>
+    <div className="min-h-screen bg-background text-foreground p-3 sm:p-4 md:p-8">
+      <AppHeader
+        title="จัดการผู้ใช้งาน"
+        subtitle="ตรวจสอบและอนุมัติสิทธิ์การเข้าใช้งานระบบ"
+        icon={<Users />}
+      />
 
-      <main className="max-w-4xl mx-auto p-4 sm:p-6 space-y-4">
+      <main className="w-full pt-4 md:pt-5 space-y-5 md:space-y-6">
         {/* Summary Cards */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
           <button
             type="button"
             onClick={() => setFilter("pending")}
-            className={`text-left rounded-xl border p-3.5 transition-colors ${
+            className={`text-left rounded-xl border p-4 sm:p-5 transition-colors ${
               filter === "pending"
                 ? "border-amber-500 bg-amber-500/10"
                 : "border-border bg-card hover:bg-muted/40"
             }`}
           >
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Clock className="w-3.5 h-3.5 text-amber-500" />
-              รออนุมัติ
+            <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+              <span>รออนุมัติ</span>
+              <Clock className="w-4 h-4 text-amber-500" />
             </div>
-            <div className="text-2xl font-bold tabular-nums mt-1">{counts.pending}</div>
+            <div className="text-2xl sm:text-3xl font-bold tabular-nums mt-2">{counts.pending}</div>
           </button>
 
           <button
             type="button"
             onClick={() => setFilter("approved")}
-            className={`text-left rounded-xl border p-3.5 transition-colors ${
+            className={`text-left rounded-xl border p-4 sm:p-5 transition-colors ${
               filter === "approved"
                 ? "border-emerald-500 bg-emerald-500/10"
                 : "border-border bg-card hover:bg-muted/40"
             }`}
           >
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-              อนุมัติแล้ว
+            <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+              <span>อนุมัติแล้ว</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
             </div>
-            <div className="text-2xl font-bold tabular-nums mt-1">{counts.approved}</div>
+            <div className="text-2xl sm:text-3xl font-bold tabular-nums mt-2">{counts.approved}</div>
           </button>
 
           <button
             type="button"
             onClick={() => setFilter("rejected")}
-            className={`text-left rounded-xl border p-3.5 transition-colors ${
+            className={`text-left rounded-xl border p-4 sm:p-5 transition-colors ${
               filter === "rejected"
                 ? "border-destructive bg-destructive/10"
                 : "border-border bg-card hover:bg-muted/40"
             }`}
           >
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <ShieldX className="w-3.5 h-3.5 text-destructive" />
-              ไม่อนุมัติ
+            <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+              <span>ไม่อนุมัติ</span>
+              <ShieldX className="w-4 h-4 text-destructive" />
             </div>
-            <div className="text-2xl font-bold tabular-nums mt-1">{counts.rejected}</div>
+            <div className="text-2xl sm:text-3xl font-bold tabular-nums mt-2">{counts.rejected}</div>
           </button>
         </div>
 
