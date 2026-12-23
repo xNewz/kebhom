@@ -1,41 +1,66 @@
-# Money Saving App
+# Kebhom — คู่มือการใช้งานภาพรวม
 
-A personal finance tracking application built with **Next.js**, React, and Firebase.
+เว็บแอปพลิเคชันผู้ช่วยจัดการการเงินส่วนบุคคลสำหรับคนไทย พัฒนาด้วย **Next.js**, **React**, **Tailwind CSS**, **shadcn/ui** และ **Firebase** ครอบคลุมตั้งแต่การบันทึกรายรับ–รายจ่าย คุมงบรายวันตามรอบเงินเดือน กันเงินหนี้และบิลประจำ ไปจนถึงรายงานเชิงลึก พอร์ตสินทรัพย์ และคำนวณภาษี
 
-## Features
-- Server-Side Rendering & API Routes via Next.js
-- Real-time data sync with Firebase Firestore
-- Secure Authentication with Firebase Auth
-- Beautiful UI with Tailwind CSS and shadcn/ui
-- Built-in APIs for external integrations
+---
 
-## Getting Started
+## จุดเด่นหลักของระบบ
 
-1. Clone the repository
-2. Run `npm install`
-3. Configure your `.env.local` file with Firebase credentials (using `NEXT_PUBLIC_` prefix)
-4. Run `npm run dev` to start the development server
+- **รอบบิลตามวันเงินเดือนออก**: เลือกดูสรุปได้ทั้งแบบ **ปฏิทิน (1–สิ้นเดือน)** และ **รอบบิล** ตามวันเงินเดือนออกจริง
+- **กันเงินหนี้ & บิลประจำอัตโนมัติ**: แยกยอดงวดหนี้และรายจ่ายประจำที่ต้องจ่ายในรอบนี้ออกจากเงินใช้จ่ายจริง เพื่อคำนวณโควตารายวันอย่างแม่นยำ (สลับโหมด `หักกันเงิน` / `ไม่หักกันเงิน` และซิงก์กับ Widget ข้ามเครื่องได้)
+- **บันทึกไวในคลิกเดียว**: รองรับปุ่มลัด **บันทึกด่วน (Quick Templates)**, แท็ก `#tag`, สแกนสลิป, และการบันทึกเงินให้ยืม–รับคืนพร้อมแจ้งเตือนทวงเงิน
+- **ส่งออกข้อมูลได้หลายรูปแบบ**: ส่งออก **Excel (`.xlsx`)** จัดสีและฟอนต์ไทยพร้อมใช้งาน, **PDF** ภาษาไทย, และ **PNG** สรุปธุรกรรมสไตล์ใบเสร็จ
+- **ซิงก์ข้อมูลเรียลไทม์ & แจ้งเตือน**: ซิงก์ผ่าน Firebase Firestore, รองรับวิดเจ็ตหน้าจอหลัก (iOS/macOS), แจ้งเตือนผ่าน LINE, และการสำรองข้อมูล
 
-## React Compiler
+---
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## คู่มือการใช้งานแยกตามหน้า
 
-## Expanding the Oxlint configuration
+| # | เมนู / หน้า | เส้นทาง | ภาพรวมการใช้งาน | คู่มือละเอียด |
+|---:|---|---|---|---|
+| 1 | **หน้าหลัก (ภาพรวมการเงิน)** | `/` | ดูยอดคงเหลือ KPI 4 การ์ด, กันเงินตามรอบเงินเดือน, บันทึกด่วน, คุมงบรายวัน, บัญชี, กราฟ และตารางธุรกรรม | [อ่านคู่มือหน้าแรก](docs/manual/01-dashboard.md) |
+| 2 | **ผู้ช่วยวิเคราะห์ (AI)** | `/insights` | วิเคราะห์พฤติกรรมการใช้จ่าย สรุปจุดรั่วไหล และคำแนะนำทางการเงิน | *กำลังจัดทำ* |
+| 3 | **รายงานเชิงลึก** | `/reports` | รายงานรายเดือน/รายปี แยกตามหมวดหมู่และกลุ่มรายจ่าย พร้อมส่งออก Excel & PDF | *กำลังจัดทำ* |
+| 4 | **มูลค่าสุทธิ & พอร์ต** | `/net-worth` | ติดตามสินทรัพย์ หนี้สิน มูลค่าสุทธิ (Net Worth) และสัดส่วนพอร์ตลงทุน | *กำลังจัดทำ* |
+| 5 | **เงินสำรอง & เกษียณ** | `/planning` | วางแผนกองทุนฉุกเฉิน เป้าหมายเกษียณ และจำลองการเติบโตของเงินออม | *กำลังจัดทำ* |
+| 6 | **ปฏิทินการเงิน** | `/calendar` | ดูรายรับ–รายจ่าย บิลประจำ และงวดหนี้ในมุมมองปฏิทินรายวัน | *กำลังจัดทำ* |
+| 7 | **เป้าหมายการออม** | `/goals` | ตั้งกระปุกเป้าหมายการออม ติดตามความคืบหน้า และคำนวณยอดออมต่อเดือน | *กำลังจัดทำ* |
+| 8 | **รายจ่ายประจำ** | `/subscriptions` | จัดการบิลรายเดือน/รายปี ค่าสมาชิก และเชื่อมเข้ากับระบบกันเงินอัตโนมัติ | *กำลังจัดทำ* |
+| 9 | **จัดการหนี้สิน** | `/debts` | ติดตามหนี้สิน ตารางงวดผ่อน ปฏิทินชำระหนี้ แผนปิดหนี้ (Avalanche/Snowball) และความสำเร็จ | *กำลังจัดทำ* |
+| 10 | **คำนวณภาษี** | `/tax` | คำนวณภาษีเงินได้บุคคลธรรมดาและวางแผนค่าลดหย่อนประจำปี | *กำลังจัดทำ* |
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+---
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+## เครื่องมือและตั้งค่ากลาง (เมนูด้านข้าง)
+
+จากเมนู **เครื่องมือและตั้งค่า** ใน Sidebar สามารถเข้าถึงฟีเจอร์ที่ใช้ร่วมกันทั้งแอปได้ตลอดเวลา:
+
+- **ตั้งงบประมาณ** — กำหนดงบรวมต่อเดือน วันเงินเดือนออก และงบแยกตามหมวดหมู่
+- **ประวัติให้ยืม-คืนเงิน** — ดูยอดค้างรับรายบุคคล บันทึกรับคืน หรือกดยกหนี้
+- **วิดเจ็ตหน้าจอหลัก** — จับคู่และตั้งค่า Widget บนอุปกรณ์มือถือ/เดสก์ท็อป
+- **แจ้งเตือน LINE** — เชื่อมต่อและตั้งค่าการแจ้งเตือนงบ บิล และงวดหนี้ผ่าน LINE
+- **ส่งออกข้อมูล (Excel)** — ดาวน์โหลดรายการธุรกรรมรอบปัจจุบันเป็นไฟล์ `.xlsx`
+- **แนะนำการใช้งาน** — เปิดทัวร์แนะนำทีละจุดของหน้าที่กำลังใช้งานอยู่
+- **โปรไฟล์ & สำรองข้อมูล** (เมนูบัญชีด้านล่างซ้าย) — แก้ไขโปรไฟล์, สำรอง/กู้คืนข้อมูล, โหมดออฟไลน์ หรือล้างข้อมูลทั้งหมด
+
+---
+
+## สำหรับนักพัฒนา (Getting Started)
+
+### การติดตั้งและรันเครื่องท้องถิ่น
+1. โคลนโปรเจกต์และติดตั้งแพ็กเกจ:
+   ```bash
+   npm install
+   ```
+2. สร้างไฟล์ `.env.local` โดยอ้างอิงตัวแปรจาก `.env.example` (ตั้งค่า Firebase credentials ด้วย prefix `NEXT_PUBLIC_`)
+3. รันเซิร์ฟเวอร์พัฒนา:
+   ```bash
+   npm run dev
+   ```
+
+### คำสั่งตรวจสอบคุณภาพโค้ด
+```bash
+npm run typecheck   # ตรวจสอบ TypeScript (tsc --noEmit)
+npm run test        # รันชุดทดสอบอัตโนมัติ (node --test)
+npm run lint        # ตรวจสอบโค้ดด้วย Oxlint
 ```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
