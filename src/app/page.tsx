@@ -1280,7 +1280,28 @@ export default function Dashboard() {
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Target className="w-4 h-4 text-primary shrink-0" />
-                    <CardTitle className="text-sm sm:text-base font-semibold inline-flex items-center gap-1.5">งบประมาณรอบนี้<HelpTip title="งบประมาณรอบนี้" content="ติดตามยอดใช้จ่ายรวมเทียบกับงบที่ตั้งไว้ พร้อมคำนวณโควตาเฉลี่ยต่อวันสำหรับวันที่เหลืออยู่ในรอบบิลนี้" align="start" /></CardTitle>
+                    <CardTitle className="text-sm sm:text-base font-semibold inline-flex items-center gap-1.5">
+                      งบประมาณรอบนี้
+                      <HelpTip
+                        title="งบประมาณรอบนี้"
+                        align="start"
+                        content={
+                          <div className="space-y-1.5">
+                            <p>
+                              <span className="font-medium text-foreground">แถบด้านบน:</span>{" "}
+                              เทียบยอดใช้จ่ายจริงกับงบที่ตั้งไว้ในรอบนี้ ยังไม่หักยอดกันเงินหนี้และบิล
+                            </p>
+                            <p>
+                              <span className="font-medium text-foreground">โควตาต่อวัน &amp; วันนี้:</span>{" "}
+                              หักยอดที่ต้องกันไว้จ่ายหนี้/บิลรอบนี้ออกก่อน และจำกัดไม่ให้เกินเงินสดหลังกันที่มีอยู่จริง
+                            </p>
+                            <p>
+                              หากยอดกันเงินมากกว่างบที่เหลือ หรือเงินสดหลังกันเป็น ฿0 โควตาจะเป็น ฿0/วัน และรายจ่ายทั่วไปของวันนี้จะขึ้นเป็น &ldquo;วันนี้เกินงบ&rdquo; (ไม่นับการจ่ายหนี้/บิลที่กันไว้แล้ว)
+                            </p>
+                          </div>
+                        }
+                      />
+                    </CardTitle>
                   </div>
                   <Badge
                     variant="outline"
