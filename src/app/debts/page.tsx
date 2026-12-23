@@ -5,7 +5,6 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReserve } from "@/hooks/useReserve";
-import { DebtHealth } from "@/components/DebtHealth";
 import { DebtCalendar } from "@/components/DebtCalendar";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { db } from "@/lib/firebase";
@@ -354,7 +353,6 @@ export default function DebtsPage() {
         </section>
 
         <DebtCalendar plan={reserve} />
-        {reserve && debts.length>0 && <DebtHealth reserve={reserve}/>}
         {!loadingData && <RequiredPlan debts={enrichedDebts} />}
         {!loadingData && reserve && enrichedDebts.length > 0 && (
           <section data-tour="debts-planner">
