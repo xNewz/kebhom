@@ -16,6 +16,7 @@ import {
   History,
   Wallet,
   Download,
+  FileSpreadsheet,
   UserCircle,
   Trash2,
   LogOut,
@@ -194,10 +195,10 @@ export function AppSidebar() {
                 <SidebarMenuItem>
                   <SidebarMenuButton
                     onClick={() => triggerDashboardAction("export")}
-                    tooltip="ส่งออกข้อมูล (CSV)"
+                    tooltip="ส่งออกข้อมูล (Excel)"
                   >
-                    <Download />
-                    <span>ส่งออกข้อมูล (CSV)</span>
+                    <FileSpreadsheet />
+                    <span>ส่งออกข้อมูล (Excel)</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>

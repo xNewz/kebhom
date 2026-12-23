@@ -207,7 +207,11 @@ function estimateCellVisualWidth(cell: CellSpec): number {
     } else if (cell.style === 6) {
       display = Math.round(val).toLocaleString("en-US");
     } else {
-      display = val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const formatted = Math.abs(val).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      display = cell.style === 14 ? `+${formatted}` : val < 0 ? `-${formatted}` : formatted;
     }
   } else {
     display = cell.value;
@@ -217,12 +221,13 @@ function estimateCellVisualWidth(cell: CellSpec): number {
   let width = 0;
   for (const ch of stripped) {
     const code = ch.charCodeAt(0);
-    // Thai glyphs in Tahoma 11pt render slightly wider than narrow ASCII digits/letters
+    // TH Sarabun New 16pt glyph width estimation for Thai & Latin characters
     if (code >= 0x0e01 && code <= 0x0e5b) width += 1.25;
     else if (code >= 0x41 && code <= 0x5a) width += 1.15;
     else width += 1.05;
   }
-  if (cell.style === 1 || cell.style === 2 || cell.style === 4) {
+  const boldStyles = new Set([1, 2, 4, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18]);
+  if (cell.style !== undefined && boldStyles.has(cell.style)) {
     width *= 1.08;
   }
   return width;
@@ -264,9 +269,10 @@ function buildWorksheetXml(
     .map((cells, rIdx) => {
       const rowNum = rIdx + 1;
       const hasTitle = cells.some((c) => c.style === 2);
-      const hasHeader = cells.some((c) => c.style === 1);
+      const hasHeader = cells.some((c) => c.style === 1 || c.style === 7 || c.style === 8);
+      const hasTotal = cells.some((c) => c.style === 17 || c.style === 18);
       // Generous row heights so stacked Thai vowels & tone marks never clip or overlap
-      const rowHeight = hasTitle ? 32 : hasHeader ? 28 : cells.length === 0 ? 12 : 24;
+      const rowHeight = hasTitle ? 34 : hasHeader ? 30 : hasTotal ? 28 : cells.length === 0 ? 12 : 24;
 
       const cellsXml = cells
         .map((cell, cIdx) => {
@@ -305,22 +311,33 @@ function buildStylesXml(): string {
   // Use TH Sarabun New (same Sarabun typography as TH SarabunPSK, with Arabic 0-9 numerals)
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <numFmts count="3">
+  <numFmts count="4">
     <numFmt numFmtId="164" formatCode="[$-409]#,##0.00"/>
     <numFmt numFmtId="165" formatCode="[$-409]0.0%"/>
     <numFmt numFmtId="166" formatCode="[$-409]#,##0"/>
+    <numFmt numFmtId="167" formatCode="[$-409]+#,##0.00;[$-409]-#,##0.00;[$-409]0.00"/>
   </numFmts>
-  <fonts count="3">
-    <font><sz val="16"/><name val="TH Sarabun New"/></font>
+  <fonts count="8">
+    <font><sz val="16"/><color rgb="FF0F172A"/><name val="TH Sarabun New"/></font>
     <font><b/><sz val="16"/><color rgb="FF065F46"/><name val="TH Sarabun New"/></font>
-    <font><b/><sz val="18"/><color rgb="FF0F172A"/><name val="TH Sarabun New"/></font>
+    <font><b/><sz val="20"/><color rgb="FF065F46"/><name val="TH Sarabun New"/></font>
+    <font><b/><sz val="16"/><color rgb="FFFFFFFF"/><name val="TH Sarabun New"/></font>
+    <font><b/><sz val="16"/><color rgb="FF047857"/><name val="TH Sarabun New"/></font>
+    <font><b/><sz val="16"/><color rgb="FFBE123C"/><name val="TH Sarabun New"/></font>
+    <font><b/><sz val="16"/><color rgb="FF1D4ED8"/><name val="TH Sarabun New"/></font>
+    <font><sz val="15"/><color rgb="FF64748B"/><name val="TH Sarabun New"/></font>
   </fonts>
-  <fills count="3">
+  <fills count="8">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFECFDF5"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF065F46"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFF1F2"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/><bgColor indexed="64"/></patternFill></fill>
   </fills>
-  <borders count="2">
+  <borders count="3">
     <border><left/><right/><top/><bottom/><diagonal/></border>
     <border>
       <left style="thin"><color rgb="FFE2E8F0"/></left>
@@ -329,9 +346,16 @@ function buildStylesXml(): string {
       <bottom style="thin"><color rgb="FFE2E8F0"/></bottom>
       <diagonal/>
     </border>
+    <border>
+      <left style="thin"><color rgb="FFCBD5E1"/></left>
+      <right style="thin"><color rgb="FFCBD5E1"/></right>
+      <top style="medium"><color rgb="FF065F46"/></top>
+      <bottom style="medium"><color rgb="FF065F46"/></bottom>
+      <diagonal/>
+    </border>
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="7">
+  <cellXfs count="20">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center"/></xf>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
     <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
@@ -339,6 +363,19 @@ function buildStylesXml(): string {
     <xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
     <xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
     <xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="6" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="167" fontId="4" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="167" fontId="5" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="6" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="7" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="167" fontId="1" fillId="7" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="7" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
   </cellXfs>
 </styleSheet>`;
 }
@@ -617,6 +654,168 @@ export function exportReportToExcel(payload: ReportExportPayload) {
   const link = document.createElement("a");
   link.href = url;
   link.download = `kebhom-report-${payload.periodFileSlug}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export interface TransactionsExportPayload {
+  periodLabel: string;
+  fileName: string;
+  transactions: Transaction[];
+  accounts: Account[];
+  totalIncome: number;
+  totalExpense: number;
+  netBalance: number;
+  userEmail?: string | null;
+}
+
+export function exportTransactionsToExcel(payload: TransactionsExportPayload) {
+  const encoder = new TextEncoder();
+  const accountNameById = new Map(payload.accounts.map((a) => [a.id, a.name]));
+  const exportedAt = toArabicDigits(
+    new Date().toLocaleString("th-TH-u-nu-latn", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    })
+  );
+
+  const sortedTxs = [...payload.transactions].sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  );
+
+  const rows: CellSpec[][] = [
+    [strCell("Kebhom · รายการธุรกรรม", 2)],
+    [strCell(`ช่วงเวลา: ${payload.periodLabel}`, 19)],
+    [
+      strCell(
+        `ส่งออกเมื่อ: ${exportedAt}${payload.userEmail ? ` · บัญชี: ${payload.userEmail}` : ""}`,
+        19
+      ),
+    ],
+    [],
+    [
+      strCell("รายรับรวม (บาท)", 1),
+      numCell(payload.totalIncome, 14),
+      strCell("รายจ่ายรวม (บาท)", 1),
+      numCell(-payload.totalExpense, 15),
+      strCell("สุทธิรอบนี้ (บาท)", 1),
+      numCell(payload.netBalance, payload.netBalance >= 0 ? 14 : 15),
+      strCell("จำนวนรายการ", 1),
+      numCell(sortedTxs.length, 6),
+    ],
+    [],
+    [
+      strCell("วันที่และเวลา", 7),
+      strCell("ประเภท", 7),
+      strCell("จากบัญชี", 7),
+      strCell("เข้าบัญชี", 7),
+      strCell("หมวดหมู่", 7),
+      strCell("จำนวนเงิน (บาท)", 8),
+      strCell("บันทึกช่วยจำ", 7),
+      strCell("แท็ก", 7),
+    ],
+  ];
+
+  sortedTxs.forEach((tx, idx) => {
+    const rowStyle = idx % 2 === 1 ? 10 : 9;
+    const isIncome = tx.type === "income";
+    const isExpense = tx.type === "expense";
+    const typeLabel = isIncome ? "รายรับ" : isExpense ? "รายจ่าย" : "โอนเงิน";
+    const typeStyle = isIncome ? 11 : isExpense ? 12 : 13;
+    const amtStyle = isIncome ? 14 : isExpense ? 15 : 16;
+    const signedAmount = isExpense ? -tx.amount : tx.amount;
+    const fromAcc = tx.accountId ? accountNameById.get(tx.accountId) || "ทั่วไป" : "ทั่วไป";
+    const toAcc = tx.toAccountId ? accountNameById.get(tx.toAccountId) || "-" : "-";
+    const tagsText =
+      Array.isArray(tx.tags) && tx.tags.length > 0
+        ? tx.tags.map((t) => `#${t}`).join(" ")
+        : "";
+
+    rows.push([
+      strCell(formatThaiDateTimeShort(tx.date), rowStyle),
+      strCell(typeLabel, typeStyle),
+      strCell(fromAcc, rowStyle),
+      strCell(toAcc, rowStyle),
+      strCell(tx.category || "-", rowStyle),
+      numCell(signedAmount, amtStyle),
+      strCell(tx.note || "", rowStyle),
+      strCell(tagsText, rowStyle),
+    ]);
+  });
+
+  rows.push([
+    strCell(`รวมทั้งหมด (${sortedTxs.length} รายการ)`, 17),
+    strCell("", 17),
+    strCell("", 17),
+    strCell("", 17),
+    strCell("สุทธิรอบนี้", 17),
+    numCell(payload.netBalance, 18),
+    strCell(
+      `รับ ${formatBahtText(payload.totalIncome)} · จ่าย ${formatBahtText(payload.totalExpense)}`,
+      17
+    ),
+    strCell("", 17),
+  ]);
+
+  const colWidths = computeAutoColWidths(rows, 8, {
+    skipRowIndices: [0, 1, 2, 4],
+    minWidth: 12,
+    maxWidth: 46,
+    padding: 4,
+  });
+  // Ensure summary row labels fit neatly
+  colWidths[0] = Math.max(colWidths[0], 22);
+  colWidths[1] = Math.max(colWidths[1], 14);
+  colWidths[5] = Math.max(colWidths[5], 18);
+
+  const sheetXml = buildWorksheetXml(rows, colWidths, ["A1:H1", "A2:H2", "A3:H3"]);
+
+  const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+</Types>`;
+
+  const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+  const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="รายการธุรกรรม" sheetId="1" r:id="rId1"/>
+  </sheets>
+</workbook>`;
+
+  const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+  const zipEntries: Array<{ name: string; data: Uint8Array }> = [
+    { name: "[Content_Types].xml", data: encoder.encode(contentTypesXml) },
+    { name: "_rels/.rels", data: encoder.encode(rootRelsXml) },
+    { name: "xl/workbook.xml", data: encoder.encode(workbookXml) },
+    { name: "xl/_rels/workbook.xml.rels", data: encoder.encode(workbookRelsXml) },
+    { name: "xl/styles.xml", data: encoder.encode(buildStylesXml()) },
+    { name: "xl/worksheets/sheet1.xml", data: encoder.encode(sheetXml) },
+  ];
+
+  const xlsxBytes = buildZipStore(zipEntries);
+  const blob = new Blob([xlsxBytes.buffer as ArrayBuffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = payload.fileName.endsWith(".xlsx") ? payload.fileName : `${payload.fileName}.xlsx`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

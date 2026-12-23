@@ -40,7 +40,7 @@ import {
   MoreVertical,
   Edit2,
   Trash2,
-  Download,
+  FileSpreadsheet,
   CreditCard,
   ArrowRight,
   Target,
@@ -86,6 +86,7 @@ import { ModeToggle } from "@/components/ModeToggle";
 import { HelpTip } from "@/components/HelpTip";
 import { format } from "date-fns";
 import { formatThaiDate } from "@/lib/utils";
+import { exportTransactionsToExcel } from "@/lib/reportExport";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -711,38 +712,21 @@ export default function Dashboard() {
       toast.error("ไม่มีรายการให้ส่งออก");
       return;
     }
-    const csvContent = [
-      ["วันที่", "ประเภท", "จากบัญชี", "เข้าบัญชี", "หมวดหมู่", "จำนวนเงิน", "บันทึกช่วยจำ"],
-      ...filteredTransactions.map((t) => {
-        const acc = accounts.find((a) => a.id === t.accountId);
-        const toAcc = accounts.find((a) => a.id === t.toAccountId);
-
-        let typeStr = t.type === "income" ? "รายรับ" : "รายจ่าย";
-        if (t.type === "transfer") typeStr = "โอนเงิน";
-
-        return [
-          t.date,
-          typeStr,
-          `"${acc ? acc.name : "ทั่วไป"}"`,
-          `"${toAcc ? toAcc.name : "-"}"`,
-          t.category,
-          t.amount,
-          `"${t.note || ""}"`,
-        ];
-      }),
-    ]
-      .map((e) => e.join(","))
-      .join("\n");
-
-    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `transactions_${selectedYear}_${selectedMonth + 1}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("ส่งออกข้อมูลสำเร็จ");
+    const periodLabel = `${viewMode === "calendar" ? "ปฏิทิน" : "รอบบิล"}: ${formatThaiDate(
+      cycleStartDate,
+      "d MMM"
+    )} – ${formatThaiDate(cycleEndDate, "d MMM yy")}`;
+    exportTransactionsToExcel({
+      periodLabel,
+      fileName: `kebhom-transactions-${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}.xlsx`,
+      transactions: filteredTransactions,
+      accounts,
+      totalIncome,
+      totalExpense,
+      netBalance: netBalanceMonthly,
+      userEmail: user?.email,
+    });
+    toast.success("ส่งออกไฟล์ Excel (.xlsx) สำเร็จ");
   };
 
   const handleExportRef = React.useRef(handleExport);
@@ -2249,8 +2233,8 @@ export default function Dashboard() {
                     disabled={filteredTransactions.length === 0}
                     className="h-8 px-2.5 text-xs gap-1.5"
                   >
-                    <Download className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">CSV</span>
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span className="hidden sm:inline">Excel</span>
                   </Button>
                   <TransactionImage transactions={transactions} filtered={transactionsForTable} accounts={accounts} hidden={hideBalance} />
                 </div>
