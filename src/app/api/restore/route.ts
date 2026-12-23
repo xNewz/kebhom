@@ -1,7 +1,7 @@
 import { getAuth } from "firebase-admin/auth";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { groups, validateBackup } from "@/lib/backup";
-import { OWNER_UID } from "@/lib/owner";
+import { isApprovedUser } from "@/lib/serverAuth";
 
 export async function POST(request: Request) {
   const token = request.headers
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     const identity = await getAuth()
       .verifyIdToken(token, true)
       .catch(() => null);
-    if (identity?.uid !== OWNER_UID) return Response.json({}, { status: 403 });
+    if (!identity || !(await isApprovedUser(identity.uid))) return Response.json({}, { status: 403 });
     const body = await request.json().catch(() => null);
     const backup = (() => {
       try {

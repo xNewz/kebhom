@@ -2,11 +2,33 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3';
+    }
+
+    function isApproved() {
+      return isAdmin() || (
+        request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved'
+      );
+    }
+
+    // โปรไฟล์ผู้ใช้และการอนุมัติสิทธิ์เข้าใช้งาน
+    match /users/{userId} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow create: if isAdmin() || (
+        request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role == 'user'
+      );
+      allow update, delete: if isAdmin();
+    }
+
     // กฎสำหรับคอลเล็กชัน transactions
     match /transactions/{transactionId} {
-      function owner() {
-        return request.auth != null && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3';
-      }
       function validWrite() {
         let tx = request.resource.data;
         return tx.userId == request.auth.uid && tx.amount is number
@@ -17,56 +39,38 @@ service cloud.firestore {
           && tx.createdAt is number && tx.date is string
           && tx.type in ['income', 'expense', 'transfer'];
       }
-      allow read, delete: if owner() && resource.data.userId == request.auth.uid;
+      allow read, delete: if isApproved() && resource.data.userId == request.auth.uid;
       // Reject automatic charges from clients opened before manual payments.
-      allow create: if owner() && validWrite()
+      allow create: if isApproved() && validWrite()
         && (request.resource.data.get('subscriptionId', null) == null
           || (request.resource.data.get('subscriptionDueDate', null) is string
             && request.resource.data.type == 'expense'));
-      allow update: if owner() && resource.data.userId == request.auth.uid && validWrite()
+      allow update: if isApproved() && resource.data.userId == request.auth.uid && validWrite()
         && request.resource.data.createdAt == resource.data.createdAt;
     }
 
     match /accounts/{accountId} {
-      allow read, update, delete: if request.auth != null 
-                                  && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3'
-                                  && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null 
-                    && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3'
-                    && request.resource.data.userId == request.auth.uid;
+      allow read, update, delete: if isApproved() && resource.data.userId == request.auth.uid;
+      allow create: if isApproved() && request.resource.data.userId == request.auth.uid;
     }
 
     match /settings/{userId} {
-      allow read, write: if request.auth != null 
-                         && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3'
-                         && request.auth.uid == userId;
+      allow read, write: if isApproved() && request.auth.uid == userId;
     }
 
     match /debts/{debtId} {
-      allow read, update, delete: if request.auth != null 
-                                  && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3'
-                                  && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null 
-                    && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3'
-                    && request.resource.data.userId == request.auth.uid;
+      allow read, update, delete: if isApproved() && resource.data.userId == request.auth.uid;
+      allow create: if isApproved() && request.resource.data.userId == request.auth.uid;
     }
 
     match /goals/{goalId} {
-      allow read, update, delete: if request.auth != null 
-                                  && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3'
-                                  && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null 
-                    && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3'
-                    && request.resource.data.userId == request.auth.uid;
+      allow read, update, delete: if isApproved() && resource.data.userId == request.auth.uid;
+      allow create: if isApproved() && request.resource.data.userId == request.auth.uid;
     }
 
     match /subscriptions/{subscriptionId} {
-      allow read, update, delete: if request.auth != null 
-                                  && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3'
-                                  && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null 
-                    && request.auth.uid == 'aWBhtKFUOiMG2hnm4AgFhkA1BWI3'
-                    && request.resource.data.userId == request.auth.uid;
+      allow read, update, delete: if isApproved() && resource.data.userId == request.auth.uid;
+      allow create: if isApproved() && request.resource.data.userId == request.auth.uid;
     }
   }
 }

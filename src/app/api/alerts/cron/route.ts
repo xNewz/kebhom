@@ -13,6 +13,7 @@ import {
 } from "@/lib/cronJobOrg";
 import { POST as triggerLineAlert } from "@/app/api/alerts/line/route";
 import { decryptSecret, encryptSecret } from "@/lib/secretCrypto";
+import { isApprovedUser } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -59,8 +60,7 @@ async function verifyUser(request: Request) {
   try {
     getAdminDb();
     const decoded = await getAuth().verifyIdToken(token);
-    const allowedEmail = envValue(process.env.NEXT_PUBLIC_ALLOWED_EMAIL);
-    if (allowedEmail && decoded.email && decoded.email.toLowerCase() !== allowedEmail.toLowerCase()) {
+    if (!(await isApprovedUser(decoded.uid))) {
       return { error: NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 }) };
     }
     return { uid: decoded.uid, email: decoded.email || "" };

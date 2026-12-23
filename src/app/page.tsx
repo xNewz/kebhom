@@ -78,16 +78,11 @@ import { DashboardBudgetSection } from "@/components/dashboard/DashboardBudgetSe
 import { DashboardAccountsSection } from "@/components/dashboard/DashboardAccountsSection";
 import { DashboardChartsSection } from "@/components/dashboard/DashboardChartsSection";
 import { DashboardTransactionsSection } from "@/components/dashboard/DashboardTransactionsSection";
+import { LandingPage } from "@/components/LandingPage";
 
 export default function Dashboard() {
   const { user, loading } = useAuth();
   const router = useRouter();
-
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push("/login");
-    }
-  }, [user, loading, router]);
 
   const { transactions, accounts, debts, userSettings, ready } = useFinanceData();
   const reserve = useReserve();
@@ -826,12 +821,16 @@ export default function Dashboard() {
     }
   };
 
-  if (loading || !user) {
+  if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
         กำลังโหลด...
       </div>
     );
+  }
+
+  if (!user) {
+    return <LandingPage />;
   }
 
   return (

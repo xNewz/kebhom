@@ -48,7 +48,7 @@ const FinanceDataContext = createContext<FinanceDataContextValue>({
 });
 
 export function FinanceDataProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, isApproved } = useAuth();
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -59,7 +59,7 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
   const [ready, setReady] = useState<FinanceDataReady>(INITIAL_READY);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || !isApproved) {
       setTransactions([]);
       setAccounts([]);
       setDebts([]);
@@ -189,7 +189,7 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
       unsubSubs();
       unsubSettings();
     };
-  }, [user]);
+  }, [user, isApproved]);
 
   // Firestore snapshots include local edits before the widget API can see them.
   useEffect(() => {

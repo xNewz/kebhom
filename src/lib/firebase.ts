@@ -1,5 +1,14 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  updateProfile,
+  signOut,
+} from "firebase/auth";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 
 // TODO: Replace with your actual Firebase config
@@ -48,21 +57,59 @@ function database() {
 export const db = database();
 export const googleProvider = new GoogleAuthProvider();
 
-// Allowed Email (Restrict to only one user)
-export const ALLOWED_EMAIL = process.env.NEXT_PUBLIC_ALLOWED_EMAIL || "YOUR_EMAIL@gmail.com";
+export function mapAuthErrorMessage(error: unknown): string {
+  const code = (error as { code?: string })?.code || "";
+  switch (code) {
+    case "auth/invalid-email":
+      return "รูปแบบอีเมลไม่ถูกต้อง";
+    case "auth/user-disabled":
+      return "บัญชีนี้ถูกระงับการใช้งาน";
+    case "auth/user-not-found":
+    case "auth/wrong-password":
+    case "auth/invalid-credential":
+      return "อีเมลหรือรหัสผ่านไม่ถูกต้อง";
+    case "auth/email-already-in-use":
+      return "อีเมลนี้ถูกสมัครใช้งานแล้ว";
+    case "auth/weak-password":
+      return "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร";
+    case "auth/too-many-requests":
+      return "พยายามบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่";
+    case "auth/popup-closed-by-user":
+      return "ปิดหน้าต่างเข้าสู่ระบบก่อนดำเนินการเสร็จสิ้น";
+    case "auth/network-request-failed":
+      return "เชื่อมต่อเครือข่ายไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต";
+    default:
+      return (error as { message?: string })?.message || "ดำเนินการไม่สำเร็จ กรุณาลองอีกครั้ง";
+  }
+}
 
+// Google Sign-In (open to all accounts; access requires admin approval)
 export const signInWithGoogle = async () => {
   try {
     const result = await signInWithPopup(auth, googleProvider);
-    if (result.user.email !== ALLOWED_EMAIL) {
-      await signOut(auth);
-      throw new Error("Unauthorized Email Address.");
-    }
     return result.user;
   } catch (error) {
     console.error("Error signing in with Google", error);
     throw error;
   }
+};
+
+export const signInWithEmail = async (email: string, password: string) => {
+  const result = await signInWithEmailAndPassword(auth, email.trim(), password);
+  return result.user;
+};
+
+export const signUpWithEmail = async (email: string, password: string, displayName: string) => {
+  const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  const cleanName = displayName.trim();
+  if (cleanName) {
+    await updateProfile(result.user, { displayName: cleanName });
+  }
+  return result.user;
+};
+
+export const resetPasswordByEmail = async (email: string) => {
+  await sendPasswordResetEmail(auth, email.trim());
 };
 
 export const logOut = async () => {

@@ -26,6 +26,7 @@ import {
   Bell,
   ShieldCheck,
   Compass,
+  Users,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -73,7 +74,7 @@ const MAIN_NAV = [
 export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, isAdmin, logout } = useAuth();
   const { isMobile, setOpenMobile } = useSidebar();
 
   const [dataOpen,setDataOpen] = useState(false);
@@ -213,6 +214,20 @@ export function AppSidebar() {
                     <span>แนะนำการใช้งาน</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
+                {isAdmin && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname === "/admin/users"}
+                      tooltip="จัดการผู้ใช้งาน"
+                    >
+                      <Link href="/admin/users" onClick={closeMobile}>
+                        <Users />
+                        <span>จัดการผู้ใช้งาน</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
