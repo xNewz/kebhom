@@ -130,6 +130,7 @@ const EXPENSE_GROUPS_META = [
 
 type MobileChartTab = "pie" | "bar";
 type ViewMode = "calendar" | "cycle";
+type BudgetQuotaMode = "reserved" | "budget";
 
 function formatBaht(value: number, withSign = false): string {
   const abs = Math.abs(Math.round(value)).toLocaleString("th-TH");
@@ -228,6 +229,7 @@ export default function Dashboard() {
 
   const [hasSetInitialCycle, setHasSetInitialCycle] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("cycle");
+  const [budgetQuotaMode, setBudgetQuotaMode] = useState<BudgetQuotaMode>("reserved");
 
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
@@ -258,6 +260,10 @@ export default function Dashboard() {
     const savedMode = localStorage.getItem("viewMode");
     if (savedMode === "calendar" || savedMode === "cycle") {
       setViewMode(savedMode as ViewMode);
+    }
+    const savedBudgetMode = localStorage.getItem("budgetQuotaMode");
+    if (savedBudgetMode === "reserved" || savedBudgetMode === "budget") {
+      setBudgetQuotaMode(savedBudgetMode);
     }
   }, []);
 
@@ -794,9 +800,10 @@ export default function Dashboard() {
     );
   }
 
-  const currentPlan = isCurrentMonth && (viewMode === "cycle" || actualPayday === 1) ? reserve ?? undefined : undefined;
+  const rawPlan = isCurrentMonth && (viewMode === "cycle" || actualPayday === 1) ? reserve ?? undefined : undefined;
+  const currentPlan = budgetQuotaMode === "reserved" ? rawPlan : undefined;
   const reserved = currentPlan?.reserved ?? 0;
-  const daily = dailyLimit(budget,totalExpense,spentToday,daysLeftIncludingToday,currentPlan);
+  const daily = dailyLimit(budget, totalExpense, spentToday, daysLeftIncludingToday, currentPlan);
   const averageBudgetPerDay = isCurrentMonth ? daily.limit - Math.min(spentToday,currentPlan?.fixedToday ?? 0) : budget/daysInMonth;
   const remainingDailyBudget = isCurrentMonth ? daily.remaining : averageBudgetPerDay;
   const daysLeftAfterToday = daysLeftIncludingToday - 1;
@@ -1286,18 +1293,23 @@ export default function Dashboard() {
                         title="งบประมาณรอบนี้"
                         align="start"
                         content={
-                          <div className="space-y-1.5">
+                          <div className="space-y-2">
                             <p>
                               <span className="font-medium text-foreground">แถบด้านบน:</span>{" "}
-                              เทียบยอดใช้จ่ายจริงกับงบที่ตั้งไว้ในรอบนี้ ยังไม่หักยอดกันเงินหนี้และบิล
+                              ใช้ไปแล้ว ÷ งบที่ตั้งไว้ (ยังไม่หักยอดกันเงินหนี้/บิล)
                             </p>
-                            <p>
-                              <span className="font-medium text-foreground">โควตาต่อวัน &amp; วันนี้:</span>{" "}
-                              หักยอดที่ต้องกันไว้จ่ายหนี้/บิลรอบนี้ออกก่อน และจำกัดไม่ให้เกินเงินสดหลังกันที่มีอยู่จริง
-                            </p>
-                            <p>
-                              หากยอดกันเงินมากกว่างบที่เหลือ หรือเงินสดหลังกันเป็น ฿0 โควตาจะเป็น ฿0/วัน และรายจ่ายทั่วไปของวันนี้จะขึ้นเป็น &ldquo;วันนี้เกินงบ&rdquo; (ไม่นับการจ่ายหนี้/บิลที่กันไว้แล้ว)
-                            </p>
+                            <div className="space-y-1 rounded-md bg-muted/50 p-2 text-[11px]">
+                              <div className="font-medium text-foreground">สูตรโหมดหักกันเงิน</div>
+                              <p>• งบหลังหัก = งบ − ใช้ไปแล้ว − ยอดกันเงิน</p>
+                              <p>• ใช้ได้จริง = ค่าน้อยสุด(งบหลังหัก, เงินสดหลังกัน)</p>
+                              <p>• โควตา/วัน = (ใช้ได้จริง + ใช้ไปวันนี้ − บิล/หนี้ที่จ่ายวันนี้) ÷ วันที่เหลือรวมวันนี้ (ขั้นต่ำ ฿0)</p>
+                              <p>• วันนี้เหลือ/เกิน = (โควตา/วัน + บิล/หนี้ที่จ่ายวันนี้) − ใช้ไปวันนี้</p>
+                            </div>
+                            <div className="space-y-1 rounded-md bg-muted/50 p-2 text-[11px]">
+                              <div className="font-medium text-foreground">สูตรโหมดไม่หักกันเงิน</div>
+                              <p>• โควตา/วัน = (งบ − ใช้ไปแล้ว + ใช้ไปวันนี้) ÷ วันที่เหลือรวมวันนี้ (ขั้นต่ำ ฿0)</p>
+                              <p>• วันนี้เหลือ/เกิน = โควตา/วัน − ใช้ไปวันนี้</p>
+                            </div>
                           </div>
                         }
                       />
@@ -1346,6 +1358,38 @@ export default function Dashboard() {
                     }
                   />
                 </div>
+
+                {isCurrentMonth && rawPlan && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-muted-foreground tabular-nums truncate">
+                      {budgetQuotaMode === "reserved"
+                        ? rawPlan.reserved > 0
+                          ? `หักยอดกันเงิน ${hideBalance ? "฿***" : formatBaht(rawPlan.reserved)}`
+                          : "คำนวณแบบหักยอดกันเงิน"
+                        : budget - totalExpense >= 0
+                          ? `คงเหลือตามงบ ${hideBalance ? "฿***" : formatBaht(budget - totalExpense)}`
+                          : `เกินงบ ${hideBalance ? "฿***" : formatBaht(Math.abs(budget - totalExpense))}`}
+                    </span>
+                    <Tabs
+                      value={budgetQuotaMode}
+                      onValueChange={(val) => {
+                        const mode = val as BudgetQuotaMode;
+                        setBudgetQuotaMode(mode);
+                        localStorage.setItem("budgetQuotaMode", mode);
+                      }}
+                      className="shrink-0"
+                    >
+                      <TabsList className="h-7 p-0.5">
+                        <TabsTrigger value="reserved" className="text-[11px] px-2 h-6">
+                          หักกันเงิน
+                        </TabsTrigger>
+                        <TabsTrigger value="budget" className="text-[11px] px-2 h-6">
+                          ไม่หักกันเงิน
+                        </TabsTrigger>
+                      </TabsList>
+                    </Tabs>
+                  </div>
+                )}
 
                 <div
                   className={`grid ${isCurrentMonth ? "grid-cols-3" : "grid-cols-2"} gap-2 rounded-lg border border-border/60 bg-muted/20 p-2.5 text-xs`}
