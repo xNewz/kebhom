@@ -387,7 +387,7 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
                     setSmartAlerts((prev) => ({ ...prev, budgetThresholdPercent: Number(v) }))
                   }
                 >
-                  <SelectTrigger className="h-7 w-[78px] text-xs">
+                  <SelectTrigger className="h-7 w-19.5 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -420,7 +420,7 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
                     setSmartAlerts((prev) => ({ ...prev, billAdvanceDays: Number(v) }))
                   }
                 >
-                  <SelectTrigger className="h-7 w-[78px] text-xs">
+                  <SelectTrigger className="h-7 w-19.5 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
