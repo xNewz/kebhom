@@ -64,7 +64,10 @@ export function DebtCalendar({
   const next = plan.events.find((e) => e.kind !== "bill");
   const following = plan.nextCycle;
   return (
-    <section className="rounded-xl border bg-card p-4 space-y-3">
+    <section
+      data-tour={compact ? undefined : "debts-calendar"}
+      className="rounded-xl border bg-card p-4 space-y-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-1">
         <h2 className="font-semibold">
           กันเงินตามรอบเงินเดือน{" "}

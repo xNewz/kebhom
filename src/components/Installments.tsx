@@ -200,7 +200,10 @@ export function RequiredPlan({
     months.get(key)!.push(r);
   }
   return (
-    <section className="rounded-xl border bg-card p-4 space-y-3">
+    <section
+      data-tour="debts-required"
+      className="rounded-xl border bg-card p-4 space-y-3"
+    >
       <h2 className="font-semibold">
         แผนชำระหนี้ตามงวดบังคับ{" "}
         <HelpTip
