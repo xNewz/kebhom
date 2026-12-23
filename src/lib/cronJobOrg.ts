@@ -45,7 +45,7 @@ async function cronFetch<T>(
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
-      ...(init.headers || {}),
+      ...init.headers,
     },
     cache: "no-store",
   });

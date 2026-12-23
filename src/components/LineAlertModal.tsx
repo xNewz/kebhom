@@ -132,7 +132,7 @@ export function LineAlertModal({ isOpen, onClose }: LineAlertModalProps) {
       setCronJobApiKey("");
       setSmartAlerts({
         ...DEFAULT_SMART_ALERTS,
-        ...(cfg.smartAlerts || {}),
+        ...cfg.smartAlerts,
       });
 
       const originUrl =

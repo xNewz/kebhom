@@ -40,7 +40,7 @@ function buildPdfFromJpegPages(
   const pageW = 595.28; // A4 width in pt
   const pageH = 841.89; // A4 height in pt
   const totalObjs = 2 + pages.length * 3;
-  const offsets: number[] = new Array(totalObjs + 1).fill(0);
+  const offsets: number[] = Array.from({ length: totalObjs + 1 }, () => 0);
 
   pushStr("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
 

@@ -576,7 +576,7 @@ function main() {
   if (!options.skipChecks) {
     runStep('Typecheck', 'npm', ['run', 'typecheck'], { dryRun: options.dryRun });
     runStep('Lint', 'npm', ['run', 'lint'], { dryRun: options.dryRun });
-    runStep('Unit Tests', 'npm', ['run', 'test'], { dryRun: options.dryRun });
+    runStep('Unit Tests', 'npm', ['run', 'test:unit'], { dryRun: options.dryRun });
   } else {
     console.log('\n⏭ ข้าม pre-release checks (--skip-checks)');
   }

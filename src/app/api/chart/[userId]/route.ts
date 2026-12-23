@@ -28,8 +28,8 @@ export async function GET(
     
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const labels = Array.from({ length: daysInMonth }, (_, i) => `${i + 1}`);
-    const incomeData = new Array(daysInMonth).fill(0);
-    const expenseData = new Array(daysInMonth).fill(0);
+    const incomeData = Array.from({ length: daysInMonth }, () => 0);
+    const expenseData = Array.from({ length: daysInMonth }, () => 0);
 
     txsSnap.docs.forEach(doc => {
       const tx = doc.data();

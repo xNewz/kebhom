@@ -114,7 +114,7 @@ export async function POST(request: Request) {
       }
     });
 
-    const sentMap: Record<string, number> = { ...(lineAlert.sentInstantAlerts || {}) };
+    const sentMap: Record<string, number> = { ...lineAlert.sentInstantAlerts };
     const nowTs = Date.now();
     // Prune dedup keys older than 45 days
     Object.keys(sentMap).forEach((k) => {

@@ -183,7 +183,7 @@ export function computeAutoColWidths(
   const maxW = options?.maxWidth ?? 48;
   const pad = options?.padding ?? 4;
 
-  const maxLens = new Array<number>(colCount).fill(minW - pad);
+  const maxLens = Array.from({ length: colCount }, () => minW - pad);
   rows.forEach((row, rIdx) => {
     if (skip.has(rIdx)) return;
     row.forEach((cell, cIdx) => {

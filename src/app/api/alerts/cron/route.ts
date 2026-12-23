@@ -115,7 +115,7 @@ export async function GET(request: Request) {
     const settings = (snap.exists ? snap.data() : {}) as Partial<UserSettings>;
     const saved: LineAlertSettings = {
       ...DEFAULT_LINE_ALERT,
-      ...(settings.lineAlert || {}),
+      ...settings.lineAlert,
     };
 
     const creds = resolveCredentials(saved);
@@ -172,7 +172,7 @@ export async function GET(request: Request) {
         lastSyncedAt: saved.lastSyncedAt ?? null,
         smartAlerts: {
           ...DEFAULT_SMART_ALERTS,
-          ...(saved.smartAlerts || {}),
+          ...saved.smartAlerts,
         },
       },
       cronJob: cronJob
@@ -210,7 +210,7 @@ export async function POST(request: Request) {
     const snap = await settingsRef.get();
     const current: LineAlertSettings = {
       ...DEFAULT_LINE_ALERT,
-      ...(((snap.exists ? snap.data() : {}) as Partial<UserSettings>).lineAlert || {}),
+      ...((snap.exists ? snap.data() : {}) as Partial<UserSettings>).lineAlert,
     };
 
     // Decrypt existing stored values, merge newly entered ones, and re-encrypt before saving
