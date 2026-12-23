@@ -172,10 +172,13 @@ export interface PlanningSettings {
   includeExcessCash: boolean;
 }
 
+export type BudgetQuotaMode = "reserved" | "budget";
+
 export interface UserSettings {
   payoffBaseline?: {month:string;remaining:number}[];
   id: string;
   monthlyBudget: number;
+  budgetQuotaMode?: BudgetQuotaMode;
   paydayDate?: number; // 1-31
   lendReminderDays?: number; // เตือนทวงเมื่อค้างเกินกี่วัน (กรณีไม่ได้ตั้งวันนัดคืน)
   categoryBudgets?: Record<string, number>;

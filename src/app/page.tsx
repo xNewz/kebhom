@@ -20,7 +20,7 @@ import {
   updateDoc,
   setDoc,
 } from "firebase/firestore";
-import type { Transaction, Account } from "@/types";
+import type { Transaction, Account, BudgetQuotaMode } from "@/types";
 import {
   EXPENSE_CATEGORY_GROUPS,
   EXTENDED_BANK_LISTS,
@@ -130,7 +130,6 @@ const EXPENSE_GROUPS_META = [
 
 type MobileChartTab = "pie" | "bar";
 type ViewMode = "calendar" | "cycle";
-type BudgetQuotaMode = "reserved" | "budget";
 
 function formatBaht(value: number, withSign = false): string {
   const abs = Math.abs(Math.round(value)).toLocaleString("th-TH");
@@ -266,6 +265,25 @@ export default function Dashboard() {
       setBudgetQuotaMode(savedBudgetMode);
     }
   }, []);
+
+  useEffect(() => {
+    const remoteMode = userSettings?.budgetQuotaMode;
+    if (remoteMode === "reserved" || remoteMode === "budget") {
+      setBudgetQuotaMode(remoteMode);
+      localStorage.setItem("budgetQuotaMode", remoteMode);
+    }
+  }, [userSettings?.budgetQuotaMode]);
+
+  const handleBudgetQuotaModeChange = (mode: BudgetQuotaMode) => {
+    setBudgetQuotaMode(mode);
+    localStorage.setItem("budgetQuotaMode", mode);
+    if (!user) return;
+    setDoc(
+      doc(db, "settings", user.uid),
+      { budgetQuotaMode: mode, updatedAt: Date.now() },
+      { merge: true }
+    ).catch((err) => console.error("Error saving budgetQuotaMode:", err));
+  };
 
   const toggleHideBalance = () => {
     const newValue = !hideBalance;
@@ -1372,11 +1390,7 @@ export default function Dashboard() {
                     </span>
                     <Tabs
                       value={budgetQuotaMode}
-                      onValueChange={(val) => {
-                        const mode = val as BudgetQuotaMode;
-                        setBudgetQuotaMode(mode);
-                        localStorage.setItem("budgetQuotaMode", mode);
-                      }}
+                      onValueChange={(val) => handleBudgetQuotaModeChange(val as BudgetQuotaMode)}
                       className="shrink-0"
                     >
                       <TabsList className="h-7 p-0.5">

@@ -204,12 +204,14 @@ export async function POST(request: Request) {
       1,
       Math.round((cycle.end - cycle.todayStart) / DAY_MS),
     );
+    const budgetQuotaMode =
+      settings?.budgetQuotaMode === "budget" ? "budget" : "reserved";
     const { limit: dailyBudget, remaining: dailyRemaining } = dailyLimit(
       monthlyBudget,
       monthlySpent,
       spentToday,
       daysLeftIncludingToday,
-      reserve,
+      budgetQuotaMode === "reserved" ? reserve : undefined,
     );
 
     return reply({
@@ -221,6 +223,7 @@ export async function POST(request: Request) {
       spentToday: spentToday.toFixed(2),
       monthlyBudget: monthlyBudget.toFixed(2),
       monthlySpent: monthlySpent.toFixed(2),
+      budgetQuotaMode,
       updated: Timestamp.now().toMillis(),
     });
   } catch (error) {
