@@ -16,6 +16,7 @@ export interface DailySummaryFlexPayload {
   remainingDailyBudget: number;
   remainingMonthlyBudget: number;
   alerts: LineAlertItem[];
+  budgetQuotaMode?: "reserved" | "budget";
   chartImageUrl?: string;
   appUrl?: string;
 }
@@ -253,7 +254,11 @@ export function buildDailySummaryFlexMessage(data: DailySummaryFlexPayload) {
         },
         {
           type: "text",
-          text: `${data.dateLabel} · รอบบิล ${data.cycleLabel}`,
+          text: `${data.dateLabel} · รอบบิล ${data.cycleLabel}${
+            data.budgetQuotaMode
+              ? ` · ${data.budgetQuotaMode === "budget" ? "ไม่หักกันเงิน" : "หักกันเงิน"}`
+              : ""
+          }`,
           color: "#ecfdf5",
           size: "xs",
           margin: "xs",

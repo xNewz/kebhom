@@ -222,14 +222,25 @@ async function handleAlertRequest(request: Request) {
 
     const reserve = reservePlan(debts, subscriptions, transactions, overallBalance, paydayDate);
     const budget = settings.monthlyBudget || 0;
+    const budgetQuotaMode =
+      settings.budgetQuotaMode === "budget" ? "budget" : "reserved";
+    const isReservedMode = budgetQuotaMode === "reserved";
     const todayStart = new Date(nowBkk.year, nowBkk.month, nowBkk.day);
     const daysLeftIncludingToday = Math.max(
       1,
       Math.round((cycleEndDate.getTime() - todayStart.getTime()) / 86400000)
     );
-    const { limit:averageBudgetPerDay, remaining:remainingDailyBudget } =
-      dailyLimit(budget,totalExpense,spentToday,daysLeftIncludingToday,reserve);
-    const remainingMonthlyBudget = budget - totalExpense - reserve.reserved;
+    const { limit: averageBudgetPerDay, remaining: remainingDailyBudget } =
+      dailyLimit(
+        budget,
+        totalExpense,
+        spentToday,
+        daysLeftIncludingToday,
+        isReservedMode ? reserve : undefined
+      );
+    const remainingMonthlyBudget = isReservedMode
+      ? budget - totalExpense - reserve.reserved
+      : budget - totalExpense;
 
     // Collect smart alerts (respecting user's smartAlerts config)
     const smart = {
@@ -310,7 +321,8 @@ async function handleAlertRequest(request: Request) {
       });
 
       // Keep fixed deadlines ahead of category alerts when LINE truncates a long list.
-      if (settings.lineAlert?.enabled !== false) alerts.unshift(...debtAlerts(reserve));
+      if (settings.lineAlert?.enabled !== false)
+        alerts.unshift(...debtAlerts(reserve, isReservedMode));
     }
 
     // 5. Lending reminders (overdue or due today)
@@ -487,6 +499,7 @@ async function handleAlertRequest(request: Request) {
             averageBudgetPerDay,
             remainingDailyBudget,
             remainingMonthlyBudget,
+            budgetQuotaMode,
             alerts,
             chartImageUrl,
             appUrl: isPublicHttps ? appUrl : undefined,
@@ -506,6 +519,7 @@ async function handleAlertRequest(request: Request) {
       summary: {
         overallBalance,
         budget,
+        budgetQuotaMode,
         totalIncome,
         totalExpense,
         spentToday,

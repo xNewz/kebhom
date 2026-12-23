@@ -174,7 +174,7 @@ export function reservePlan(
 }
 
 export type ReservePlan = ReturnType<typeof reservePlan>;
-export function debtAlerts(plan: ReservePlan) {
+export function debtAlerts(plan: ReservePlan, includeShortfall = true) {
   const alerts: {
     level: "danger" | "warning";
     title: string;
@@ -185,7 +185,7 @@ export function debtAlerts(plan: ReservePlan) {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
-  if (plan.firstShort)
+  if (includeShortfall && plan.firstShort)
     alerts.push({
       level: "danger",
       title: "เงินอาจไม่พอจ่ายตั้งแต่ " + plan.firstShort,
