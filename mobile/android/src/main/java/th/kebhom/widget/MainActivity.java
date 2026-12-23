@@ -514,11 +514,6 @@ public class MainActivity extends Activity {
         retry.setOnClickListener(v -> loadInitialUrl());
         buttons.addView(retry);
 
-        Button settings = new Button(this);
-        settings.setText("ตั้งค่า URL");
-        settings.setOnClickListener(v -> startActivity(new Intent(this, Setup.class)));
-        buttons.addView(settings);
-
         layout.addView(buttons);
         return layout;
     }

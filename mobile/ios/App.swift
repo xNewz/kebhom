@@ -63,15 +63,10 @@ struct MainWebView: View {
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.7))
                         .multilineTextAlignment(.center)
-                    HStack(spacing: 12) {
-                        Button("ลองใหม่") { controller.reload() }
-                            .buttonStyle(.borderedProminent)
-                            .tint(KebhomTheme.mint)
-                            .foregroundStyle(.black)
-                        Button("ตั้งค่า URL") { controller.showWidgetSettings = true }
-                            .buttonStyle(.bordered)
-                            .foregroundStyle(.white)
-                    }
+                    Button("ลองใหม่") { controller.reload() }
+                        .buttonStyle(.borderedProminent)
+                        .tint(KebhomTheme.mint)
+                        .foregroundStyle(.black)
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

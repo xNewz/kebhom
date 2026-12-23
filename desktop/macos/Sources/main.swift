@@ -485,14 +485,7 @@ final class MainViewController: NSViewController, WKNavigationDelegate, WKUIDele
         retryBtn.bezelStyle = .rounded
         retryBtn.keyEquivalent = "\r"
 
-        let settingsBtn = NSButton(title: "ตั้งค่า URL", target: self, action: #selector(openSettingsDialog))
-        settingsBtn.bezelStyle = .rounded
-
-        let buttons = NSStackView(views: [retryBtn, settingsBtn])
-        buttons.orientation = .horizontal
-        buttons.spacing = 12
-
-        let stack = NSStackView(views: [logo, heading, errorMessageLabel, buttons])
+        let stack = NSStackView(views: [logo, heading, errorMessageLabel, retryBtn])
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 14
@@ -646,34 +639,6 @@ final class MainViewController: NSViewController, WKNavigationDelegate, WKUIDele
                     self.goHome()
                 }
             }
-        }
-    }
-
-    @objc func openSettingsDialog() {
-        let alert = NSAlert()
-        alert.messageText = "ตั้งค่า URL เว็บ Kebhom"
-        alert.informativeText = "กรอกลิงก์เว็บ Kebhom (ต้องขึ้นต้นด้วย https)"
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 24))
-        field.stringValue = site
-        field.placeholderString = "วางลิงก์เว็บ Kebhom (ขึ้นต้นด้วย https)"
-        alert.accessoryView = field
-        alert.addButton(withTitle: "บันทึกและโหลดใหม่")
-        alert.addButton(withTitle: "ยกเลิก")
-
-        let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
-            if response == .alertFirstButtonReturn {
-                if let clean = normalizeSiteURL(field.stringValue) {
-                    self.setSite(clean)
-                } else {
-                    self.showToast("URL ไม่ถูกต้อง (ต้องขึ้นต้นด้วย https)")
-                }
-            }
-        }
-
-        if let window = view.window {
-            alert.beginSheetModal(for: window, completionHandler: handleResponse)
-        } else {
-            handleResponse(alert.runModal())
         }
     }
 
@@ -1046,9 +1011,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "เกี่ยวกับ Kebhom", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        let settingsItem = NSMenuItem(title: "ตั้งค่า URL...", action: #selector(MainViewController.openSettingsDialog), keyEquivalent: ",")
-        settingsItem.target = mainVC
-        appMenu.addItem(settingsItem)
         let browserItem = NSMenuItem(title: "เปิดในเบราว์เซอร์", action: #selector(MainViewController.openInBrowser), keyEquivalent: "")
         browserItem.target = mainVC
         appMenu.addItem(browserItem)
