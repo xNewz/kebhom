@@ -32,8 +32,12 @@ dist-ssr
 # Env
 .env*
 # Native widget builds
+/desktop/macos/build/
 /mobile/android/.gradle/
 /mobile/android/build/
 /mobile/android/local.properties
+/mobile/android/keystore.properties
+*.jks
+*.keystore
 /mobile/ios/build/
 xcuserdata/

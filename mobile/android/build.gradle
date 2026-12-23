@@ -1,4 +1,16 @@
 plugins { id 'com.android.application' version '8.5.2' }
+
+def keystorePropsFile = file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+def releaseStorePath = System.getenv('KEBHOM_KEYSTORE_PATH') ?: keystoreProps.getProperty('storeFile')
+def releaseStorePassword = System.getenv('KEBHOM_KEYSTORE_PASSWORD') ?: keystoreProps.getProperty('storePassword')
+def releaseKeyAlias = System.getenv('KEBHOM_KEY_ALIAS') ?: keystoreProps.getProperty('keyAlias')
+def releaseKeyPassword = System.getenv('KEBHOM_KEY_PASSWORD') ?: keystoreProps.getProperty('keyPassword')
+
 android {
     namespace 'th.kebhom.widget'
     compileSdk 34
@@ -8,5 +20,23 @@ android {
         targetSdk 34
         versionCode 1
         versionName '1.0'
+    }
+    signingConfigs {
+        if (releaseStorePath && file(releaseStorePath).exists() && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+            release {
+                storeFile file(releaseStorePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (signingConfigs.findByName('release') != null) {
+                signingConfig signingConfigs.release
+            }
+        }
     }
 }

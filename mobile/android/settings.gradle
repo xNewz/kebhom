@@ -1,3 +1,3 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-rootProject.name = "KebhomWidget"
+rootProject.name = "Kebhom"
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }

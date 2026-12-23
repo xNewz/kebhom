@@ -52,13 +52,13 @@ public class DailyBudget extends AppWidgetProvider {
         views.setTextViewText(R.id.status, status);
         views.setTextViewText(R.id.sub, sub);
         int flags = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
-        PendingIntent setup = PendingIntent.getActivity(c, 10, new Intent(c, Setup.class), flags);
-        views.setOnClickPendingIntent(R.id.value, setup);
-        views.setOnClickPendingIntent(R.id.status, setup);
+        PendingIntent openApp = PendingIntent.getActivity(c, 10, new Intent(c, MainActivity.class), flags);
+        views.setOnClickPendingIntent(R.id.value, openApp);
+        views.setOnClickPendingIntent(R.id.status, openApp);
         for (int id : new int[]{R.id.add, R.id.scan}) {
             String action = id == R.id.add ? "add" : "scan";
-            Intent web = new Intent(Intent.ACTION_VIEW, Uri.parse(site + "/?widget=" + action));
-            views.setOnClickPendingIntent(id, key.isEmpty() ? setup : PendingIntent.getActivity(c, id + 10, web, flags));
+            Intent deepLink = new Intent(Intent.ACTION_VIEW, Uri.parse("kebhom://" + action), c, MainActivity.class);
+            views.setOnClickPendingIntent(id, PendingIntent.getActivity(c, id + 10, deepLink, flags));
         }
         AppWidgetManager.getInstance(c).updateAppWidget(new ComponentName(c, DailyBudget.class), views);
     }

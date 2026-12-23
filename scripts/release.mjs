@@ -2,7 +2,7 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,23 +18,10 @@ const MACOS_APP_PATH = join(ROOT, 'desktop', 'macos', 'build', 'Kebhom.app');
 const ANDROID_DIR = join(ROOT, 'mobile', 'android');
 const ANDROID_GRADLE_PATH = join(ANDROID_DIR, 'build.gradle');
 const ANDROID_GRADLEW_PATH = join(ANDROID_DIR, 'gradlew');
-const ANDROID_DEBUG_APK = join(ANDROID_DIR, 'build', 'outputs', 'apk', 'debug', 'KebhomWidget-debug.apk');
-const ANDROID_RELEASE_UNSIGNED_APK = join(
-  ANDROID_DIR,
-  'build',
-  'outputs',
-  'apk',
-  'release',
-  'KebhomWidget-release-unsigned.apk',
-);
-const ANDROID_RELEASE_SIGNED_APK = join(
-  ANDROID_DIR,
-  'build',
-  'outputs',
-  'apk',
-  'release',
-  'KebhomWidget-release.apk',
-);
+const ANDROID_KEYSTORE_PROPS = join(ANDROID_DIR, 'keystore.properties');
+const ANDROID_RELEASE_DIR = join(ANDROID_DIR, 'build', 'outputs', 'apk', 'release');
+const ANDROID_RELEASE_SIGNED_APK = join(ANDROID_RELEASE_DIR, 'Kebhom-release.apk');
+const ANDROID_RELEASE_UNSIGNED_APK = join(ANDROID_RELEASE_DIR, 'Kebhom-release-unsigned.apk');
 
 const IOS_DIR = join(ROOT, 'mobile', 'ios');
 const IOS_PROJECT_PATH = join(IOS_DIR, 'Kebhom.xcodeproj');
@@ -147,7 +134,7 @@ function runCapture(cmd, args, { allowFail = false, cwd = ROOT } = {}) {
   }
 }
 
-function runStep(label, cmd, args, { dryRun = false, cwd = ROOT, allowFail = false } = {}) {
+function runStep(label, cmd, args, { dryRun = false, cwd = ROOT, allowFail = false, env = null } = {}) {
   console.log(`\n▶ ${label}`);
   console.log(`  $ ${cmd} ${args.join(' ')}`);
   if (dryRun) {
@@ -157,6 +144,7 @@ function runStep(label, cmd, args, { dryRun = false, cwd = ROOT, allowFail = fal
   const result = spawnSync(cmd, args, {
     cwd,
     stdio: 'inherit',
+    env: env ? { ...process.env, ...env } : process.env,
   });
   if (result.status !== 0) {
     if (allowFail) return false;
@@ -347,40 +335,73 @@ function buildMacosArtifact(tagName, releaseDistDir, dryRun) {
   return [{ label: 'macOS Desktop App (`.zip`)', path: zipPath }];
 }
 
+function ensureAndroidReleaseSigning(dryRun) {
+  if (existsSync(ANDROID_KEYSTORE_PROPS) || process.env.KEBHOM_KEYSTORE_PATH) {
+    return null;
+  }
+  const defaultDir = join(homedir(), '.kebhom');
+  const keystorePath = join(defaultDir, 'android-release.jks');
+  const env = {
+    KEBHOM_KEYSTORE_PATH: keystorePath,
+    KEBHOM_KEYSTORE_PASSWORD: 'kebhom-release-store',
+    KEBHOM_KEY_ALIAS: 'kebhom',
+    KEBHOM_KEY_PASSWORD: 'kebhom-release-store',
+  };
+  if (!dryRun && !existsSync(keystorePath)) {
+    mkdirSync(defaultDir, { recursive: true });
+    runStep('Generate Android release signing keystore', 'keytool', [
+      '-genkeypair',
+      '-v',
+      '-keystore',
+      keystorePath,
+      '-alias',
+      env.KEBHOM_KEY_ALIAS,
+      '-keyalg',
+      'RSA',
+      '-keysize',
+      '2048',
+      '-validity',
+      '10000',
+      '-storepass',
+      env.KEBHOM_KEYSTORE_PASSWORD,
+      '-keypass',
+      env.KEBHOM_KEY_PASSWORD,
+      '-dname',
+      'CN=Kebhom, OU=Mobile, O=Kebhom, L=Bangkok, C=TH',
+    ]);
+  }
+  return env;
+}
+
 function buildAndroidArtifacts(tagName, releaseDistDir, dryRun) {
   if (!existsSync(ANDROID_GRADLEW_PATH)) {
     console.log('\n⚠️  ไม่พบ mobile/android/gradlew — ข้าม Android');
     return [];
   }
-  runStep('Build Android APKs (Debug + Release)', './gradlew', ['assembleDebug', 'assembleRelease'], {
+  const signingEnv = ensureAndroidReleaseSigning(dryRun);
+  runStep('Build Android Release APK', './gradlew', ['assembleRelease'], {
     dryRun,
     cwd: ANDROID_DIR,
+    env: signingEnv,
   });
 
-  const artifacts = [];
-  const debugDest = join(releaseDistDir, `Kebhom-${tagName}-android-debug.apk`);
-  const releaseDest = join(releaseDistDir, `Kebhom-${tagName}-android-release-unsigned.apk`);
+  const releaseDest = join(releaseDistDir, `Kebhom-${tagName}-android.apk`);
 
   if (dryRun) {
-    artifacts.push({ label: 'Android APK (ติดตั้งใช้งานทันที)', path: debugDest });
-    artifacts.push({ label: 'Android Release APK (unsigned)', path: releaseDest });
-    return artifacts;
+    return [{ label: 'Android App (`.apk` release)', path: releaseDest }];
   }
 
-  if (existsSync(ANDROID_DEBUG_APK)) {
-    copyFileSync(ANDROID_DEBUG_APK, debugDest);
-    artifacts.push({ label: 'Android APK (ติดตั้งใช้งานทันที)', path: debugDest });
-  }
   if (existsSync(ANDROID_RELEASE_SIGNED_APK)) {
-    const signedDest = join(releaseDistDir, `Kebhom-${tagName}-android-release.apk`);
-    copyFileSync(ANDROID_RELEASE_SIGNED_APK, signedDest);
-    artifacts.push({ label: 'Android Release APK (signed)', path: signedDest });
-  } else if (existsSync(ANDROID_RELEASE_UNSIGNED_APK)) {
-    copyFileSync(ANDROID_RELEASE_UNSIGNED_APK, releaseDest);
-    artifacts.push({ label: 'Android Release APK (unsigned)', path: releaseDest });
+    copyFileSync(ANDROID_RELEASE_SIGNED_APK, releaseDest);
+    return [{ label: 'Android App (`.apk` release)', path: releaseDest }];
+  }
+  if (existsSync(ANDROID_RELEASE_UNSIGNED_APK)) {
+    const unsignedDest = join(releaseDistDir, `Kebhom-${tagName}-android-unsigned.apk`);
+    copyFileSync(ANDROID_RELEASE_UNSIGNED_APK, unsignedDest);
+    return [{ label: 'Android App (`.apk` release unsigned)', path: unsignedDest }];
   }
 
-  return artifacts;
+  return [];
 }
 
 function buildIosArtifact(tagName, releaseDistDir, dryRun) {
