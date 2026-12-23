@@ -1,44 +1,72 @@
 #!/usr/bin/env node
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PKG_PATH = join(ROOT, 'package.json');
 const LOCK_PATH = join(ROOT, 'package-lock.json');
 const CHANGELOG_PATH = join(ROOT, 'CHANGELOG.md');
+
 const MACOS_PLIST_PATH = join(ROOT, 'desktop', 'macos', 'Resources', 'Info.plist');
 const MACOS_BUILD_SCRIPT = join(ROOT, 'desktop', 'macos', 'build.sh');
 const MACOS_APP_PATH = join(ROOT, 'desktop', 'macos', 'build', 'Kebhom.app');
-const RELEASE_DIST_DIR = join(ROOT, 'desktop', 'macos', 'build', 'release');
+
+const ANDROID_DIR = join(ROOT, 'mobile', 'android');
+const ANDROID_GRADLE_PATH = join(ANDROID_DIR, 'build.gradle');
+const ANDROID_GRADLEW_PATH = join(ANDROID_DIR, 'gradlew');
+const ANDROID_DEBUG_APK = join(ANDROID_DIR, 'build', 'outputs', 'apk', 'debug', 'KebhomWidget-debug.apk');
+const ANDROID_RELEASE_UNSIGNED_APK = join(
+  ANDROID_DIR,
+  'build',
+  'outputs',
+  'apk',
+  'release',
+  'KebhomWidget-release-unsigned.apk',
+);
+const ANDROID_RELEASE_SIGNED_APK = join(
+  ANDROID_DIR,
+  'build',
+  'outputs',
+  'apk',
+  'release',
+  'KebhomWidget-release.apk',
+);
+
+const IOS_DIR = join(ROOT, 'mobile', 'ios');
+const IOS_PROJECT_PATH = join(IOS_DIR, 'Kebhom.xcodeproj');
+const IOS_PBXPROJ_PATH = join(IOS_PROJECT_PATH, 'project.pbxproj');
 
 const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const BUMP_TYPES = new Set(['patch', 'minor', 'major']);
 
 function printHelp() {
   console.log(`
-Kebhom Release Script
+Kebhom Release Script (Web + macOS Desktop + Android + iOS)
 
 การใช้งาน:
   npm run release -- <patch|minor|major|X.Y.Z> [options]
 
 ตัวอย่าง:
-  npm run release -- patch --dry-run
-  npm run release -- 1.0.0 --no-push
-  npm run release -- minor --github-release
-  npm run release -- 1.1.0 --with-macos --github-release
+  npm run release:dry -- 1.0.0
+  npm run release -- 1.0.0 --github-release
+  npm run release -- patch --github-release --web-only
+  npm run release -- minor --no-push --no-ios
 
 Options:
-  --dry-run          จำลองการทำงานทั้งหมดโดยไม่แก้ไขไฟล์ ไม่ commit ไม่ tag และไม่ push
+  --dry-run          จำลองการทำงานทั้งหมดโดยไม่แก้ไขไฟล์ ไม่ build ไม่ commit ไม่ tag และไม่ push
   --skip-checks      ข้าม typecheck, lint, test และ test:bundle
-  --skip-build       ข้าม npm run build
-  --with-macos       build แอป macOS (Kebhom.app) และแพ็กไฟล์ .zip สำหรับแนบ release
-  --no-sync-macos    ไม่อัปเดตเวอร์ชันใน desktop/macos/Resources/Info.plist
+  --skip-build       ข้าม npm run build (Next.js)
+  --web-only         ข้ามการ build แอป macOS, Android และ iOS ทั้งหมด
+  --no-macos         ข้ามการ build แอป macOS Desktop (.zip)
+  --no-android       ข้ามการ build แอป Android (.apk)
+  --no-ios           ข้ามการ build แอป iOS (.ipa)
+  --no-sync-native   ไม่อัปเดตเวอร์ชันในไฟล์ macOS/Android/iOS
   --no-push          สร้าง commit และ tag ในเครื่องเท่านั้น ไม่ push ขึ้น origin
-  --github-release   สร้าง GitHub Release ด้วย gh CLI (ต้อง login gh แล้ว)
+  --github-release   สร้าง GitHub Release ด้วย gh CLI พร้อมแนบไฟล์ Desktop + Mobile ทั้งหมด
   --allow-dirty      อนุญาตให้รันแม้มีไฟล์ที่ยังไม่ commit
   --allow-branch     อนุญาตให้ release จาก branch อื่นที่ไม่ใช่ main
   -h, --help         แสดงวิธีใช้งานนี้
@@ -51,8 +79,10 @@ function parseArgs(argv) {
     dryRun: false,
     skipChecks: false,
     skipBuild: false,
-    withMacos: false,
-    syncMacos: true,
+    withMacos: true,
+    withAndroid: true,
+    withIos: true,
+    syncNative: true,
     push: true,
     githubRelease: false,
     allowDirty: false,
@@ -69,10 +99,20 @@ function parseArgs(argv) {
       options.skipChecks = true;
     } else if (arg === '--skip-build') {
       options.skipBuild = true;
+    } else if (arg === '--web-only') {
+      options.withMacos = false;
+      options.withAndroid = false;
+      options.withIos = false;
     } else if (arg === '--with-macos') {
       options.withMacos = true;
-    } else if (arg === '--no-sync-macos') {
-      options.syncMacos = false;
+    } else if (arg === '--no-macos') {
+      options.withMacos = false;
+    } else if (arg === '--no-android') {
+      options.withAndroid = false;
+    } else if (arg === '--no-ios') {
+      options.withIos = false;
+    } else if (arg === '--no-sync-native' || arg === '--no-sync-macos') {
+      options.syncNative = false;
     } else if (arg === '--no-push') {
       options.push = false;
     } else if (arg === '--github-release') {
@@ -93,10 +133,10 @@ function parseArgs(argv) {
   return options;
 }
 
-function runCapture(cmd, args, { allowFail = false } = {}) {
+function runCapture(cmd, args, { allowFail = false, cwd = ROOT } = {}) {
   try {
     return execFileSync(cmd, args, {
-      cwd: ROOT,
+      cwd,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
@@ -107,20 +147,22 @@ function runCapture(cmd, args, { allowFail = false } = {}) {
   }
 }
 
-function runStep(label, cmd, args, { dryRun = false } = {}) {
+function runStep(label, cmd, args, { dryRun = false, cwd = ROOT, allowFail = false } = {}) {
   console.log(`\n▶ ${label}`);
   console.log(`  $ ${cmd} ${args.join(' ')}`);
   if (dryRun) {
     console.log('  [dry-run] ข้ามการรันจริง');
-    return;
+    return true;
   }
   const result = spawnSync(cmd, args, {
-    cwd: ROOT,
+    cwd,
     stdio: 'inherit',
   });
   if (result.status !== 0) {
+    if (allowFail) return false;
     throw new Error(`ขั้นตอน "${label}" ล้มเหลว (exit code ${result.status ?? 1})`);
   }
+  return true;
 }
 
 function resolveNextVersion(currentVersion, target) {
@@ -243,6 +285,33 @@ function updateMacosPlist(nextVersion) {
   return nextBuild;
 }
 
+function updateAndroidGradle(nextVersion) {
+  const raw = readFileSync(ANDROID_GRADLE_PATH, 'utf8');
+  let updated = raw.replace(/(versionName\s+['"])([^'"]+)(['"])/, `$1${nextVersion}$3`);
+
+  const codeMatch = /(versionCode\s+)(\d+)/.exec(updated);
+  const nextCode = codeMatch ? Number(codeMatch[2]) + 1 : 1;
+  if (codeMatch) {
+    updated = updated.replace(/(versionCode\s+)(\d+)/, `$1${nextCode}`);
+  }
+
+  writeFileSync(ANDROID_GRADLE_PATH, updated, 'utf8');
+  return nextCode;
+}
+
+function updateIosPbxproj(nextVersion) {
+  const raw = readFileSync(IOS_PBXPROJ_PATH, 'utf8');
+  const buildMatch = /(CURRENT_PROJECT_VERSION\s*=\s*)(\d+);/.exec(raw);
+  const nextBuild = buildMatch ? Number(buildMatch[2]) + 1 : 1;
+
+  const updated = raw
+    .replace(/(MARKETING_VERSION\s*=\s*)[^;]+;/g, `$1${nextVersion};`)
+    .replace(/(CURRENT_PROJECT_VERSION\s*=\s*)\d+;/g, `$1${nextBuild};`);
+
+  writeFileSync(IOS_PBXPROJ_PATH, updated, 'utf8');
+  return nextBuild;
+}
+
 function prependChangelog(section) {
   const header = '# Changelog\n\nบันทึกการเปลี่ยนแปลงทั้งหมดของ Kebhom\n';
   if (!existsSync(CHANGELOG_PATH)) {
@@ -262,6 +331,155 @@ function prependChangelog(section) {
   writeFileSync(CHANGELOG_PATH, `${prefix}\n\n${section}\n\n${rest}`, 'utf8');
 }
 
+function buildMacosArtifact(tagName, releaseDistDir, dryRun) {
+  if (!existsSync(MACOS_BUILD_SCRIPT)) {
+    console.log('\n⚠️  ไม่พบ desktop/macos/build.sh — ข้าม macOS');
+    return [];
+  }
+  runStep('Build macOS Desktop App (Kebhom.app)', 'bash', [MACOS_BUILD_SCRIPT], { dryRun });
+  const zipPath = join(releaseDistDir, `Kebhom-${tagName}-macos.zip`);
+  runStep(
+    'Package macOS Desktop Zip',
+    'ditto',
+    ['-c', '-k', '--sequesterRsrc', '--keepParent', MACOS_APP_PATH, zipPath],
+    { dryRun },
+  );
+  return [{ label: 'macOS Desktop App (`.zip`)', path: zipPath }];
+}
+
+function buildAndroidArtifacts(tagName, releaseDistDir, dryRun) {
+  if (!existsSync(ANDROID_GRADLEW_PATH)) {
+    console.log('\n⚠️  ไม่พบ mobile/android/gradlew — ข้าม Android');
+    return [];
+  }
+  runStep('Build Android APKs (Debug + Release)', './gradlew', ['assembleDebug', 'assembleRelease'], {
+    dryRun,
+    cwd: ANDROID_DIR,
+  });
+
+  const artifacts = [];
+  const debugDest = join(releaseDistDir, `Kebhom-${tagName}-android-debug.apk`);
+  const releaseDest = join(releaseDistDir, `Kebhom-${tagName}-android-release-unsigned.apk`);
+
+  if (dryRun) {
+    artifacts.push({ label: 'Android APK (ติดตั้งใช้งานทันที)', path: debugDest });
+    artifacts.push({ label: 'Android Release APK (unsigned)', path: releaseDest });
+    return artifacts;
+  }
+
+  if (existsSync(ANDROID_DEBUG_APK)) {
+    copyFileSync(ANDROID_DEBUG_APK, debugDest);
+    artifacts.push({ label: 'Android APK (ติดตั้งใช้งานทันที)', path: debugDest });
+  }
+  if (existsSync(ANDROID_RELEASE_SIGNED_APK)) {
+    const signedDest = join(releaseDistDir, `Kebhom-${tagName}-android-release.apk`);
+    copyFileSync(ANDROID_RELEASE_SIGNED_APK, signedDest);
+    artifacts.push({ label: 'Android Release APK (signed)', path: signedDest });
+  } else if (existsSync(ANDROID_RELEASE_UNSIGNED_APK)) {
+    copyFileSync(ANDROID_RELEASE_UNSIGNED_APK, releaseDest);
+    artifacts.push({ label: 'Android Release APK (unsigned)', path: releaseDest });
+  }
+
+  return artifacts;
+}
+
+function buildIosArtifact(tagName, releaseDistDir, dryRun) {
+  if (!existsSync(IOS_PROJECT_PATH)) {
+    console.log('\n⚠️  ไม่พบ mobile/ios/Kebhom.xcodeproj — ข้าม iOS');
+    return [];
+  }
+
+  const ipaDest = join(releaseDistDir, `Kebhom-${tagName}-ios-unsigned.ipa`);
+  const tmpIosOut = join(tmpdir(), `kebhom-ios-build-${tagName}`);
+  const payloadDir = join(tmpIosOut, 'Payload');
+
+  if (dryRun) {
+    runStep(
+      'Build iOS App (unsigned .ipa via xcodebuild)',
+      'xcodebuild',
+      [
+        '-project',
+        IOS_PROJECT_PATH,
+        '-target',
+        'Kebhom',
+        '-configuration',
+        'Release',
+        '-sdk',
+        'iphoneos',
+        'CODE_SIGNING_ALLOWED=NO',
+        'CODE_SIGNING_REQUIRED=NO',
+        `CONFIGURATION_BUILD_DIR=${payloadDir}`,
+        'build',
+      ],
+      { dryRun: true },
+    );
+    runStep('Package iOS .ipa', 'ditto', ['-c', '-k', '--keepParent', payloadDir, ipaDest], {
+      dryRun: true,
+    });
+    return [{ label: 'iOS App (`.ipa` unsigned สำหรับ Sideload / Xcode)', path: ipaDest }];
+  }
+
+  rmSync(tmpIosOut, { recursive: true, force: true });
+  mkdirSync(payloadDir, { recursive: true });
+
+  const built = runStep(
+    'Build iOS App (unsigned .ipa via xcodebuild)',
+    'xcodebuild',
+    [
+      '-project',
+      IOS_PROJECT_PATH,
+      '-target',
+      'Kebhom',
+      '-configuration',
+      'Release',
+      '-sdk',
+      'iphoneos',
+      'CODE_SIGNING_ALLOWED=NO',
+      'CODE_SIGNING_REQUIRED=NO',
+      `CONFIGURATION_BUILD_DIR=${payloadDir}`,
+      'build',
+    ],
+    { allowFail: true },
+  );
+
+  const builtAppPath = join(payloadDir, 'Kebhom.app');
+  if (built && existsSync(builtAppPath)) {
+    // Keep only Kebhom.app inside Payload before zipping to .ipa
+    const cleanPayloadRoot = join(tmpIosOut, 'ipa_stage');
+    const cleanPayload = join(cleanPayloadRoot, 'Payload');
+    mkdirSync(cleanPayload, { recursive: true });
+    runStep('Copy Kebhom.app to Payload', 'cp', ['-R', builtAppPath, join(cleanPayload, 'Kebhom.app')]);
+    runStep('Package iOS .ipa', 'ditto', ['-c', '-k', '--keepParent', cleanPayload, ipaDest]);
+    rmSync(tmpIosOut, { recursive: true, force: true });
+    return [{ label: 'iOS App (`.ipa` unsigned สำหรับ Sideload / Xcode)', path: ipaDest }];
+  }
+
+  rmSync(tmpIosOut, { recursive: true, force: true });
+  console.log('\n⚠️  ไม่สามารถ build iOS .ipa อัตโนมัติได้ — จะแพ็กโปรเจกต์ Xcode แทน');
+  const projZip = join(releaseDistDir, `Kebhom-${tagName}-ios-xcode-project.zip`);
+  runStep(
+    'Package iOS Xcode Project Zip',
+    'zip',
+    ['-r', '-q', projZip, 'mobile/ios', '-x', 'mobile/ios/build/*', '*.DS_Store'],
+  );
+  return [{ label: 'iOS Xcode Project (`.zip` สำหรับเปิด build ใน Xcode)', path: projZip }];
+}
+
+function writeChecksums(releaseDistDir, artifacts, dryRun) {
+  if (artifacts.length === 0) return null;
+  const checksumPath = join(releaseDistDir, 'SHA256SUMS.txt');
+  if (dryRun) {
+    console.log(`\n▶ Generate SHA256SUMS.txt\n  [dry-run] ข้ามการสร้างจริง (${checksumPath})`);
+    return checksumPath;
+  }
+  const lines = artifacts.map(({ path: filePath }) => {
+    const out = runCapture('shasum', ['-a', '256', basename(filePath)], { cwd: releaseDistDir });
+    return out;
+  });
+  writeFileSync(checksumPath, `${lines.join('\n')}\n`, 'utf8');
+  return checksumPath;
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) {
@@ -273,6 +491,7 @@ function main() {
   const currentVersion = pkg.version || '0.0.0';
   const nextVersion = resolveNextVersion(currentVersion, options.target);
   const tagName = `v${nextVersion}`;
+  const releaseDistDir = join(ROOT, 'dist', 'release', tagName);
 
   if (nextVersion === currentVersion) {
     throw new Error(`เวอร์ชันใหม่ (${nextVersion}) ซ้ำกับเวอร์ชันปัจจุบัน`);
@@ -305,8 +524,11 @@ function main() {
 
   const lastTag = getLatestTag();
   const commits = collectCommits(lastTag);
-  const releaseNotes = formatReleaseNotes(nextVersion, commits);
-  const shouldSyncMacos = options.syncMacos && existsSync(MACOS_PLIST_PATH);
+  const changelogSection = formatReleaseNotes(nextVersion, commits);
+
+  const shouldSyncMacos = options.syncNative && existsSync(MACOS_PLIST_PATH);
+  const shouldSyncAndroid = options.syncNative && existsSync(ANDROID_GRADLE_PATH);
+  const shouldSyncIos = options.syncNative && existsSync(IOS_PBXPROJ_PATH);
 
   console.log('========================================');
   console.log(`Kebhom Release ${options.dryRun ? '(DRY RUN)' : ''}`);
@@ -316,8 +538,13 @@ function main() {
   console.log(`Next:          ${tagName}`);
   console.log(`Previous tag:  ${lastTag || '(ยังไม่เคยมี tag)'}`);
   console.log(`Commits:       ${commits.length} รายการ`);
-  console.log(`Sync macOS:    ${shouldSyncMacos ? 'ใช่ (Info.plist)' : 'ไม่'}`);
-  console.log(`Build macOS:   ${options.withMacos ? 'ใช่ (Kebhom.app + .zip)' : 'ไม่'}`);
+  console.log(
+    `Sync versions: Web${shouldSyncMacos ? ' + macOS' : ''}${shouldSyncAndroid ? ' + Android' : ''}${shouldSyncIos ? ' + iOS' : ''}`,
+  );
+  console.log(
+    `Build apps:    macOS=${options.withMacos ? 'ใช่' : 'ไม่'}, Android=${options.withAndroid ? 'ใช่' : 'ไม่'}, iOS=${options.withIos ? 'ใช่' : 'ไม่'}`,
+  );
+  console.log(`Output dir:    dist/release/${tagName}`);
   console.log(`Push origin:   ${options.push ? 'ใช่' : 'ไม่ (--no-push)'}`);
   console.log(`GitHub Release:${options.githubRelease ? ' ใช่ (gh CLI)' : ' ไม่'}`);
 
@@ -344,12 +571,10 @@ function main() {
   }
 
   const filesToStage = ['package.json', 'CHANGELOG.md'];
-  if (existsSync(LOCK_PATH)) {
-    filesToStage.push('package-lock.json');
-  }
-  if (shouldSyncMacos) {
-    filesToStage.push('desktop/macos/Resources/Info.plist');
-  }
+  if (existsSync(LOCK_PATH)) filesToStage.push('package-lock.json');
+  if (shouldSyncMacos) filesToStage.push('desktop/macos/Resources/Info.plist');
+  if (shouldSyncAndroid) filesToStage.push('mobile/android/build.gradle');
+  if (shouldSyncIos) filesToStage.push('mobile/ios/Kebhom.xcodeproj/project.pbxproj');
 
   console.log('\n▶ อัปเดตเวอร์ชันและ CHANGELOG.md');
   console.log(`  ไฟล์ที่จะแก้ไข: ${filesToStage.join(', ')}`);
@@ -361,32 +586,42 @@ function main() {
     }
     if (shouldSyncMacos) {
       const nextBuild = updateMacosPlist(nextVersion);
-      console.log(`  อัปเดต Info.plist -> ${nextVersion} (build ${nextBuild})`);
+      console.log(`  อัปเดต macOS Info.plist -> ${nextVersion} (build ${nextBuild})`);
     }
-    prependChangelog(releaseNotes);
+    if (shouldSyncAndroid) {
+      const nextCode = updateAndroidGradle(nextVersion);
+      console.log(`  อัปเดต Android build.gradle -> ${nextVersion} (versionCode ${nextCode})`);
+    }
+    if (shouldSyncIos) {
+      const nextBuild = updateIosPbxproj(nextVersion);
+      console.log(`  อัปเดต iOS project.pbxproj -> ${nextVersion} (build ${nextBuild})`);
+    }
+    prependChangelog(changelogSection);
   } else {
     console.log('\n--- ตัวอย่าง Release Notes ---');
-    console.log(releaseNotes);
+    console.log(changelogSection);
     console.log('------------------------------');
   }
 
-  let macosZipPath = null;
-  if (options.withMacos) {
-    if (!existsSync(MACOS_BUILD_SCRIPT)) {
-      throw new Error('ไม่พบ desktop/macos/build.sh');
-    }
-    runStep('Build macOS App', 'bash', [MACOS_BUILD_SCRIPT], { dryRun: options.dryRun });
-    macosZipPath = join(RELEASE_DIST_DIR, `Kebhom-${tagName}-macos.zip`);
-    if (!options.dryRun) {
-      mkdirSync(RELEASE_DIST_DIR, { recursive: true });
-    }
-    runStep(
-      'Package macOS Zip',
-      'ditto',
-      ['-c', '-k', '--sequesterRsrc', '--keepParent', MACOS_APP_PATH, macosZipPath],
-      { dryRun: options.dryRun },
-    );
+  // Build Desktop & Mobile release artifacts into dist/release/vX.Y.Z/
+  if (!options.dryRun && (options.withMacos || options.withAndroid || options.withIos)) {
+    rmSync(releaseDistDir, { recursive: true, force: true });
+    mkdirSync(releaseDistDir, { recursive: true });
   }
+
+  const artifacts = [];
+  if (options.withMacos) {
+    artifacts.push(...buildMacosArtifact(tagName, releaseDistDir, options.dryRun));
+  }
+  if (options.withAndroid) {
+    artifacts.push(...buildAndroidArtifacts(tagName, releaseDistDir, options.dryRun));
+  }
+  if (options.withIos) {
+    artifacts.push(...buildIosArtifact(tagName, releaseDistDir, options.dryRun));
+  }
+
+  const checksumPath = writeChecksums(releaseDistDir, artifacts, options.dryRun);
+  const uploadFiles = [...artifacts.map((a) => a.path), ...(checksumPath ? [checksumPath] : [])];
 
   runStep('Stage release files', 'git', ['add', ...filesToStage], { dryRun: options.dryRun });
   runStep('Commit release', 'git', ['commit', '-m', `chore(release): ${tagName}`], {
@@ -401,24 +636,41 @@ function main() {
       dryRun: options.dryRun,
     });
   } else {
-    console.log(`\n⏭ ข้ามการ push (--no-push) สามารถ push เองภายหลังด้วย:\n  git push origin ${branch} --follow-tags`);
+    console.log(
+      `\n⏭ ข้ามการ push (--no-push) สามารถ push เองภายหลังด้วย:\n  git push origin ${branch} --follow-tags`,
+    );
   }
 
   if (options.githubRelease) {
     if (!options.push && !options.dryRun) {
       throw new Error('ไม่สามารถใช้ --github-release ร่วมกับ --no-push ได้ เพราะต้อง push tag ขึ้น GitHub ก่อน');
     }
+
+    const artifactSection =
+      artifacts.length > 0
+        ? `\n\n### Downloads\n${artifacts
+            .map((a) => `- **${a.label}**: \`${basename(a.path)}\``)
+            .join('\n')}\n- **Checksums**: \`SHA256SUMS.txt\``
+        : '';
+    const fullReleaseNotes = `${changelogSection}${artifactSection}\n`;
+
     const notesFile = join(tmpdir(), `kebhom-release-${tagName}.md`);
-    const ghArgs = ['release', 'create', tagName, '--title', `Kebhom ${tagName}`, '--notes-file', notesFile];
-    if (macosZipPath) {
-      ghArgs.push(macosZipPath);
-    }
+    const ghArgs = [
+      'release',
+      'create',
+      tagName,
+      '--title',
+      `Kebhom ${tagName}`,
+      '--notes-file',
+      notesFile,
+      ...uploadFiles,
+    ];
 
     if (options.dryRun) {
       runStep('Create GitHub Release', 'gh', ghArgs, { dryRun: true });
     } else {
       runStep('Verify GitHub CLI auth', 'gh', ['auth', 'status']);
-      writeFileSync(notesFile, `${releaseNotes}\n`, 'utf8');
+      writeFileSync(notesFile, fullReleaseNotes, 'utf8');
       try {
         runStep('Create GitHub Release', 'gh', ghArgs);
       } finally {
@@ -427,7 +679,19 @@ function main() {
     }
   }
 
-  console.log(`\n${options.dryRun ? '✅ Dry-run เสร็จสมบูรณ์ (ยังไม่มีการเปลี่ยนแปลงจริง)' : `✅ Release ${tagName} เสร็จสมบูรณ์!`}`);
+  if (artifacts.length > 0) {
+    console.log(`\n📦 ไฟล์แอปที่เตรียมไว้ใน dist/release/${tagName}:`);
+    for (const a of artifacts) {
+      console.log(`   - ${basename(a.path)} (${a.label})`);
+    }
+    if (checksumPath) {
+      console.log(`   - ${basename(checksumPath)}`);
+    }
+  }
+
+  console.log(
+    `\n${options.dryRun ? '✅ Dry-run เสร็จสมบูรณ์ (ยังไม่มีการเปลี่ยนแปลงจริง)' : `✅ Release ${tagName} เสร็จสมบูรณ์!`}`,
+  );
 }
 
 try {
