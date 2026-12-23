@@ -98,9 +98,9 @@ export function DashboardChartsSection({
               <div>
                 {mobileChartTab === "pie" ? (
                   loadingTxs ? (
-                    <Skeleton className="h-[200px] w-[200px] mx-auto rounded-full" />
+                    <Skeleton className="h-50 w-50 mx-auto rounded-full" />
                   ) : pieChartData.length > 0 ? (
-                    <div className="h-[230px] w-full">
+                    <div className="h-57.5 w-full">
                       <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                         <PieChart>
                           <Pie
@@ -135,14 +135,14 @@ export function DashboardChartsSection({
                       </ResponsiveContainer>
                     </div>
                   ) : (
-                    <div className="h-[200px] flex items-center justify-center text-muted-foreground text-xs">
+                    <div className="h-50 flex items-center justify-center text-muted-foreground text-xs">
                       ไม่มีรายจ่ายในรอบนี้
                     </div>
                   )
                 ) : loadingTxs ? (
-                  <Skeleton className="h-[200px] w-full" />
+                  <Skeleton className="h-50 w-full" />
                 ) : hasFilteredTransactions ? (
-                  <div className="h-[230px] w-full">
+                  <div className="h-57.5 w-full">
                     <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                       <BarChart data={dailyData} margin={{ top: 8, right: 6, left: -20, bottom: 0 }}>
                         <CartesianGrid
@@ -192,7 +192,7 @@ export function DashboardChartsSection({
                     </ResponsiveContainer>
                   </div>
                 ) : (
-                  <div className="h-[200px] flex items-center justify-center text-muted-foreground text-xs">
+                  <div className="h-50 flex items-center justify-center text-muted-foreground text-xs">
                     ไม่มีข้อมูลในรอบนี้
                   </div>
                 )}
@@ -216,10 +216,10 @@ export function DashboardChartsSection({
             </CardHeader>
             <CardContent className="p-5 pt-2">
               {loadingTxs ? (
-                <Skeleton className="h-[260px] w-full" />
+                <Skeleton className="h-65 w-full" />
               ) : pieChartData.length > 0 ? (
                 <div className="space-y-4">
-                  <div className="h-[190px] w-full">
+                  <div className="h-47.5 w-full">
                     <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                       <PieChart>
                         <Pie
@@ -268,7 +268,7 @@ export function DashboardChartsSection({
                         </div>
                         <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
                           <span className="text-muted-foreground">{item.share.toFixed(0)}%</span>
-                          <span className="font-semibold min-w-[64px] text-right">
+                          <span className="font-semibold min-w-16 text-right">
                             {hideBalance ? "฿***" : formatBaht(item.value)}
                           </span>
                         </div>
@@ -277,7 +277,7 @@ export function DashboardChartsSection({
                   </div>
                 </div>
               ) : (
-                <div className="h-[260px] flex items-center justify-center text-muted-foreground text-xs">
+                <div className="h-65 flex items-center justify-center text-muted-foreground text-xs">
                   ไม่มีรายจ่ายในรอบนี้
                 </div>
               )}
@@ -300,9 +300,9 @@ export function DashboardChartsSection({
             </CardHeader>
             <CardContent className="p-5 pt-2">
               {loadingTxs ? (
-                <Skeleton className="h-[300px] w-full" />
+                <Skeleton className="h-75 w-full" />
               ) : hasFilteredTransactions ? (
-                <div className="h-[300px] w-full">
+                <div className="h-75 w-full">
                   <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                     <BarChart data={dailyData} margin={{ top: 12, right: 8, left: -14, bottom: 0 }}>
                       <CartesianGrid
@@ -359,7 +359,7 @@ export function DashboardChartsSection({
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <div className="h-[300px] flex items-center justify-center text-muted-foreground text-xs">
+                <div className="h-75 flex items-center justify-center text-muted-foreground text-xs">
                   ไม่มีข้อมูลในรอบนี้
                 </div>
               )}

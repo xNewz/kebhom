@@ -536,7 +536,7 @@ export default function CalendarPage() {
                 {selectedDayTxs.length} ธุรกรรม · {selectedDayEvents.length} กำหนดการ
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto max-h-[460px]">
+            <CardContent className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto max-h-115">
               {selectedDayEvents.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-[11px] font-semibold text-muted-foreground">กำหนดการ / แจ้งเตือน</p>
@@ -647,9 +647,9 @@ export default function CalendarPage() {
             </CardHeader>
             <CardContent className="p-4 sm:p-5 pt-2">
               {loadingData ? (
-                <Skeleton className="h-[260px] w-full" />
+                <Skeleton className="h-65 w-full" />
               ) : (
-                <div className="h-[260px] w-full">
+                <div className="h-65 w-full">
                   <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                     <AreaChart data={forecastData} margin={{ top: 10, right: 12, left: -10, bottom: 0 }}>
                       <defs>

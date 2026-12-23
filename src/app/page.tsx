@@ -855,7 +855,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="flex gap-1.5 items-center flex-shrink-0">
+          <div className="flex gap-1.5 items-center shrink-0">
             <Button
               variant="outline"
               size="icon"
@@ -948,7 +948,7 @@ export default function Dashboard() {
               value={selectedMonth.toString()}
               onValueChange={(val) => setSelectedMonth(parseInt(val, 10))}
             >
-              <SelectTrigger className="w-[115px] sm:w-[130px] h-9 bg-card text-xs sm:text-sm font-medium">
+              <SelectTrigger className="w-28.75 sm:w-32.5 h-9 bg-card text-xs sm:text-sm font-medium">
                 <SelectValue placeholder="เดือน" />
               </SelectTrigger>
               <SelectContent>
@@ -964,7 +964,7 @@ export default function Dashboard() {
               value={selectedYear.toString()}
               onValueChange={(val) => setSelectedYear(parseInt(val, 10))}
             >
-              <SelectTrigger className="w-[78px] sm:w-[88px] h-9 bg-card text-xs sm:text-sm font-medium">
+              <SelectTrigger className="w-19.5 sm:w-22 h-9 bg-card text-xs sm:text-sm font-medium">
                 <SelectValue placeholder="ปี" />
               </SelectTrigger>
               <SelectContent>

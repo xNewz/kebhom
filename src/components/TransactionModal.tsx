@@ -288,7 +288,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-[95vw] sm:max-w-[440px] max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl border bg-background shadow-xl">
+      <DialogContent className="w-[95vw] sm:max-w-110 max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl border bg-background shadow-xl">
         <DialogHeader className="p-4 sm:p-5 pb-3 border-b shrink-0 bg-muted/20">
           <DialogTitle className="text-base sm:text-lg font-bold">
             {existingTransaction ? "แก้ไขรายการ" : "เพิ่มรายการใหม่"}
@@ -391,7 +391,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                   <SelectTrigger>
                     <SelectValue placeholder="เลือกบัญชี" />
                   </SelectTrigger>
-                  <SelectContent className="max-h-[300px]">
+                  <SelectContent className="max-h-75">
                     {accounts.map((acc) => (
                       <SelectItem key={acc.id} value={acc.id}>
                         <div className="flex items-center gap-2">
@@ -400,7 +400,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                           ) : (
                             <div className="w-2 h-2 rounded-full" style={{ backgroundColor: acc.color }} />
                           )}
-                          <span className="truncate max-w-[100px]">{acc.name}</span>
+                          <span className="truncate max-w-25">{acc.name}</span>
                         </div>
                       </SelectItem>
                     ))}
@@ -415,7 +415,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                     <SelectTrigger>
                       <SelectValue placeholder="เลือกบัญชี" />
                     </SelectTrigger>
-                    <SelectContent className="max-h-[300px]">
+                    <SelectContent className="max-h-75">
                       {accounts.map((acc) => (
                         <SelectItem key={acc.id} value={acc.id} disabled={acc.id === accountId}>
                           <div className="flex items-center gap-2">
@@ -424,7 +424,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                             ) : (
                               <div className="w-2 h-2 rounded-full" style={{ backgroundColor: acc.color }} />
                             )}
-                            <span className="truncate max-w-[100px]">{acc.name}</span>
+                            <span className="truncate max-w-25">{acc.name}</span>
                           </div>
                         </SelectItem>
                       ))}
@@ -446,7 +446,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                 <SelectTrigger>
                   <SelectValue placeholder="เลือกหมวดหมู่" />
                 </SelectTrigger>
-                <SelectContent className="max-h-[300px]">
+                <SelectContent className="max-h-75">
                   {type === "expense" ? (
                     Object.entries(EXPENSE_CATEGORY_GROUPS).map(([group, cats]) => (
                       <SelectGroup key={group}>
@@ -487,7 +487,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                 <SelectTrigger className="bg-background">
                   <SelectValue placeholder="เลือกหนี้สิน (ไม่บังคับ)" />
                 </SelectTrigger>
-                <SelectContent className="max-h-[300px]">
+                <SelectContent className="max-h-75">
                   <SelectItem value="none">ไม่ระบุ</SelectItem>
                   {debts.map((d) => (
                     <SelectItem key={d.id} value={d.id}>
@@ -512,7 +512,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                 <SelectTrigger className="bg-background">
                   <SelectValue placeholder="เลือกเป้าหมาย (ไม่บังคับ)" />
                 </SelectTrigger>
-                <SelectContent className="max-h-[300px]">
+                <SelectContent className="max-h-75">
                   <SelectItem value="none">ไม่ระบุ</SelectItem>
                   {goals.map((g) => (
                     <SelectItem key={g.id} value={g.id}>
@@ -596,7 +596,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                 <SelectTrigger className="bg-background">
                   <SelectValue placeholder="เลือกรายการที่ให้ยืม" />
                 </SelectTrigger>
-                <SelectContent className="max-h-[300px]">
+                <SelectContent className="max-h-75">
                   {outstandingLends.map(lend => (
                     <SelectItem key={lend.note} value={lend.note}>
                       {lend.note} (ค้าง ฿{lend.balance.toLocaleString()})

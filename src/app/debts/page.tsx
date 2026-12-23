@@ -382,7 +382,7 @@ export default function DebtsPage() {
               <span className="text-xs text-muted-foreground hidden sm:inline">เรียงตาม</span>
               <HelpTip title="กรองและเรียงรายการ" content="เลือกสถานะเพื่อดูเฉพาะหนี้ที่ยังผ่อนหรือปิดแล้ว เรียงดอกเบี้ยสูงสุดเพื่อดูก้อนที่มีอัตราสูงก่อน หรือเรียงยอดน้อยสุดเพื่อดูก้อนที่ใกล้ปิด การเรียงไม่เปลี่ยนแผนจ่าย" />
               <Select value={sortBy} onValueChange={(v) => setSortBy(v as DebtSort)}>
-                <SelectTrigger className="w-[195px] h-9 bg-background text-xs">
+                <SelectTrigger className="w-48.75 h-9 bg-background text-xs">
                   <SelectValue placeholder="เรียงตาม" />
                 </SelectTrigger>
                 <SelectContent>

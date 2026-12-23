@@ -62,7 +62,7 @@ export function BillPaymentButton({ id, due }: { id: string; due: string }) {
           จ่าย
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px] max-h-[90dvh] overflow-auto">
+      <DialogContent className="sm:max-w-106.25 max-h-[90dvh] overflow-auto">
         <DialogHeader>
           <DialogTitle>บันทึกการจ่าย · {sub.name}</DialogTitle>
           <DialogDescription>
