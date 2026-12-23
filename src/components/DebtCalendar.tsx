@@ -1,6 +1,10 @@
 "use client";
+import { useState } from "react";
 import { HelpTip } from "@/components/HelpTip";
 import { BillPaymentButton } from "./BillPaymentButton";
+import { DebtPaymentModal } from "./DebtPaymentModal";
+import { Button } from "@/components/ui/button";
+import { useFinanceData } from "@/contexts/FinanceDataContext";
 import type { ReservePlan } from "@/lib/reserve";
 const fmt = (n: number) =>
   "฿" +
@@ -15,6 +19,39 @@ const date = (key: string) =>
     month: "short",
     year: "2-digit",
   });
+
+function DebtCalendarPayButton({
+  id,
+  due,
+  dateLabel,
+}: {
+  id: string;
+  due?: { date: string; due: number };
+  dateLabel: string;
+}) {
+  const { debts } = useFinanceData();
+  const [open, setOpen] = useState(false);
+  const debt = debts.find((d) => d.id === id);
+  if (!debt) return null;
+  return (
+    <>
+      <Button
+        size="sm"
+        className="h-8 shrink-0"
+        onClick={() => setOpen(true)}
+        aria-label={"จ่าย " + debt.name + " งวด " + dateLabel}
+      >
+        จ่าย
+      </Button>
+      <DebtPaymentModal
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        debt={debt}
+        next={due}
+      />
+    </>
+  );
+}
 
 export function DebtCalendar({
   plan,
@@ -124,9 +161,9 @@ export function DebtCalendar({
                   {entries.map((e, i) => (
                     <div
                       key={i}
-                      className="flex items-center justify-between gap-2 py-3 text-sm"
+                      className="flex items-center justify-between gap-3 py-3 text-sm"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="truncate font-medium">{e.name}</div>
                         <span className="text-xs text-muted-foreground">
                           {date(e.date)} ·{" "}
@@ -137,44 +174,54 @@ export function DebtCalendar({
                               : "หนี้แบบเดิม"}
                         </span>
                       </div>
-                      <div className="text-right shrink-0">
-                        <div className="tabular-nums">
-                          {e.amount ? fmt(e.amount) : "ไม่ระบุยอดงวด"}
-                        </div>
-                        {e.shortfall !== undefined && (
-                          <div
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="text-right">
+                          <div className="tabular-nums">
+                            {e.amount ? fmt(e.amount) : "ไม่ระบุยอดงวด"}
+                          </div>
+                          {e.shortfall !== undefined && (
+                            <div
+                              className={
+                                e.shortfall > 0
+                                  ? "text-xs text-destructive"
+                                  : "text-xs text-emerald-600"
+                              }
+                            >
+                              {e.shortfall > 0
+                                ? "ขาด " + fmt(e.shortfall)
+                                : "เงินพอตามแผน"}
+                            </div>
+                          )}
+                          <span
                             className={
-                              e.shortfall > 0
+                              e.days <= 0
                                 ? "text-xs text-destructive"
-                                : "text-xs text-emerald-600"
+                                : "text-xs text-muted-foreground"
                             }
                           >
-                            {e.shortfall > 0
-                              ? "ขาด " + fmt(e.shortfall)
-                              : "เงินพอตามแผน"}
-                          </div>
+                            {e.days < 0
+                              ? "ค้าง " + -e.days + " วัน"
+                              : e.days === 0
+                                ? "ครบวันนี้"
+                                : "อีก " + e.days + " วัน"}
+                          </span>
+                        </div>
+                        {e.subscriptionId && (
+                          <BillPaymentButton
+                            key={e.subscriptionId + e.date}
+                            id={e.subscriptionId}
+                            due={e.date}
+                          />
                         )}
-                        <span
-                          className={
-                            e.days <= 0
-                              ? "text-xs text-destructive"
-                              : "text-xs text-muted-foreground"
-                          }
-                        >
-                          {e.days < 0
-                            ? "ค้าง " + -e.days + " วัน"
-                            : e.days === 0
-                              ? "ครบวันนี้"
-                              : "อีก " + e.days + " วัน"}
-                        </span>
+                        {e.debtId && (
+                          <DebtCalendarPayButton
+                            key={e.debtId + e.date}
+                            id={e.debtId}
+                            due={e.kind === "debt" ? { date: e.date, due: e.amount } : undefined}
+                            dateLabel={date(e.date)}
+                          />
+                        )}
                       </div>
-                      {e.subscriptionId && (
-                        <BillPaymentButton
-                          key={e.subscriptionId + e.date}
-                          id={e.subscriptionId}
-                          due={e.date}
-                        />
-                      )}
                     </div>
                   ))}
                 </div>

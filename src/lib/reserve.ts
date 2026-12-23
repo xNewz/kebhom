@@ -22,6 +22,7 @@ type Event = {
   days: number;
   shortfall?: number;
   subscriptionId?: string;
+  debtId?: string;
 };
 const cents = (n: number) => Math.round(n * 100);
 const key = (value: number | string) => {
@@ -82,21 +83,31 @@ export function reservePlan(
     kind: Event["kind"],
     amount: number,
     subscriptionId?: string,
+    debtId?: string,
   ) {
     const days = (Date.parse(date) - Date.parse(today)) / 86400000;
     if (Number.isFinite(days) && date <= horizon)
-      events.push({ date, name, kind, amount, days, subscriptionId });
+      events.push({ date, name, kind, amount, days, subscriptionId, debtId });
   }
   for (const d of debts) {
     const credit = paid.get(d.id) ?? 0;
     if (d.installments?.length) {
-      for (const r of allocate(d.installments, credit / 100))
-        if (r.due > 0) add(r.date, d.name, "debt", r.due);
+      let firstPayable = true;
+      for (const r of allocate(d.installments, credit / 100)) {
+        if (r.due > 0) {
+          add(r.date, d.name, "debt", r.due, undefined, firstPayable ? d.id : undefined);
+          firstPayable = false;
+        }
+      }
     } else if (d.dueDate && cents(d.remainingAmount) > credit) {
       // Legacy balances aren't contractual monthly amounts.
+      let firstReminder = true;
       for (let i = 0; i <= 2; i++) {
         const due = dateKey(billingDate(year, month + i, d.dueDate));
-        if (due >= today) add(due, d.name, "reminder", 0);
+        if (due >= today) {
+          add(due, d.name, "reminder", 0, undefined, firstReminder ? d.id : undefined);
+          firstReminder = false;
+        }
       }
     }
   }
