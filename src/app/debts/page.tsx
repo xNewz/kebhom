@@ -353,7 +353,7 @@ export default function DebtsPage() {
         </section>
 
         <DebtCalendar plan={reserve} />
-        {!loadingData && <RequiredPlan debts={enrichedDebts} />}
+        {!loadingData && reserve && <RequiredPlan debts={enrichedDebts} payday={reserve.payday} today={reserve.today} />}
         {!loadingData && reserve && enrichedDebts.length > 0 && (
           <section data-tour="debts-planner">
             <DebtPayoffPlanner debts={enrichedDebts} today={reserve.today} />

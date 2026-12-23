@@ -99,3 +99,60 @@ test("a scheduled payment consumes the reserve only once, not the daily allowanc
     0,
   );
 });
+
+test("29th payday previews January debt then reserves it exactly once at Bangkok midnight", () => {
+  const loans = [540.65, 662.96, 2094.22].map((amount, i) => ({
+    id: String(i),
+    installments: [{ date: i === 2 ? "2027-01-05" : "2027-01-01", amount }],
+  }));
+  const before = reservePlan(loans, [], [], 1486.81, 29, now - 1);
+  assert.equal(before.available, 1486.81);
+  assert.equal(before.reserved, 0);
+  assert.deepEqual(before.nextCycle, {
+    start: "2026-12-29",
+    end: "2027-01-28",
+    debt: 3297.83,
+    bills: 0,
+    reserved: 3297.83,
+  });
+  const after = reservePlan(loans, [], [], 11486.81, 29, now);
+  assert.equal(after.reserved, 3297.83);
+  assert.equal(after.available, 8188.98);
+  assert.equal(after.nextCycle.reserved, 0);
+  const paid = reservePlan(
+    loans,
+    [],
+    [{ type: "expense", debtId: "0", date: "2027-01-01", amount: 540.65 }],
+    10946.16,
+    29,
+    Date.parse("2027-01-01"),
+  );
+  assert.equal(paid.debt, 2757.18);
+  assert.equal(paid.available, 8188.98);
+});
+
+test("preview spans the entire following payday cycle, even past 31 days in February", () => {
+  const loans = [
+    {
+      id: "a",
+      installments: [
+        { date: "2027-01-29", amount: 10 },
+        { date: "2027-02-27", amount: 20 },
+        { date: "2027-02-28", amount: 30 },
+      ],
+    },
+  ];
+  const p = reservePlan(loans, [bill], [], 100, 29, now);
+  assert.equal(p.bills, 100);
+  assert.deepEqual(p.nextCycle, {
+    start: "2027-01-29",
+    end: "2027-02-27",
+    debt: 30,
+    bills: 100,
+    reserved: 130,
+  });
+  const feb = reservePlan(loans, [], [], 100, 29, Date.parse("2027-02-28"));
+  assert.equal(feb.start, "2027-02-28");
+  assert.equal(feb.end, "2027-03-28");
+  assert.equal(feb.debt, 60);
+});

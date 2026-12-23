@@ -1,3 +1,4 @@
+import { dateKey, getCurrentCycleRange } from "@/lib/cycle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { nextMonth, type Draft, type allocate } from "@/lib/installments";
@@ -159,7 +160,11 @@ export function ScheduleList({ plan }: { plan: Plan }) {
 
 export function RequiredPlan({
   debts,
+  payday,
+  today,
 }: {
+  payday: number;
+  today: string;
   debts: { id: string; name: string; plan: Plan }[];
 }) {
   const rows = debts
@@ -170,12 +175,14 @@ export function RequiredPlan({
     )
     .sort((a, b) => a.date.localeCompare(b.date));
   if (!rows.length) return null;
-  const today = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Asia/Bangkok",
-  }).format(new Date());
   const months = new Map<string, typeof rows>();
   for (const r of rows) {
-    const key = r.date.slice(0, 7);
+    const [year, month, day] = (r.date < today ? today : r.date)
+      .split("-")
+      .map(Number);
+    const key = dateKey(
+      getCurrentCycleRange(year, month - 1, day, payday).start,
+    );
     if (!months.has(key)) months.set(key, []);
     months.get(key)!.push(r);
   }
@@ -183,7 +190,7 @@ export function RequiredPlan({
     <section className="rounded-xl border bg-card p-4 space-y-3">
       <h2 className="font-semibold">แผนชำระหนี้ตามงวดบังคับ</h2>
       <p className="text-sm text-muted-foreground">
-        กันเงินตามยอดที่เหลือแต่ละเดือนก่อนจัดงบโปะหนี้อื่น · งวดสุดท้าย{" "}
+        กันเงินตามยอดที่เหลือแต่ละรอบเงินเดือนก่อนจัดงบโปะหนี้อื่น · งวดสุดท้าย{" "}
         {label(rows[rows.length - 1].date)}
       </p>
       <div className="divide-y max-h-96 overflow-auto">
@@ -195,7 +202,7 @@ export function RequiredPlan({
                   list.reduce((s, r) => s + Math.round(r.due * 100), 0) / 100,
                 )}
               </span>
-              {label(month + "-01").slice(2)}{" "}
+              เงินเดือน {label(month)}{" "}
               {list[0].date < today && (
                 <span className="text-destructive">มีงวดค้าง</span>
               )}

@@ -22,28 +22,52 @@ export function DebtCalendar({
   compact?: boolean;
 }) {
   if (!plan || (!plan.events.length && !plan.reserved)) return null;
-  const due = plan.events.filter((e) => e.kind !== "bill");
-  const next = due[0];
+  const next = plan.events.find((e) => e.kind !== "bill");
+  const following = plan.nextCycle;
   return (
     <section className="rounded-xl border bg-card p-4 space-y-3">
-      <div className="flex flex-wrap justify-between gap-1">
-        <h2 className="font-semibold">เงินที่ต้องกันถึง {date(plan.end)}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <h2 className="font-semibold">กันเงินตามรอบเงินเดือน</h2>
         <span className="text-xs text-muted-foreground">
-          ตามรอบเงินเดือน · ไม่โอนเงินจริง
+          เงินออกวันที่ {plan.payday} · ไม่โอนเงินจริง
         </span>
       </div>
-      <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 tabular-nums">
-        {[
-          ["งวดหนี้", plan.debt],
-          ["บิลประจำ", plan.bills],
-          ["เงินสดหลังกัน", plan.available],
-        ].map(([title, value]) => (
+      <div className="grid gap-3 sm:grid-cols-2 tabular-nums">
+        {[plan, following].map((cycle, i) => (
           <div
-            key={title}
-            className="rounded-lg bg-muted/50 p-3 last:col-span-2 sm:last:col-span-1"
+            key={cycle.start}
+            className={
+              "rounded-xl border p-4 space-y-2 " +
+              (i ? "border-emerald-600/30 bg-emerald-500/5" : "bg-muted/30")
+            }
           >
-            <p className="text-xs text-muted-foreground">{title}</p>
-            <strong className="break-words">{fmt(Number(value))}</strong>
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <span className="font-medium text-sm">
+                {i ? "เงินเดือนรอบหน้า" : "เงินเดือนรอบนี้"}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {date(cycle.start)} – {date(cycle.end)}
+              </span>
+            </div>
+            <p className="text-sm">
+              {i ? "กันไว้วันที่ " + date(cycle.start) : "ยังต้องกันไว้"}{" "}
+              <strong
+                className={
+                  "text-xl " +
+                  (i ? "text-emerald-700 dark:text-emerald-400" : "")
+                }
+              >
+                {fmt(cycle.reserved)}
+              </strong>
+            </p>
+            <p className="text-sm text-muted-foreground">
+              งวดหนี้ {fmt(cycle.debt)} · บิล {fmt(cycle.bills)}
+            </p>
+            <p className="border-t pt-2 text-xs">
+              {i
+                ? "ยอดนี้ยังไม่หักจากเงินรอบปัจจุบัน"
+                : "เงินสดหลังกัน " + fmt(plan.available)}
+            </p>
           </div>
         ))}
       </div>
@@ -69,58 +93,74 @@ export function DebtCalendar({
       ) : (
         <>
           <h3 className="font-medium text-sm">
-            ปฏิทินชำระหนี้และบิล · ยอดค้างและ 31 วันข้างหน้า
+            ปฏิทินชำระหนี้และบิลถึง {date(following.end)}
           </h3>
           <div className="divide-y max-h-80 overflow-y-auto">
-            {plan.events.map((e, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between gap-2 py-3 text-sm"
-              >
-                <div className="min-w-0">
-                  <div className="truncate font-medium">{e.name}</div>
-                  <span className="text-xs text-muted-foreground">
-                    {date(e.date)} ·{" "}
-                    {e.kind === "bill"
-                      ? "บิลประจำ"
-                      : e.kind === "debt"
-                        ? "งวดบังคับ"
-                        : "หนี้แบบเดิม"}
-                  </span>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="tabular-nums">
-                    {e.amount ? fmt(e.amount) : "ไม่ระบุยอดงวด"}
+            {[plan, following].map((cycle) => {
+              const entries = plan.events.filter((e) =>
+                cycle === plan ? e.date <= plan.end : e.date > plan.end,
+              );
+              if (!entries.length) return null;
+              return (
+                <div key={cycle.start} className="divide-y">
+                  <div className="sticky top-0 bg-card py-2 text-xs font-medium text-muted-foreground">
+                    ใช้เงินเดือน {date(cycle.start)}
+                    {cycle === plan && entries[0].days < 0
+                      ? " · รวมยอดค้าง"
+                      : ""}
                   </div>
-                  {e.shortfall !== undefined && (
+                  {entries.map((e, i) => (
                     <div
-                      className={
-                        e.shortfall > 0
-                          ? "text-xs text-destructive"
-                          : "text-xs text-emerald-600"
-                      }
+                      key={i}
+                      className="flex items-center justify-between gap-2 py-3 text-sm"
                     >
-                      {e.shortfall > 0
-                        ? "ขาด " + fmt(e.shortfall)
-                        : "เงินพอตามแผน"}
+                      <div className="min-w-0">
+                        <div className="truncate font-medium">{e.name}</div>
+                        <span className="text-xs text-muted-foreground">
+                          {date(e.date)} ·{" "}
+                          {e.kind === "bill"
+                            ? "บิลประจำ"
+                            : e.kind === "debt"
+                              ? "งวดบังคับ"
+                              : "หนี้แบบเดิม"}
+                        </span>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="tabular-nums">
+                          {e.amount ? fmt(e.amount) : "ไม่ระบุยอดงวด"}
+                        </div>
+                        {e.shortfall !== undefined && (
+                          <div
+                            className={
+                              e.shortfall > 0
+                                ? "text-xs text-destructive"
+                                : "text-xs text-emerald-600"
+                            }
+                          >
+                            {e.shortfall > 0
+                              ? "ขาด " + fmt(e.shortfall)
+                              : "เงินพอตามแผน"}
+                          </div>
+                        )}
+                        <span
+                          className={
+                            e.days <= 0
+                              ? "text-xs text-destructive"
+                              : "text-xs text-muted-foreground"
+                          }
+                        >
+                          {e.days < 0
+                            ? "ค้าง " + -e.days + " วัน"
+                            : e.days === 0
+                              ? "ครบวันนี้"
+                              : "อีก " + e.days + " วัน"}
+                        </span>
+                      </div>
                     </div>
-                  )}
-                  <span
-                    className={
-                      e.days <= 0
-                        ? "text-xs text-destructive"
-                        : "text-xs text-muted-foreground"
-                    }
-                  >
-                    {e.days < 0
-                      ? "ค้าง " + -e.days + " วัน"
-                      : e.days === 0
-                        ? "ครบวันนี้"
-                        : "อีก " + e.days + " วัน"}
-                  </span>
+                  ))}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </>
       )}

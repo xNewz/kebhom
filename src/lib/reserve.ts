@@ -5,7 +5,8 @@ import {
   billDates,
   billingDate,
   dateKey,
-  getCurrentCycleRange,
+  getCurrentCycleMonthYear,
+  cycleRange,
 } from "@/lib/cycle";
 import { getBangkokDateParts } from "@/lib/bangkokDate";
 
@@ -37,8 +38,14 @@ export function reservePlan(
 ) {
   const { year, month, day } = getBangkokDateParts(now);
   const today = key(now);
-  const end = dateKey(getCurrentCycleRange(year, month, day, payday).end);
-  const horizon = key(now + 31 * 86400000);
+  const label = getCurrentCycleMonthYear(new Date(year, month, day), payday);
+  const current = cycleRange(label.year, label.month, payday);
+  const next = cycleRange(label.year, label.month + 1, payday);
+  const start = dateKey(current.start);
+  const end = dateKey(current.end);
+  const horizon = dateKey(next.end);
+  let nextDebt = 0,
+    nextBills = 0;
   const mandatory = new Set(
     debts.filter((d) => d.installments?.length).map((d) => d.id),
   );
@@ -104,7 +111,13 @@ export function reservePlan(
   const deposits = Array.from(income).sort(([a], [b]) => a.localeCompare(b));
   let index = 0;
   for (const e of events) {
-    if (e.date > end || e.kind === "reminder") continue;
+    if (e.kind === "reminder") continue;
+    // Preview the full upcoming salary cycle without reducing current cash.
+    if (e.date > end) {
+      if (e.kind === "debt") nextDebt += cents(e.amount);
+      else nextBills += cents(e.amount);
+      continue;
+    }
     while (index < deposits.length && deposits[index][0] <= e.date)
       cash += deposits[index++][1];
     if (e.kind === "debt") debt += cents(e.amount);
@@ -118,7 +131,16 @@ export function reservePlan(
   }
   return {
     today,
+    payday,
+    start,
     end,
+    nextCycle: {
+      start: dateKey(next.start),
+      end: horizon,
+      debt: nextDebt / 100,
+      bills: nextBills / 100,
+      reserved: (nextDebt + nextBills) / 100,
+    },
     events,
     liquid,
     fixedToday: fixedToday / 100,
