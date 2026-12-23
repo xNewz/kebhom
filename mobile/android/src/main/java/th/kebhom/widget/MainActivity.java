@@ -83,8 +83,6 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean("visible", true).apply();
         }
 
-        applySystemBarColors(Color.parseColor("#171718"), true);
-
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#171718"));
         root.setFitsSystemWindows(true);
@@ -120,6 +118,7 @@ public class MainActivity extends Activity {
         ));
 
         setContentView(root);
+        applySystemBarColors(Color.parseColor("#171718"), true);
 
         mainHandler.postDelayed(this::dismissSplash, 6000);
 
@@ -395,25 +394,29 @@ public class MainActivity extends Activity {
     }
 
     private void applySystemBarColors(int color, boolean isDark) {
-        Window window = getWindow();
-        window.setStatusBarColor(color);
-        window.setNavigationBarColor(color);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsController ctrl = window.getInsetsController();
-            if (ctrl != null) {
-                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                ctrl.setSystemBarsAppearance(isDark ? 0 : mask, mask);
-            }
-        } else {
-            int flags = window.getDecorView().getSystemUiVisibility();
-            if (isDark) {
-                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        try {
+            Window window = getWindow();
+            window.setStatusBarColor(color);
+            window.setNavigationBarColor(color);
+            View decor = window.peekDecorView();
+            if (decor == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                WindowInsetsController ctrl = window.getInsetsController();
+                if (ctrl != null) {
+                    int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    ctrl.setSystemBarsAppearance(isDark ? 0 : mask, mask);
+                }
             } else {
-                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                int flags = decor.getSystemUiVisibility();
+                if (isDark) {
+                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                } else {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                }
+                decor.setSystemUiVisibility(flags);
             }
-            window.getDecorView().setSystemUiVisibility(flags);
-        }
+        } catch (Exception ignored) {}
     }
 
     private View buildSplashView() {
