@@ -1,4 +1,6 @@
 "use client";
+import { HelpTip } from "@/components/HelpTip";
+import { BillPaymentButton } from "./BillPaymentButton";
 import type { ReservePlan } from "@/lib/reserve";
 const fmt = (n: number) =>
   "฿" +
@@ -27,7 +29,13 @@ export function DebtCalendar({
   return (
     <section className="rounded-xl border bg-card p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-1">
-        <h2 className="font-semibold">กันเงินตามรอบเงินเดือน</h2>
+        <h2 className="font-semibold">
+          กันเงินตามรอบเงินเดือน{" "}
+          <HelpTip
+            title="กันเงินตามรอบเงินเดือน"
+            content="นับตั้งแต่วันเงินออกถึงวันก่อนเงินเดือนครั้งถัดไป เช่น เงินออก 29 ธ.ค. จะกันเงินไว้จ่ายงวด 1 และ 5 ม.ค. ยอดรอบหน้ายังไม่ลดเงินสดรอบนี้"
+          />
+        </h2>
         <span className="text-xs text-muted-foreground">
           เงินออกวันที่ {plan.payday} · ไม่โอนเงินจริง
         </span>
@@ -93,7 +101,11 @@ export function DebtCalendar({
       ) : (
         <>
           <h3 className="font-medium text-sm">
-            ปฏิทินชำระหนี้และบิลถึง {date(following.end)}
+            ปฏิทินชำระหนี้และบิลถึง {date(following.end)}{" "}
+            <HelpTip
+              title="ปฏิทินชำระหนี้และบิล"
+              content="ดูรายการตามเงินเดือนที่ควรใช้จ่าย งวดค้างนับรวมรอบนี้ หากไม่ทราบยอดงวด ระบบจะแสดงเฉพาะวันเตือนโดยไม่กันหนี้ทั้งก้อน"
+            />
           </h3>
           <div className="divide-y max-h-80 overflow-y-auto">
             {[plan, following].map((cycle) => {
@@ -156,6 +168,13 @@ export function DebtCalendar({
                               : "อีก " + e.days + " วัน"}
                         </span>
                       </div>
+                      {e.subscriptionId && (
+                        <BillPaymentButton
+                          key={e.subscriptionId + e.date}
+                          id={e.subscriptionId}
+                          due={e.date}
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -165,7 +184,7 @@ export function DebtCalendar({
         </>
       )}
       <p className="text-xs text-muted-foreground">
-        กันเฉพาะงวดที่ระบุยอดและบิลที่ยังไม่ตัด รวมยอดค้าง เงินสดไม่รวมรายรับล่วงหน้า
+        กันเฉพาะงวดที่ระบุยอดและบิลที่ยังไม่จ่าย รวมยอดค้าง เงินสดไม่รวมรายรับล่วงหน้า
         การเตือนเงินขาดนับรายรับตามวันที่บันทึก และไม่รวมค่าใช้จ่ายที่ยังไม่ได้วางแผน
       </p>
     </section>

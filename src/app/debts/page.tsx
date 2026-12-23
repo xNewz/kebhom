@@ -235,6 +235,7 @@ export default function DebtsPage() {
       <div className="w-full space-y-5 md:space-y-6">
         <AppHeader
           title="จัดการหนี้สิน"
+          help="เลือกเพิ่มหนี้แบบยอดรวม หรือกรอกวันและยอดแต่ละงวดตามใบแจ้งหนี้ เมื่อจ่ายแล้วให้กดชำระที่ก้อนนั้น ระบบจะบันทึกรายจ่ายและปรับยอดคงเหลือให้ ไม่ต้องบันทึกซ้ำ"
           subtitle={headerSubtitle}
           icon={<CreditCard className="w-4 h-4" />}
           actions={
@@ -259,7 +260,7 @@ export default function DebtsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ยอดหนี้คงเหลือรวม<HelpTip title="ยอดหนี้คงเหลือรวม" content="ผลรวมเงินต้นคงเหลือของหนี้สินทุกรายการที่ยังไม่ปิดยอด ใช้เชื่อมกับหน้ามูลค่าสุทธิ (Net Worth) โดยอัตโนมัติ" align="start" /></span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ยอดหนี้คงเหลือรวม<HelpTip title="ยอดหนี้คงเหลือรวม" content="รวมหนี้ที่ยังต้องจ่ายทุกก้อน หนี้แบบเดิมหักเฉพาะเงินต้นเมื่อระบุดอกเบี้ย ส่วนแผนรายงวดรวมยอดที่เจ้าหนี้เรียกเก็บแล้วหักยอดชำระเต็มงวด" align="start" /></span>
                 <TrendingDown className="w-4 h-4 text-rose-500" />
               </div>
               {loadingData ? (
@@ -286,7 +287,7 @@ export default function DebtsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">ชำระลดต้นแล้ว</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ชำระลดต้นแล้ว<HelpTip title="ชำระลดต้นแล้ว" content="ยอดตั้งต้นทั้งหมดลบด้วยหนี้ที่ยังเหลือ รวมส่วนที่ชำระก่อนเริ่มใช้แอป สำหรับแผนรายงวดจะนับยอดที่จ่ายทั้งงวด" /></span>
                 <Wallet className="w-4 h-4 text-emerald-500" />
               </div>
               {loadingData ? (
@@ -307,7 +308,7 @@ export default function DebtsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">ความคืบหน้าปลดหนี้</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ความคืบหน้าปลดหนี้<HelpTip title="ความคืบหน้าปลดหนี้" content="ตัวเลขนับจำนวนก้อนที่ชำระครบ ส่วนแถบแสดงสัดส่วนยอดเงินที่ลดลงจากยอดตั้งต้นของทุกก้อน" /></span>
                 <ShieldCheck className="w-4 h-4 text-muted-foreground" />
               </div>
               {loadingData ? (
@@ -379,6 +380,7 @@ export default function DebtsPage() {
 
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground hidden sm:inline">เรียงตาม</span>
+              <HelpTip title="กรองและเรียงรายการ" content="เลือกสถานะเพื่อดูเฉพาะหนี้ที่ยังผ่อนหรือปิดแล้ว เรียงดอกเบี้ยสูงสุดเพื่อดูก้อนที่มีอัตราสูงก่อน หรือเรียงยอดน้อยสุดเพื่อดูก้อนที่ใกล้ปิด การเรียงไม่เปลี่ยนแผนจ่าย" />
               <Select value={sortBy} onValueChange={(v) => setSortBy(v as DebtSort)}>
                 <SelectTrigger className="w-[195px] h-9 bg-background text-xs">
                   <SelectValue placeholder="เรียงตาม" />
@@ -514,7 +516,7 @@ export default function DebtsPage() {
                     {/* Micro-metrics box */}
                     <div className="grid grid-cols-2 gap-2 rounded-lg border border-border/60 bg-muted/25 p-2.5 text-xs">
                       <div className="space-y-0.5 min-w-0">
-                        <p className="text-[11px] text-muted-foreground">จ่ายผ่านระบบแล้ว</p>
+                        <p className="text-[11px] text-muted-foreground">จ่ายผ่านระบบแล้ว <HelpTip title="จ่ายผ่านระบบแล้ว" content="รวมยอดรายจ่ายที่ผูกกับหนี้ก้อนนี้ รวมดอกเบี้ยที่กรอกไว้ จึงอาจสูงกว่ายอดเงินต้นที่ลดลง" /></p>
                         <p className="font-semibold tabular-nums truncate">
                           {formatBaht(debt.totalPaid)}
                         </p>

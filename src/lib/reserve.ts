@@ -21,6 +21,7 @@ type Event = {
   amount: number;
   days: number;
   shortfall?: number;
+  subscriptionId?: string;
 };
 const cents = (n: number) => Math.round(n * 100);
 const key = (value: number | string) => {
@@ -80,10 +81,11 @@ export function reservePlan(
     name: string,
     kind: Event["kind"],
     amount: number,
+    subscriptionId?: string,
   ) {
     const days = (Date.parse(date) - Date.parse(today)) / 86400000;
     if (Number.isFinite(days) && date <= horizon)
-      events.push({ date, name, kind, amount, days });
+      events.push({ date, name, kind, amount, days, subscriptionId });
   }
   for (const d of debts) {
     const credit = paid.get(d.id) ?? 0;
@@ -100,7 +102,14 @@ export function reservePlan(
   }
   for (const s of subscriptions) {
     if (!s.isActive) continue;
-    for (const on of billDates(s, horizon)) add(on, s.name, "bill", s.amount);
+    for (const on of billDates(s, horizon))
+      add(
+        on,
+        s.name,
+        "bill",
+        s.amount,
+        on === s.nextBillingDate ? s.id : undefined,
+      );
   }
   events.sort((a, b) => a.date.localeCompare(b.date));
   const liquid = cash / 100;

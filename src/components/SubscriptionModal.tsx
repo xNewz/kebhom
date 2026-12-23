@@ -1,3 +1,4 @@
+import { HelpTip } from "@/components/HelpTip";
 import { positiveAmount } from "@/lib/money";
 import React, { useState, useEffect } from "react";
 import {
@@ -111,7 +112,7 @@ export const SubscriptionModal: React.FC<Props> = ({
     if (!user || !nextBillingDate || !name.trim()) return;
 
     if (!accountId) {
-      toast.error("กรุณาเลือกบัญชีสำหรับหักเงิน");
+      toast.error("กรุณาเลือกบัญชีเริ่มต้น");
       return;
     }
 
@@ -173,7 +174,13 @@ export const SubscriptionModal: React.FC<Props> = ({
           {!existingSubscription && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label>เลือกรายการด่วน</Label>
+                <div className="flex items-center gap-1.5">
+                  <Label>เลือกรายการด่วน</Label>
+                  <HelpTip
+                    title="เลือกรายการด่วน"
+                    content="แตะเพื่อเติมชื่อ หมวดหมู่ และไอคอนให้พร้อมกัน กดดูทั้งหมดเพื่อเลือกรายการอื่น หรือพิมพ์ชื่อเองได้"
+                  />
+                </div>
                 <button
                   type="button"
                   className="text-xs text-primary"
@@ -209,7 +216,13 @@ export const SubscriptionModal: React.FC<Props> = ({
             </div>
           )}
           <div className="space-y-2">
-            <Label htmlFor="subscription-name">ชื่อรายจ่าย</Label>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="subscription-name">ชื่อรายจ่าย</Label>
+              <HelpTip
+                title="ชื่อรายจ่าย"
+                content="ชื่อนี้ใช้ในปฏิทินและบันทึกรายจ่ายที่สร้างเมื่อยืนยันการจ่าย เช่น ค่าเช่าห้อง"
+              />
+            </div>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -221,7 +234,13 @@ export const SubscriptionModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>จำนวนเงิน</Label>
+              <div className="flex items-center gap-1.5">
+                <Label>จำนวนเงิน</Label>
+                <HelpTip
+                  title="จำนวนเงิน"
+                  content="ใส่ยอดเต็มต่อครั้ง เช่น ประกันปีละ 12,000 บาท ให้ใส่ 12,000 และเลือกรายปี กรอกยอดจริงได้ตอนจ่ายแต่ละงวด"
+                />
+              </div>
               <Input
                 type="number"
                 placeholder="0.00"
@@ -233,7 +252,13 @@ export const SubscriptionModal: React.FC<Props> = ({
               />
             </div>
             <div className="space-y-2">
-              <Label>รอบบิล</Label>
+              <div className="flex items-center gap-1.5">
+                <Label>รอบบิล</Label>
+                <HelpTip
+                  title="รอบบิล"
+                  content="รายเดือนใช้วันที่เดิมทุกเดือน รายปีใช้วันและเดือนเดิมของปีถัดไป ดูตัวอย่างวันตัดบิลใต้ช่องวันที่"
+                />
+              </div>
               <Select value={cycle} onValueChange={(val: any) => setCycle(val)}>
                 <SelectTrigger>
                   <SelectValue placeholder="เลือกรอบบิล" />
@@ -248,7 +273,13 @@ export const SubscriptionModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>ตัดเงินจากบัญชี</Label>
+              <div className="flex items-center gap-1.5">
+                <Label>บัญชีเริ่มต้น</Label>
+                <HelpTip
+                  title="บัญชีเริ่มต้น"
+                  content="เปลี่ยนบัญชีได้ตอนกดจ่าย แอปจะลงรายจ่ายเมื่อคุณยืนยันเท่านั้น"
+                />
+              </div>
               <Select value={accountId} onValueChange={setAccountId} required>
                 <SelectTrigger>
                   <SelectValue placeholder="เลือกบัญชี" />
@@ -263,7 +294,13 @@ export const SubscriptionModal: React.FC<Props> = ({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>หมวดหมู่</Label>
+              <div className="flex items-center gap-1.5">
+                <Label>หมวดหมู่</Label>
+                <HelpTip
+                  title="หมวดหมู่"
+                  content="รายการที่สร้างจะนับรวมในหมวดนี้บนหน้าสรุปและรายงาน เช่น ค่าเช่าห้องอยู่ในกลุ่มรายจ่ายคงที่"
+                />
+              </div>
               <Select value={category} onValueChange={setCategory} required>
                 <SelectTrigger>
                   <SelectValue placeholder="เลือกหมวดหมู่" />
@@ -280,7 +317,13 @@ export const SubscriptionModal: React.FC<Props> = ({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="bill-date">วันที่ตัดบิลรอบถัดไป</Label>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="bill-date">วันที่ตัดบิลรอบถัดไป</Label>
+              <HelpTip
+                title="วันที่ตัดบิลรอบถัดไป"
+                content="เลือกวันเริ่มครั้งเดียว เช่น 31/01/2027 รอบถัดไปคือ 28 ก.พ. แล้วกลับเป็น 31 มี.ค. ยืนยันการจ่ายหนึ่งครั้งเพื่อเลื่อนไปหนึ่งงวด"
+              />
+            </div>
             <div className="relative">
               <Input
                 id="bill-date"
@@ -326,7 +369,9 @@ export const SubscriptionModal: React.FC<Props> = ({
             {nextBillingDate && (
               <div className="rounded-lg bg-muted/60 p-3 space-y-1 text-xs">
                 <p className="font-medium">
-                  {cycle === "monthly" ? "ตัดทุกเดือน วันที่ " + billingDay : "ตัดทุกปี"}{" "}
+                  {cycle === "monthly"
+                    ? "ครบกำหนดทุกเดือน วันที่ " + billingDay
+                    : "ครบกำหนดทุกปี"}{" "}
                   · 3 รอบถัดจากวันที่เลือก
                 </p>
                 <div className="flex flex-wrap justify-between gap-1 tabular-nums">
@@ -341,7 +386,7 @@ export const SubscriptionModal: React.FC<Props> = ({
                 )}
                 {isActive && nextBillingDate < today && (
                   <p className="text-destructive">
-                    วันที่ผ่านมาแล้ว ระบบจะบันทึกรายจ่ายย้อนหลังทุกงวดที่ถึงกำหนด
+                    วันที่นี้ผ่านแล้ว บิลที่เปิดใช้จะขึ้นค้างจ่ายจนกว่าจะกดจ่ายหรือแก้วันที่
                   </p>
                 )}
               </div>
@@ -351,8 +396,12 @@ export const SubscriptionModal: React.FC<Props> = ({
           {existingSubscription && (
             <div className="flex items-center gap-2 pt-2 pb-2">
               <Label className="flex-1 cursor-pointer" htmlFor="isActive">
-                สถานะเปิดใช้งาน (หักอัตโนมัติ)
+                เปิดเตือนและกันเงิน
               </Label>
+              <HelpTip
+                title="สถานะเปิดใช้งาน"
+                content="พักเพื่อหยุดเตือนและกันเงินชั่วคราว ระบบจะไม่หักยอดอัตโนมัติ"
+              />
               <input
                 id="isActive"
                 type="checkbox"
@@ -364,7 +413,13 @@ export const SubscriptionModal: React.FC<Props> = ({
           )}
 
           <div className="space-y-2">
-            <Label>ไอคอน</Label>
+            <div className="flex items-center gap-1.5">
+              <Label>ไอคอน</Label>
+              <HelpTip
+                title="ไอคอน"
+                content="เลือกสัญลักษณ์ที่ช่วยให้จำรายการได้ง่าย เช่น รูปบ้านสำหรับค่าเช่า"
+              />
+            </div>
             <div className="flex gap-2 flex-wrap">
               {ICONS.map((IconObj) => {
                 const Icon = IconObj.icon;
@@ -388,7 +443,13 @@ export const SubscriptionModal: React.FC<Props> = ({
           </div>
 
           <div className="space-y-2">
-            <Label>สี</Label>
+            <div className="flex items-center gap-1.5">
+              <Label>สี</Label>
+              <HelpTip
+                title="สี"
+                content="เลือกสีประจำรายการเพื่อแยกบิลที่คล้ายกัน ไม่มีผลต่อยอดเงิน"
+              />
+            </div>
             <div className="flex gap-2 flex-wrap">
               {COLORS.map((c) => (
                 <button

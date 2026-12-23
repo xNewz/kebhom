@@ -52,9 +52,9 @@ try {
     assert.rejects(promise, { code: "permission-denied" });
   for (const amount of [0, -1, Infinity, "20", NaN])
     await deny(fs.setDoc(item, { ...data, amount }));
-  for(const debtInterest of [-1,11,"5"])
-    await deny(fs.setDoc(item,{...data,debtId:"demo",debtInterest}));
-  await fs.setDoc(item,{...data,debtId:"demo",debtInterest:1.25});
+  for (const debtInterest of [-1, 11, "5"])
+    await deny(fs.setDoc(item, { ...data, debtId: "demo", debtInterest }));
+  await fs.setDoc(item, { ...data, debtId: "demo", debtInterest: 1.25 });
   await fs.setDoc(item, data);
   await deny(fs.updateDoc(item, { amount: 0 }));
   await deny(fs.updateDoc(item, { userId: "other" }));
@@ -72,26 +72,51 @@ try {
     isActive: true,
     nextBillingDate: "2024-01-31",
   });
+  await fs.setDoc(fs.doc(a, "accounts", "demo"), {
+    userId: owner,
+    name: "demo",
+    initialBalance: 100,
+  });
+  const payment = {
+    accountId: "demo",
+    date: "2024-03-20",
+    amount: "12.50",
+    note: "water",
+  };
+  await deny(
+    fs.setDoc(fs.doc(a, "transactions", "old-" + id), {
+      ...data,
+      subscriptionId: id,
+    }),
+  );
+  await assert.rejects(
+    api.payBill(a, owner, id, "2024-01-31", { ...payment, amount: "0" }),
+  );
   const results = await Promise.all(
-    [a, b].map((db) => api.chargeDue(db, owner, id, "2024-03-31")),
+    [a, b].map((db) => api.payBill(db, owner, id, "2024-01-31", payment)),
   );
-  assert.equal(results[0] + results[1], 3);
-  assert.equal(
-    (await fs.getDocFromServer(sub)).data().nextBillingDate,
-    "2024-04-30",
-  );
+  assert.equal(results.filter(Boolean).length, 1);
+  const updated = (await fs.getDocFromServer(sub)).data();
+  assert.equal(updated.nextBillingDate, "2024-02-29");
+  assert.equal(updated.amount, 10);
   const charges = await fs.getDocs(
     fs.query(fs.collection(a, "transactions"), fs.where("userId", "==", owner)),
   );
   const recorded = charges.docs
     .map((d) => d.data())
     .filter((t) => t.subscriptionId === id);
-  assert.deepEqual(recorded.map((t) => t.date).sort(), [
-    "2024-01-31T00:00",
-    "2024-02-29T00:00",
-    "2024-03-31T00:00",
-  ]);
-  assert.equal(await api.chargeDue(b, owner, id, "2024-03-31"), 0);
+  assert.equal(recorded.length, 1);
+  assert.equal(recorded[0].amount, 12.5);
+  assert.equal(recorded[0].date, "2024-03-20T00:00");
+  assert.equal(recorded[0].subscriptionDueDate, "2024-01-31");
+  assert.equal(await api.payBill(b, owner, id, "2024-01-31", payment), false);
+  assert.equal(await api.payBill(b, owner, id, "2024-02-29", payment), true);
+  assert.equal(
+    (await fs.getDocFromServer(sub)).data().nextBillingDate,
+    "2024-03-31",
+  );
+  await fs.updateDoc(sub, { isActive: false });
+  assert.equal(await api.payBill(a, owner, id, "2024-03-31", payment), false);
   await fs.disableNetwork(a);
   const offlineRef = fs.doc(a, "transactions", "slip_" + id);
   const pending = fs.setDoc(offlineRef, data);

@@ -18,7 +18,11 @@ service cloud.firestore {
           && tx.type in ['income', 'expense', 'transfer'];
       }
       allow read, delete: if owner() && resource.data.userId == request.auth.uid;
-      allow create: if owner() && validWrite();
+      // Reject automatic charges from clients opened before manual payments.
+      allow create: if owner() && validWrite()
+        && (request.resource.data.get('subscriptionId', null) == null
+          || (request.resource.data.get('subscriptionDueDate', null) is string
+            && request.resource.data.type == 'expense'));
       allow update: if owner() && resource.data.userId == request.auth.uid && validWrite()
         && request.resource.data.createdAt == resource.data.createdAt;
     }

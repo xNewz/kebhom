@@ -1,3 +1,4 @@
+import { HelpTip } from "@/components/HelpTip";
 import { interestValue } from "@/lib/payoff";
 import { positiveAmount } from "@/lib/money";
 import React, { useState, useEffect } from "react";
@@ -114,7 +115,7 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt, next 
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           <div className="space-y-2">
             {next && <p className="text-sm">ชำระเต็มยอดที่เหลือของงวด {next.date}</p>}
-            <Label>จำนวนเงินที่จ่าย (บาท)</Label>
+            <div className="flex items-center gap-1.5"><Label>จำนวนเงินที่จ่าย (บาท)</Label><HelpTip title="จำนวนเงินที่จ่าย (บาท)" content="กรอกยอดที่จ่ายจริงรวมดอกเบี้ย หากเป็นหนี้รายงวด ระบบกำหนดยอดที่เหลือของงวดเก่าที่สุดให้" /></div>
             <Input
               type="number"
               placeholder="0.00"
@@ -127,13 +128,12 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt, next 
             />
           </div>
 
-          <label className="block space-y-1 text-sm">ดอกเบี้ยที่รวมในยอดนี้ (ไม่บังคับ)
-            <Input type="number" step="0.01" min="0" max={amount || undefined} value={interest} onChange={e=>setInterest(e.target.value)} placeholder="ไม่ทราบให้เว้นว่าง"/>
+          <div className="text-sm space-y-1"><div className="flex items-center gap-1.5"><label htmlFor="plan-interest">ดอกเบี้ยที่รวมในยอดนี้ (ไม่บังคับ)</label><HelpTip title="ดอกเบี้ยที่รวมในยอดนี้ (ไม่บังคับ)" content="ถ้าจ่าย 1,000 บาท รวมดอกเบี้ย 100 บาท หนี้แบบเดิมจะลดเงินต้น 900 บาท ส่วนหนี้รายงวดจะตัดเต็ม 1,000 บาท" /></div><Input id="plan-interest" type="number" step="0.01" min="0" max={amount || undefined} value={interest} onChange={e=>setInterest(e.target.value)} placeholder="ไม่ทราบให้เว้นว่าง"/>
             <span className="text-xs text-muted-foreground">{debt?.installments?.length?"ตัดงวดเต็มยอดตามสัญญา":"หักเฉพาะเงินต้นจากหนี้คงเหลือ หากเว้นว่างจะหักเต็มยอดตามเดิม"}</span>
-          </label>
+          </div>
           {accounts.length > 0 ? (
             <div className="space-y-2">
-              <Label>จ่ายจากบัญชี</Label>
+              <div className="flex items-center gap-1.5"><Label>จ่ายจากบัญชี</Label><HelpTip title="จ่ายจากบัญชี" content="เลือกบัญชีที่ใช้จ่ายจริง ระบบจะลงรายจ่ายในบัญชีนี้และผูกกับหนี้ให้ในครั้งเดียว" /></div>
               <Select value={accountId} onValueChange={setAccountId} required>
                 <SelectTrigger>
                   <SelectValue placeholder="เลือกบัญชี" />
@@ -161,7 +161,7 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt, next 
           )}
 
           <div className="space-y-2">
-            <Label>วันที่และเวลา</Label>
+            <div className="flex items-center gap-1.5"><Label>วันที่และเวลา</Label><HelpTip title="วันที่และเวลา" content="ใช้วันที่จ่ายเงินจริงเพื่อให้ยอดอยู่ในรอบเงินเดือนและรายงานที่ถูกต้อง" /></div>
             <Input
               type="datetime-local"
               value={date}
@@ -171,7 +171,7 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt, next 
           </div>
 
           <div className="space-y-2">
-            <Label>บันทึกช่วยจำ (ไม่บังคับ)</Label>
+            <div className="flex items-center gap-1.5"><Label>บันทึกช่วยจำ (ไม่บังคับ)</Label><HelpTip title="บันทึกช่วยจำ (ไม่บังคับ)" content="ใส่เลขงวดหรือรายละเอียดที่ต้องการค้นหาในประวัติธุรกรรมภายหลัง" /></div>
             <Input
               value={note}
               onChange={(e) => setNote(e.target.value)}

@@ -41,6 +41,7 @@ export interface Goal {
 export interface Transaction {
   slipHash?: string;
   subscriptionId?: string;
+  subscriptionDueDate?: string;
   id: string;
   userId: string;
   accountId?: string;

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { HelpTip } from "@/components/HelpTip";
 import { Compass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ModeToggle } from "@/components/ModeToggle";
@@ -9,6 +10,7 @@ import { Separator } from "@/components/ui/separator";
 
 interface AppHeaderProps {
   title: string;
+  help?: string;
   subtitle?: string;
   icon?: React.ReactNode;
   backHref?: string;
@@ -17,6 +19,7 @@ interface AppHeaderProps {
 
 export function AppHeader({
   title,
+  help,
   subtitle,
   icon,
   actions,
@@ -33,9 +36,12 @@ export function AppHeader({
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className="text-sm sm:text-lg font-semibold tracking-tight text-foreground truncate leading-snug">
-              {title}
-            </h1>
+            <div className="flex items-center gap-1.5">
+              <h1 className="text-sm sm:text-lg font-semibold tracking-tight text-foreground truncate leading-snug">
+                {title}
+              </h1>
+              {help && <HelpTip title={title} content={help} align="start" />}
+            </div>
             {subtitle && (
               <p className="text-[11px] sm:text-xs text-muted-foreground truncate leading-tight">
                 {subtitle}
@@ -49,7 +55,9 @@ export function AppHeader({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => window.dispatchEvent(new CustomEvent("kebhom:start-tour"))}
+            onClick={() =>
+              window.dispatchEvent(new CustomEvent("kebhom:start-tour"))
+            }
             className="h-8 w-8 text-muted-foreground hover:text-foreground"
             title="แนะนำการใช้งานหน้านี้"
             aria-label="แนะนำการใช้งานหน้านี้"
@@ -72,7 +80,9 @@ export function AppHeader({
           type="button"
           variant="ghost"
           size="icon"
-          onClick={() => window.dispatchEvent(new CustomEvent("kebhom:start-tour"))}
+          onClick={() =>
+            window.dispatchEvent(new CustomEvent("kebhom:start-tour"))
+          }
           className="h-9 w-9 text-muted-foreground hover:text-foreground"
           title="แนะนำการใช้งานหน้านี้"
           aria-label="แนะนำการใช้งานหน้านี้"

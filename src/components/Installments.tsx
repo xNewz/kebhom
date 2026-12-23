@@ -1,3 +1,4 @@
+import { HelpTip } from "@/components/HelpTip";
 import { dateKey, getCurrentCycleRange } from "@/lib/cycle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,8 +58,20 @@ export function ScheduleEditor({
         </p>
       )}
       <div className="flex justify-between text-xs font-medium">
-        <span>วันครบกำหนด</span>
-        <span className="pr-10">ยอดต่องวด (บาท)</span>
+        <span>
+          วันครบกำหนด{" "}
+          <HelpTip
+            title="วันครบกำหนดรายงวด"
+            content="กรอกวันที่ตามใบแจ้งหนี้จากเก่าไปใหม่ ห้ามซ้ำกัน ปุ่มเพิ่มเดือนจะสร้างวันถัดไปให้ และแก้วันที่แต่ละงวดได้"
+          />
+        </span>
+        <span className="pr-10">
+          ยอดต่องวด (บาท){" "}
+          <HelpTip
+            title="ยอดต่องวด"
+            content="ใส่ยอดที่ต้องจ่ายรวมดอกเบี้ยแต่ละงวด ปุ่มเพิ่มเดือนคัดลอกยอดล่าสุดให้ ตรวจยอดงวดสุดท้ายก่อนบันทึก"
+          />
+        </span>
       </div>
       {rows.map((row, i) => (
         <div
@@ -188,7 +201,13 @@ export function RequiredPlan({
   }
   return (
     <section className="rounded-xl border bg-card p-4 space-y-3">
-      <h2 className="font-semibold">แผนชำระหนี้ตามงวดบังคับ</h2>
+      <h2 className="font-semibold">
+        แผนชำระหนี้ตามงวดบังคับ{" "}
+        <HelpTip
+          title="แผนชำระหนี้ตามงวดบังคับ"
+          content="แตะวันที่เงินออกเพื่อดูหนี้ทุกก้อนที่ต้องจ่ายจากเงินเดือนรอบนั้น ยอดนี้ไม่รวมบิลประจำ เมื่อชำระแล้วจะตัดงวดเก่าที่สุดก่อน"
+        />
+      </h2>
       <p className="text-sm text-muted-foreground">
         กันเงินตามยอดที่เหลือแต่ละรอบเงินเดือนก่อนจัดงบโปะหนี้อื่น · งวดสุดท้าย{" "}
         {label(rows[rows.length - 1].date)}

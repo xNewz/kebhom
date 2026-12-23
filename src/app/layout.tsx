@@ -1,4 +1,3 @@
-import { RecurringProcessor } from "@/components/RecurringProcessor";
 import type { Metadata, Viewport } from "next";
 import { Inter, Outfit, Prompt } from "next/font/google";
 import "@/index.css";
@@ -62,7 +61,6 @@ export default function RootLayout({
         <ThemeProvider defaultTheme="system" storageKey="money-saving-theme">
           <AuthProvider>
             <FinanceDataProvider>
-              <RecurringProcessor />
               <AppShell>{children}</AppShell>
               <Toaster />
             </FinanceDataProvider>

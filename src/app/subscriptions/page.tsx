@@ -31,6 +31,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { BillPaymentButton } from "@/components/BillPaymentButton";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { AppHeader } from "@/components/AppHeader";
 import { HelpTip } from "@/components/HelpTip";
@@ -195,13 +196,14 @@ export default function SubscriptionsPage() {
   const headerSubtitle =
     !loadingData && enrichedSubs.length > 0
       ? `ใช้งานอยู่ ${activeCount} รายการ · ทั้งหมด ${enrichedSubs.length} รายการ`
-      : "จัดการรายการตัดบิลรายเดือนและรายปีอัตโนมัติ";
+      : "ติดตามบิลรายเดือนและรายปี แล้วกดจ่ายเมื่อชำระจริง";
 
   return (
     <div className="min-h-screen bg-background text-foreground p-3 sm:p-4 md:p-8 font-sans pb-24 md:pb-10">
       <div className="w-full space-y-5 sm:space-y-6">
         <AppHeader
           title="รายจ่ายประจำ"
+          help="เพิ่มรายการที่จ่ายซ้ำ เช่น ค่าเช่าห้อง เลือกบัญชีและวันเริ่มครั้งเดียว เมื่อชำระแล้ว กด “จ่าย” และกรอกยอดจริง ระบบจะบันทึกเฉพาะงวดที่ยืนยัน ไม่มีการโอนเงินจริง"
           subtitle={headerSubtitle}
           icon={<MonitorPlay className="w-4 h-4" />}
           actions={
@@ -226,7 +228,7 @@ export default function SubscriptionsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">เฉลี่ยต่อเดือน<HelpTip title="รายจ่ายประจำเฉลี่ยต่อเดือน" content="รวมรายจ่ายรายเดือนและรายจ่ายรายปีหาร 12" align="start" /></span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">เฉลี่ยต่อเดือน<HelpTip title="รายจ่ายประจำเฉลี่ยต่อเดือน" content="รวมยอดรายเดือนกับยอดรายปีที่หาร 12 แล้ว เช่น บิลปีละ 1,200 บาท คิดเฉลี่ยเดือนละ 100 บาท ยอดจริงจะบันทึกเมื่อยืนยันการจ่าย" align="start" /></span>
                 <Wallet className="w-4 h-4 text-primary" />
               </div>
               {loadingData ? (
@@ -268,7 +270,7 @@ export default function SubscriptionsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ตัดบิลใน 7 วัน<HelpTip title="ตัดบิลใน 7 วัน" content="จำนวนและยอดรวมของค่าบริการที่จะถึงกำหนดตัดบัตรหรือชำระเงินภายใน 7 วันข้างหน้า" align="end" /></span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">ครบกำหนดใน 7 วัน<HelpTip title="ครบกำหนดใน 7 วัน" content="รวมบิลที่เปิดใช้งานและถึงกำหนดตั้งแต่วันนี้ถึงอีก 7 วัน ใช้ตรวจเงินในบัญชีก่อนถึงวันชำระ" align="end" /></span>
                 <CalendarClock
                   className={`w-4 h-4 ${
                     upcoming7DaysCount > 0 ? "text-amber-500" : "text-muted-foreground"
@@ -284,7 +286,7 @@ export default function SubscriptionsPage() {
                   </div>
                   <p className="text-xs text-muted-foreground tabular-nums truncate">
                     {upcoming7DaysCount > 0
-                      ? `${upcoming7DaysCount} รายการที่ใกล้ตัดบิล`
+                      ? `${upcoming7DaysCount} รายการที่ใกล้ครบกำหนด`
                       : "ไม่มีรายการใน 7 วันนี้"}
                   </p>
                 </>
@@ -295,7 +297,7 @@ export default function SubscriptionsPage() {
           <Card className="shadow-none">
             <CardContent className="p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">สถานะรายการ</span>
+                <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">สถานะรายการ<HelpTip title="สถานะรายการ" content="รายการที่พักจะหยุดเตือนและกันเงิน ก่อนเปิดอีกครั้งให้ตรวจวันครบกำหนดของงวดที่ยังไม่ได้จ่าย" /></span>
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
               </div>
               {loadingData ? (
@@ -338,12 +340,13 @@ export default function SubscriptionsPage() {
 
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground hidden sm:inline">เรียงตาม</span>
+              <HelpTip title="กรองและเรียงรายการ" content="กรองรายการที่เปิดใช้หรือพักไว้ แล้วเรียงตามวันตัดบิล จำนวนเงิน หรือชื่อ ยอดสรุปด้านบนยังคิดจากทุกรายการที่เปิดใช้" />
               <Select value={sortBy} onValueChange={(v) => setSortBy(v as SubSort)}>
                 <SelectTrigger className="w-[165px] h-9 bg-background text-xs">
                   <SelectValue placeholder="เรียงตาม" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="next_billing">ใกล้ตัดบิลที่สุด</SelectItem>
+                  <SelectItem value="next_billing">ใกล้ครบกำหนดที่สุด</SelectItem>
                   <SelectItem value="amount_desc">ยอดเงินสูงสุด</SelectItem>
                   <SelectItem value="name">ชื่อรายการ (ก–ฮ)</SelectItem>
                 </SelectContent>
@@ -460,7 +463,7 @@ export default function SubscriptionsPage() {
                             }`}
                           >
                             {sub.diffDays === 0
-                              ? "ตัดบิลวันนี้"
+                              ? "ครบกำหนดวันนี้"
                               : sub.diffDays < 0
                                 ? `เลยกำหนด ${Math.abs(sub.diffDays)} วัน`
                                 : `อีก ${sub.diffDays} วัน`}
@@ -480,6 +483,10 @@ export default function SubscriptionsPage() {
                         {billPreview(sub.nextBillingDate,sub.cycle==="yearly",sub.billingDay||Number(sub.nextBillingDate.slice(8,10))).map(d=><span key={d} className="rounded-md bg-muted px-2 py-1">{displayBillDate(d)}</span>)}
                       </div>
                     </details>}
+                    {sub.isActive && <div className="px-4 pb-3 flex items-center justify-between gap-2">
+                      <span className="text-xs text-muted-foreground">บันทึกเมื่อจ่ายจริง</span>
+                      <BillPaymentButton key={sub.nextBillingDate} id={sub.id} due={sub.nextBillingDate}/>
+                    </div>}
                     {/* Footer */}
                     <div className="pl-5 pr-4 py-2.5 border-t border-border/60 bg-muted/10 flex items-center justify-between gap-2">
                       <div className="text-[11px] text-muted-foreground flex items-center gap-1 min-w-0">
@@ -552,7 +559,7 @@ export default function SubscriptionsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>ยืนยันการลบรายจ่ายประจำ</AlertDialogTitle>
             <AlertDialogDescription>
-              ต้องการลบรายการ “{subToDelete?.name}” หรือไม่? ระบบจะหยุดติดตามและไม่สร้างรายการตัดบิลให้อัตโนมัติอีกต่อไป
+              ต้องการลบรายการ “{subToDelete?.name}” หรือไม่? ระบบจะหยุดติดตามบิลนี้ รายจ่ายที่บันทึกไว้จะยังอยู่
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

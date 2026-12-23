@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTip } from "@/components/HelpTip";
 import { useMemo, useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { toast } from "sonner";
@@ -203,7 +204,11 @@ export function DebtPayoffPlanner({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-semibold">
           <Calculator className="size-4 text-primary" />
-          จำลองแผนปลดหนี้
+          จำลองแผนปลดหนี้{" "}
+          <HelpTip
+            title="จำลองแผนปลดหนี้"
+            content="เลือกดอกเบี้ยสูงก่อนเพื่อเน้นลดต้นทุน หรือยอดน้อยก่อนเพื่อทยอยปิดก้อนเล็ก ระบบกันขั้นต่ำและดอกเบี้ยก่อนจัดเงินเพิ่ม ตัวเลขจำลองไม่เปลี่ยนประวัติชำระจริง"
+          />
         </h2>
         {active && canPay && (
           <div className="flex gap-1 rounded-lg bg-muted p-1">
@@ -226,9 +231,18 @@ export function DebtPayoffPlanner({
         <>
           <div className="grid gap-3 sm:grid-cols-2">
             {!!flexible.length && (
-              <label className="text-sm">
-                งบปกติสำหรับหนี้แบบเดิมต่อเดือน (บาท)
+              <div className="text-sm space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor="plan-normal">
+                    งบปกติสำหรับหนี้แบบเดิมต่อเดือน (บาท)
+                  </label>
+                  <HelpTip
+                    title="งบปกติสำหรับหนี้แบบเดิมต่อเดือน (บาท)"
+                    content="เงินที่จัดไว้จ่ายหนี้แบบเดิมหลังกันงวดบังคับแล้ว เช่น มีงบรวม 5,000 บาท กันงวดบังคับ 2,000 บาท ให้กรอก 3,000 บาท"
+                  />
+                </div>
                 <Input
+                  id="plan-normal"
                   type="number"
                   step="0.01"
                   min="0"
@@ -236,12 +250,19 @@ export function DebtPayoffPlanner({
                   onChange={(e) => setInput(e.target.value)}
                   className="mt-1"
                 />
-              </label>
+              </div>
             )}
             {canPay ? (
-              <label className="text-sm">
-                โปะเพิ่มต่อเดือน (บาท)
+              <div className="text-sm space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor="plan-extra">โปะเพิ่มต่อเดือน (บาท)</label>
+                  <HelpTip
+                    title="โปะเพิ่มต่อเดือน (บาท)"
+                    content="เงินเพิ่มจากงบปกติในแต่ละเดือน ระบบจะใช้เฉพาะกับก้อนที่อนุญาตให้โปะ กรอก 0 เพื่อดูแผนเดิม"
+                  />
+                </div>
                 <Input
+                  id="plan-extra"
                   type="number"
                   step="0.01"
                   min="0"
@@ -249,7 +270,7 @@ export function DebtPayoffPlanner({
                   onChange={(e) => setExtra(e.target.value)}
                   className="mt-1"
                 />
-              </label>
+              </div>
             ) : (
               <p className="text-sm text-muted-foreground">
                 หนี้ที่เหลือจ่ายตามงวดเท่านั้น หากสัญญาอนุญาตให้โปะได้ ให้แก้ไขเงื่อนไขในหนี้ก้อนนั้น
@@ -267,37 +288,46 @@ export function DebtPayoffPlanner({
           ) : (
             <>
               {canPay && (
-                <div className="rounded-xl border overflow-hidden text-xs sm:text-sm tabular-nums">
-                  <div className="grid grid-cols-3 bg-muted p-3 font-medium">
-                    <span>โปะต่อเดือน</span>
-                    <span className="text-center">ปิดหนี้</span>
-                    <span className="text-right">ประหยัดสุทธิ</span>
+                <>
+                  <div className="flex items-center gap-1.5 text-sm font-medium">
+                    เปรียบเทียบยอดโปะ{" "}
+                    <HelpTip
+                      title="เปรียบเทียบยอดโปะ"
+                      content="แตะหนึ่งแถวเพื่อทดลองยอดนั้น ประหยัดสุทธิคือดอกเบี้ยและค่าปรับที่ลดลงเทียบกับไม่โปะ ถ้าเป็นลบแปลว่าต้นทุนสูงขึ้น ขีดแสดงว่าไม่มีผลเปรียบเทียบ"
+                    />
                   </div>
-                  {cases.map((c) => (
-                    <button
-                      type="button"
-                      aria-pressed={chosen === c}
-                      key={c.amount}
-                      onClick={() => setExtra(String(c.amount))}
-                      className={
-                        "grid grid-cols-3 w-full items-center text-left border-t p-3 " +
-                        (chosen === c
-                          ? "bg-primary/10 font-semibold"
-                          : "hover:bg-muted/60")
-                      }
-                    >
-                      <span>{c.amount ? "+" + baht(c.amount) : "ไม่โปะ"}</span>
-                      <span className="text-center">
-                        {c.end ? month(c.end) : "—"}
-                      </span>
-                      <span className="text-right">
-                        {base.problem || c.problem || !c.amount
-                          ? "—"
-                          : baht(base.cost - c.cost)}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                  <div className="rounded-xl border overflow-hidden text-xs sm:text-sm tabular-nums">
+                    <div className="grid grid-cols-3 bg-muted p-3 font-medium">
+                      <span>โปะต่อเดือน</span>
+                      <span className="text-center">ปิดหนี้</span>
+                      <span className="text-right">ประหยัดสุทธิ</span>
+                    </div>
+                    {cases.map((c) => (
+                      <button
+                        type="button"
+                        aria-pressed={chosen === c}
+                        key={c.amount}
+                        onClick={() => setExtra(String(c.amount))}
+                        className={
+                          "grid grid-cols-3 w-full items-center text-left border-t p-3 " +
+                          (chosen === c
+                            ? "bg-primary/10 font-semibold"
+                            : "hover:bg-muted/60")
+                        }
+                      >
+                        <span>{c.amount ? "+" + baht(c.amount) : "ไม่โปะ"}</span>
+                        <span className="text-center">
+                          {c.end ? month(c.end) : "—"}
+                        </span>
+                        <span className="text-right">
+                          {base.problem || c.problem || !c.amount
+                            ? "—"
+                            : baht(base.cost - c.cost)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
               {chosen.problem ? (
                 <p role="alert" className="text-sm text-destructive">
@@ -394,7 +424,13 @@ export function DebtPayoffPlanner({
       )}
       <div className="border-t pt-4 space-y-3">
         <div className="flex flex-wrap gap-2 justify-between items-center">
-          <h3 className="font-semibold">เส้นทางปลดหนี้</h3>
+          <h3 className="font-semibold">
+            เส้นทางปลดหนี้{" "}
+            <HelpTip
+              title="เส้นทางปลดหนี้"
+              content="เส้นยอดจริงมาจากรายการที่ผูกกับหนี้ เทียบกับยอดปลายเดือนที่จำลองไว้ กดบันทึกแผนไว้เทียบเพื่อเก็บเป้าหมายเดิม แม้ภายหลังจะปรับยอดโปะ"
+            />
+          </h3>
           {active && (
             <div className="flex gap-2">
               {confirm && (

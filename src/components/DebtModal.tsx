@@ -1,3 +1,4 @@
+import { HelpTip } from "@/components/HelpTip";
 import { ScheduleEditor } from "./Installments";
 import { readPlan, type Draft } from "@/lib/installments";
 import React, { useState, useEffect } from "react";
@@ -143,7 +144,13 @@ export const DebtModal: React.FC<Props> = ({
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           <div className="space-y-2">
-            <Label>ชื่อหนี้สิน / สินเชื่อ</Label>
+            <div className="flex items-center gap-1.5">
+              <Label>ชื่อหนี้สิน / สินเชื่อ</Label>
+              <HelpTip
+                title="ชื่อหนี้สิน / สินเชื่อ"
+                content="ตั้งชื่อที่แยกแต่ละสัญญาได้ชัด เช่น บัตรเครดิตใบหลัก หรือผ่อนโทรศัพท์"
+              />
+            </div>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -152,6 +159,13 @@ export const DebtModal: React.FC<Props> = ({
             />
           </div>
 
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium">วิธีกรอกหนี้</span>
+            <HelpTip
+              title="วิธีกรอกหนี้"
+              content="เลือกแบบเดิมเมื่อทราบยอดรวมและยอดคงเหลือ เลือกกำหนดยอดรายงวดเมื่อเจ้าหนี้กำหนดวันและยอดแต่ละงวดไว้แล้ว ระบบจะรวมยอดให้"
+            />
+          </div>
           <div className="flex gap-2">
             <Button
               type="button"
@@ -192,7 +206,13 @@ export const DebtModal: React.FC<Props> = ({
               )}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>ยอดหนี้ทั้งหมด (บาท)</Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label>ยอดหนี้ทั้งหมด (บาท)</Label>
+                    <HelpTip
+                      title="ยอดหนี้ทั้งหมด (บาท)"
+                      content="ยอดตั้งต้นของสัญญา ใช้คำนวณเปอร์เซ็นต์ที่ชำระแล้ว เช่น กู้ 50,000 บาท ให้ใส่ 50,000"
+                    />
+                  </div>
                   <Input
                     type="number"
                     step="0.01"
@@ -204,7 +224,13 @@ export const DebtModal: React.FC<Props> = ({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>ยอดคงเหลือปัจจุบัน (บาท)</Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label>ยอดคงเหลือปัจจุบัน (บาท)</Label>
+                    <HelpTip
+                      title="ยอดคงเหลือปัจจุบัน (บาท)"
+                      content="กรอกยอดคงเหลือก่อนหักรายการชำระที่บันทึกในแอป ระบบหักรายการเหล่านั้นให้อีกครั้งเมื่อคำนวณยอดคงเหลือ"
+                    />
+                  </div>
                   <Input
                     type="number"
                     step="0.01"
@@ -219,7 +245,13 @@ export const DebtModal: React.FC<Props> = ({
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>ดอกเบี้ยต่อปี (%) (ไม่บังคับ)</Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label>ดอกเบี้ยต่อปี (%) (ไม่บังคับ)</Label>
+                    <HelpTip
+                      title="ดอกเบี้ยต่อปี (%) (ไม่บังคับ)"
+                      content="กรอกอัตราต่อปี เช่น 12 สำหรับ 12% ต่อปี หากเว้นว่าง ตัวจำลองจะคิดดอกเบี้ยเป็นศูนย์"
+                    />
+                  </div>
                   <Input
                     type="number"
                     step="0.01"
@@ -230,7 +262,13 @@ export const DebtModal: React.FC<Props> = ({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>วันครบกำหนดชำระของเดือน (ไม่บังคับ)</Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label>วันครบกำหนดชำระของเดือน (ไม่บังคับ)</Label>
+                    <HelpTip
+                      title="วันครบกำหนดชำระของเดือน (ไม่บังคับ)"
+                      content="ใส่เลข 1–31 เพื่อใช้เตือนทุกเดือน หากเดือนนั้นไม่มีวันที่เลือกจะใช้วันสุดท้ายของเดือน"
+                    />
+                  </div>
                   <Input
                     type="number"
                     min="1"
@@ -245,7 +283,11 @@ export const DebtModal: React.FC<Props> = ({
           )}
           <fieldset className="space-y-3 rounded-lg border p-3">
             <legend className="px-1 text-sm font-semibold">
-              เงื่อนไขสำหรับตัวจำลอง
+              เงื่อนไขสำหรับตัวจำลอง{" "}
+              <HelpTip
+                title="เงื่อนไขสำหรับตัวจำลอง"
+                content="เลือกตามสัญญา หากจ่ายตามงวดเท่านั้น ระบบจะไม่จัดเงินโปะให้ หากปิดได้เฉพาะเต็มยอด ระบบจะสะสมเงินจนพอรวมค่าปรับ"
+              />
             </legend>
             <select
               className="h-10 w-full rounded-md border bg-background px-2 text-sm"
@@ -258,9 +300,16 @@ export const DebtModal: React.FC<Props> = ({
               <option value="full">ปิดก่อนกำหนดได้เฉพาะเต็มยอด</option>
             </select>
             {!scheduled && (
-              <Label className="block">
-                ขั้นต่ำต่อเดือน (บาท)
+              <div className="text-sm space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor="plan-minimum">ขั้นต่ำต่อเดือน (บาท)</label>
+                  <HelpTip
+                    title="ขั้นต่ำต่อเดือน (บาท)"
+                    content="ยอดขั้นต่ำที่เจ้าหนี้กำหนด ตัวจำลองจะกันยอดนี้หรือดอกเบี้ยที่สูงกว่าก่อนจัดเงินโปะ"
+                  />
+                </div>
                 <Input
+                  id="plan-minimum"
                   type="number"
                   min={mode === "partial" ? 0 : 0.01}
                   required={mode !== "partial"}
@@ -269,12 +318,19 @@ export const DebtModal: React.FC<Props> = ({
                   onChange={(e) => setMinimum(e.target.value)}
                   placeholder="ถ้าไม่ระบุ จะกันดอกเบี้ยก่อน"
                 />
-              </Label>
+              </div>
             )}
             {mode !== "locked" && (
-              <Label className="block">
-                ค่าปรับปิดก่อนกำหนด (% ของยอดปิด)
+              <div className="text-sm space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor="plan-fee">ค่าปรับปิดก่อนกำหนด (% ของยอดปิด)</label>
+                  <HelpTip
+                    title="ค่าปรับปิดก่อนกำหนด (% ของยอดปิด)"
+                    content="ใส่เปอร์เซ็นต์ค่าปรับตามสัญญา เช่น 2 หมายถึงค่าปรับ 200 บาท เมื่อปิดยอด 10,000 บาท"
+                  />
+                </div>
                 <Input
+                  id="plan-fee"
                   type="number"
                   min="0"
                   max="100"
@@ -283,14 +339,20 @@ export const DebtModal: React.FC<Props> = ({
                   onChange={(e) => setFee(e.target.value)}
                   placeholder="0"
                 />
-              </Label>
+              </div>
             )}
             <p className="text-xs text-muted-foreground">
               ใช้จำลองเท่านั้น ไม่เปลี่ยนยอดชำระจริงตามสัญญา
             </p>
           </fieldset>
           <div className="space-y-2">
-            <Label>สีประจำหนี้ก้อนนี้</Label>
+            <div className="flex items-center gap-1.5">
+              <Label>สีประจำหนี้ก้อนนี้</Label>
+              <HelpTip
+                title="สีประจำหนี้ก้อนนี้"
+                content="สีช่วยแยกสัญญาบนการ์ดหนี้ เปลี่ยนได้ภายหลังโดยไม่กระทบยอด"
+              />
+            </div>
             <div className="flex flex-wrap gap-2 mt-1">
               {COLORS.map((c) => (
                 <button

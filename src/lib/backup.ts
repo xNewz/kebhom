@@ -106,6 +106,7 @@ export const backupSchema = z.object({
         debtInterest: number.nonnegative().nullish(),
         goalId: id.nullish(),
         subscriptionId: id.optional(),
+      subscriptionDueDate: z.string().date().optional(),
         repayDueDate: date.nullish(),
         isForgiven: z.boolean().optional(),
         forgivenAt: number.nullish(),

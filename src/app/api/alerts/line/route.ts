@@ -297,14 +297,14 @@ async function handleAlertRequest(request: Request) {
         if (!sy || !sm || !sd) return;
         const due = new Date(sy, sm - 1, sd);
         const diffDays = Math.round((due.getTime() - todayStart.getTime()) / 86400000);
-        if (diffDays >= 0 && diffDays <= smart.billAdvanceDays) {
+        if (diffDays <= smart.billAdvanceDays) {
           alerts.push({
-            level: diffDays === 0 ? "warning" : "info",
+            level: diffDays <= 0 ? "warning" : "info",
             title:
-              diffDays === 0
-                ? `บิลประจำตัดวันนี้: ${sub.name}`
+              diffDays < 0 ? `เลยกำหนด ${-diffDays} วัน ยังไม่ได้บันทึกการจ่าย: ${sub.name}` : diffDays === 0
+                ? `บิลครบกำหนดวันนี้: ${sub.name}`
                 : `บิลประจำในอีก ${diffDays} วัน: ${sub.name}`,
-            detail: `ยอด ${fmtBaht(sub.amount)} (${sub.category})`,
+            detail: `ยอดประมาณ ${fmtBaht(sub.amount)} (${sub.category})`,
           });
         }
       });
