@@ -8,6 +8,7 @@ import {
   Bell,
   Calculator,
   CalendarDays,
+  ChevronDown,
   CreditCard,
   FileSpreadsheet,
   Landmark,
@@ -19,8 +20,6 @@ import {
   ShieldCheck,
   Smartphone,
   Target,
-  UserCheck,
-  UserPlus,
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,24 +29,28 @@ import { LandingLiveDemo } from "@/components/LandingLiveDemo";
 const SHOWCASE_TABS = [
   {
     id: "overview",
+    path: "/dashboard",
     label: "ภาพรวม",
     title: "สรุปยอดคงเหลือและบัญชีธนาคาร",
     desc: "แยกยอดเงินสด รายรับ รายจ่าย และสุทธิรอบนี้ พร้อมสูตรคำนวณบนการ์ด",
   },
   {
     id: "budget",
+    path: "/budget",
     label: "งบประมาณ",
     title: "โหมดหักกันเงินและไม่หักกันเงิน",
     desc: "จำแนกรายจ่าย 4 กลุ่มหลัก ตั้งเพดานรายหมวด และกดสลับวิธีคิดโควตาต่อวันได้ทันที",
   },
   {
     id: "charts",
-    label: "กราฟ",
+    path: "/analytics",
+    label: "กราฟวิเคราะห์",
     title: "สัดส่วนหมวดหมู่และกระแสเงินสดรายวัน",
     desc: "กราฟ Recharts แสดงเปรียบเทียบรายรับ–รายจ่ายในรอบปัจจุบันทั้งบนมือถือและเดสก์ท็อป",
   },
   {
     id: "transactions",
+    path: "/transactions",
     label: "ธุรกรรม",
     title: "ค้นหาและกรองรายการรายรอบ",
     desc: "กรองตามประเภท หมวดหมู่ บัญชี วันที่ หรือ #แท็ก พร้อมสรุปยอดที่กรองแบบเรียลไทม์",
@@ -56,37 +59,43 @@ const SHOWCASE_TABS = [
 
 const SYSTEM_PILLARS = [
   {
-    title: "รอบเงินเดือน",
-    desc: "กำหนดวันเงินเดือนออกเองได้ 1–31 พร้อมคำนวณวันคงเหลือในรอบ",
+    metric: "1–31",
+    label: "รอบเงินเดือน",
+    desc: "กำหนดวันเงินเดือนออกเองได้ พร้อมนับวันคงเหลือในรอบอัตโนมัติ",
   },
   {
-    title: "กันเงินล่วงหน้า",
-    desc: "หักงวดหนี้และบิลประจำที่เปิดใช้ออกจากงบใช้จ่ายจริงอัตโนมัติ",
+    metric: "4 กลุ่ม",
+    label: "กันเงินล่วงหน้า",
+    desc: "หักงวดหนี้และบิลประจำออกจากงบใช้จ่ายจริงก่อนคำนวณโควตาต่อวัน",
   },
   {
-    title: "แจ้งเตือน LINE",
-    desc: "ส่งเตือนเมื่องบถึงเกณฑ์ที่ตั้งไว้และสรุปบิลก่อนครบกำหนด",
+    metric: "LINE",
+    label: "แจ้งเตือนอัตโนมัติ",
+    desc: "ส่งเตือนเมื่องบถึงเกณฑ์ที่ตั้งไว้และสรุปบิลก่อนวันครบกำหนด",
   },
   {
-    title: "แยกสิทธิ์รายบัญชี",
-    desc: "ข้อมูลแยกตามบัญชีผู้ใช้ด้วย Firebase Security Rules",
+    metric: "Per-UID",
+    label: "แยกสิทธิ์รายบัญชี",
+    desc: "ข้อมูลการเงินแยกตามบัญชีผู้ใช้ด้วย Firebase Security Rules",
   },
 ];
 
 const FEATURE_GROUPS = [
   {
+    num: "01",
     label: "ติดตามประจำวัน",
     title: "บันทึกไวและคุมงบตามรอบ",
+    summary: "ออกแบบให้เช็กยอดใช้จ่ายที่เหลือได้ในไม่กี่วินาทีตั้งแต่เปิดแอป",
     items: [
       {
         icon: LayoutDashboard,
         name: "หน้าหลักภาพรวม",
-        desc: "สรุปยอดคงเหลือ รายรับ รายจ่าย สุทธิ และโควตาใช้จ่ายต่อวัน",
+        desc: "สรุปยอดคงเหลือ รายรับ รายจ่าย สุทธิ และโควตาใช้จ่ายต่อวันในหน้าเดียว",
       },
       {
         icon: ScanLine,
         name: "สแกนสลิปและบันทึกด่วน",
-        desc: "อ่านยอดเงินและวันเวลาจากภาพสลิปบนเครื่อง ตรวจสลิปซ้ำก่อนบันทึก",
+        desc: "อ่านยอดเงินและวันเวลาจากภาพสลิปบนอุปกรณ์โดยตรง พร้อมตรวจสลิปซ้ำก่อนบันทึก",
       },
       {
         icon: CalendarDays,
@@ -96,13 +105,15 @@ const FEATURE_GROUPS = [
     ],
   },
   {
+    num: "02",
     label: "วิเคราะห์และรายงาน",
     title: "อ่านพฤติกรรมการใช้เงินได้ตรงจุด",
+    summary: "เปลี่ยนรายการรายวันให้เป็นตัวเลขที่ช่วยตัดสินใจได้ในรอบถัดไป",
     items: [
       {
         icon: LineChart,
         name: "วิเคราะห์สุขภาพการเงิน",
-        desc: "เทียบรายจ่ายกับรอบก่อน ชี้หมวดที่ใช้เกินเกณฑ์ พร้อมคะแนน 10–100",
+        desc: "เทียบรายจ่ายกับรอบก่อน ชี้หมวดที่ใช้เกินเกณฑ์ พร้อมคะแนนสุขภาพ 10–100",
       },
       {
         icon: BarChart2,
@@ -112,13 +123,15 @@ const FEATURE_GROUPS = [
       {
         icon: FileSpreadsheet,
         name: "ส่งออกไฟล์ภาษาไทย",
-        desc: "รองรับ Excel (.xlsx), PDF, CSV และภาพสรุปรายการ PNG",
+        desc: "รองรับ Excel (.xlsx), PDF, CSV และภาพสรุปรายการ PNG พร้อมส่งต่อทันที",
       },
     ],
   },
   {
+    num: "03",
     label: "วางแผนระยะยาว",
     title: "ติดตามความมั่งคั่งและเป้าหมายการออม",
+    summary: "เห็นภาพสินทรัพย์สุทธิและระยะเวลาถึงเป้าหมายอย่างชัดเจน",
     items: [
       {
         icon: Landmark,
@@ -138,8 +151,10 @@ const FEATURE_GROUPS = [
     ],
   },
   {
+    num: "04",
     label: "ภาระผูกพันและภาษี",
     title: "จัดการบิล งวดหนี้ และภาษีไทย",
+    summary: "ลดความเสี่ยงลืมจ่ายบิลและเตรียมตัวก่อนยื่นภาษีปลายปี",
     items: [
       {
         icon: MonitorPlay,
@@ -149,7 +164,7 @@ const FEATURE_GROUPS = [
       {
         icon: CreditCard,
         name: "หนี้สินและแผนปลดหนี้",
-        desc: "ติดตามตารางผ่อนจริง เทียบแผน Avalanche และ Snowball เพื่อลดดอกเบี้ย",
+        desc: "ติดตามตารางผ่อนจริง เทียบแผน Avalanche และ Snowball เพื่อลดดอกเบี้ยรวม",
       },
       {
         icon: Calculator,
@@ -162,22 +177,37 @@ const FEATURE_GROUPS = [
 
 const STEPS = [
   {
-    icon: UserPlus,
     num: "01",
     title: "สมัครสมาชิก",
-    desc: "ลงทะเบียนด้วยอีเมลและรหัสผ่าน หรือบัญชี Google",
+    desc: "ลงทะเบียนด้วยอีเมลและรหัสผ่าน หรือเข้าสู่ระบบผ่านบัญชี Google ได้ทันที",
   },
   {
-    icon: UserCheck,
     num: "02",
     title: "รอแอดมินอนุมัติ",
-    desc: "ระบบบันทึกคำขอและเปิดสิทธิ์เข้าใช้งานให้อัตโนมัติเมื่ออนุมัติแล้ว",
+    desc: "ระบบบันทึกคำขอและเปิดสิทธิ์เข้าใช้งานให้อัตโนมัติแบบเรียลไทม์เมื่ออนุมัติแล้ว",
   },
   {
-    icon: Wallet,
     num: "03",
     title: "ตั้งค่าและเริ่มบันทึก",
-    desc: "เพิ่มบัญชี กำหนดวันเงินเดือนออก และเริ่มติดตามรายการรายรับ–รายจ่าย",
+    desc: "เพิ่มบัญชีธนาคาร กำหนดวันเงินเดือนออก และเริ่มติดตามรายรับ–รายจ่าย",
+  },
+];
+
+const TRUST_ITEMS = [
+  {
+    icon: Lock,
+    title: "สิทธิ์การเข้าถึงระดับฐานข้อมูล",
+    desc: "คุมสิทธิ์ด้วย Firebase Auth และ Security Rules แยกข้อมูลรายบัญชีอย่างชัดเจน",
+  },
+  {
+    icon: Bell,
+    title: "แจ้งเตือนผ่าน LINE",
+    desc: "เตือนเมื่องบใกล้เต็ม พร้อมสรุปบิลประจำและงวดหนี้ก่อนวันครบกำหนด",
+  },
+  {
+    icon: Smartphone,
+    title: "รองรับหลายอุปกรณ์",
+    desc: "ใช้งานได้ผ่านเว็บ PWA โหมดออฟไลน์ และวิดเจ็ตบน iOS, macOS และ Android",
   },
 ];
 
@@ -192,7 +222,7 @@ const FAQS = [
   },
   {
     q: "การสแกนสลิปส่งรูปไปที่ไหน",
-    a: "ระบบอ่านยอดเงินและวันเวลาจากภาพสลิปบนอุปกรณ์ของคุณโดยตรง และเก็บเฉพาะค่า hash เพื่อกันบันทึกซ้ำ",
+    a: "ระบบอ่านยอดเงินและวันเวลาจากภาพสลิปบนอุปกรณ์ของคุณโดยตรง และเก็บเฉพาะค่า hash เพื่อป้องกันการบันทึกซ้ำ",
   },
   {
     q: "รองรับมือถือและการแจ้งเตือนหรือไม่",
@@ -202,23 +232,32 @@ const FAQS = [
 
 export function LandingPage() {
   const [activeTab, setActiveTab] = useState<(typeof SHOWCASE_TABS)[number]["id"]>("overview");
+  const [openFaq, setOpenFaq] = useState<number>(0);
   const currentTab = SHOWCASE_TABS.find((t) => t.id === activeTab) || SHOWCASE_TABS[0];
 
   return (
-    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary/20">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur-sm">
+    <div className="min-h-screen bg-background text-foreground font-sans antialiased selection:bg-primary/20">
+      {/* Navigation */}
+      <header className="sticky top-0 z-50 border-b border-border/80 bg-background/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
             <img src="/icon.svg" alt="Kebhom" className="w-7 h-7" />
-            <span className="font-semibold text-base tracking-tight">Kebhom</span>
+            <span className="font-semibold text-[15px] tracking-tight">Kebhom</span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm text-muted-foreground">
-            <a href="#preview" className="hover:text-foreground transition-colors">หน้าจอระบบ</a>
-            <a href="#features" className="hover:text-foreground transition-colors">ฟีเจอร์</a>
-            <a href="#how-it-works" className="hover:text-foreground transition-colors">วิธีเริ่มใช้งาน</a>
-            <a href="#faq" className="hover:text-foreground transition-colors">คำถามที่พบบ่อย</a>
+          <nav className="hidden md:flex items-center gap-7 text-sm text-muted-foreground">
+            <a href="#preview" className="hover:text-foreground transition-colors">
+              หน้าจอระบบ
+            </a>
+            <a href="#features" className="hover:text-foreground transition-colors">
+              ฟีเจอร์
+            </a>
+            <a href="#how-it-works" className="hover:text-foreground transition-colors">
+              วิธีเริ่มใช้งาน
+            </a>
+            <a href="#faq" className="hover:text-foreground transition-colors">
+              คำถามที่พบบ่อย
+            </a>
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -226,7 +265,7 @@ export function LandingPage() {
             <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
               <Link href="/login">เข้าสู่ระบบ</Link>
             </Button>
-            <Button size="sm" asChild className="px-4">
+            <Button size="sm" asChild className="px-4 font-medium">
               <Link href="/register">สมัครใช้งาน</Link>
             </Button>
           </div>
@@ -235,77 +274,114 @@ export function LandingPage() {
 
       <main>
         {/* Hero */}
-        <section className="border-b border-border">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-16 sm:pt-16 sm:pb-20 space-y-10 sm:space-y-12">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-              <div className="max-w-2xl space-y-4">
-                <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight leading-tight text-foreground">
-                  รู้ทันทีว่าวันนี้ใช้เงินได้อีกเท่าไหร่
-                </h1>
-                <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl">
-                  Kebhom แยกยอดกันเงินหนี้และบิลประจำออกจากเงินใช้จ่ายจริงตามรอบเงินเดือนออก
-                  พร้อมรายงานรายปี แผนปลดหนี้ และคำนวณภาษีไทยในที่เดียว
-                </p>
+        <section className="relative overflow-hidden border-b border-border/80">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_70%_55%_at_50%_0%,rgba(16,185,129,0.08),transparent_70%)] dark:bg-[radial-gradient(ellipse_70%_55%_at_50%_0%,rgba(52,211,153,0.10),transparent_70%)]"
+          />
+
+          <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-14 pb-16 sm:pt-20 sm:pb-24 space-y-12 sm:space-y-14">
+            <div className="max-w-3xl mx-auto text-center space-y-6">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-card/80 text-xs font-medium text-muted-foreground">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                ระบบจัดการการเงินส่วนบุคคลสำหรับรอบเงินเดือนไทย
               </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                <Button size="lg" asChild className="h-11 px-6 text-sm font-medium gap-2">
+              <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-semibold tracking-[-0.03em] leading-[1.12] text-foreground">
+                รู้ทันทีว่าวันนี้ใช้เงินได้อีกเท่าไหร่
+              </h1>
+
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-2xl mx-auto">
+                Kebhom แยกยอดกันเงินหนี้และบิลประจำออกจากงบใช้จ่ายจริงตามรอบเงินเดือนออก
+                พร้อมรายงาน 12 เดือน แผนปลดหนี้ และคำนวณภาษีไทยในที่เดียว
+              </p>
+
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+                <Button size="lg" asChild className="h-11 px-7 text-sm font-medium gap-2 w-full sm:w-auto">
                   <Link href="/register">
-                    สมัครใช้งาน
+                    สมัครใช้งานฟรี
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                 </Button>
-                <Button size="lg" variant="outline" asChild className="h-11 px-6 text-sm font-medium">
-                  <Link href="/login">เข้าสู่ระบบ</Link>
+                <Button size="lg" variant="outline" asChild className="h-11 px-7 text-sm font-medium w-full sm:w-auto">
+                  <a href="#preview">ดูหน้าจอจริงของระบบ</a>
                 </Button>
               </div>
+
+              <p className="text-xs text-muted-foreground pt-1">
+                แยกสิทธิ์ข้อมูลรายบัญชี · รองรับเว็บ PWA, iOS, macOS และ Android
+              </p>
             </div>
 
-            {/* Primary Visual: Real Dashboard Components */}
-            <div className="rounded-xl border border-border bg-muted/20 p-4 sm:p-6 space-y-5">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-border/70 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">หน้าหลัก</span>
-                <span className="tabular-nums">รอบปัจจุบัน</span>
+            {/* Product Window Frame */}
+            <div className="rounded-2xl border border-border bg-card shadow-[0_24px_70px_-28px_rgba(0,0,0,0.22)] dark:shadow-[0_28px_80px_-28px_rgba(0,0,0,0.65)] overflow-hidden">
+              <div className="px-4 py-3 border-b border-border/80 bg-muted/35 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-border" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-border" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-border" />
+                  </div>
+                  <div className="hidden sm:flex items-center gap-1.5 ml-3 px-2.5 py-0.5 rounded-md border border-border/70 bg-background text-[11px] text-muted-foreground font-mono">
+                    <Lock className="w-2.5 h-2.5" />
+                    /dashboard
+                  </div>
+                </div>
+                <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                  รอบเงินเดือนปัจจุบัน
+                </span>
               </div>
-              <LandingLiveDemo section="kpi" />
-              <LandingLiveDemo section="accounts" />
+
+              <div className="p-4 sm:p-6 bg-background/60 space-y-5">
+                <LandingLiveDemo section="kpi" />
+                <LandingLiveDemo section="accounts" />
+              </div>
             </div>
           </div>
         </section>
 
-        {/* System Pillars */}
-        <section className="border-b border-border bg-muted/15">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {SYSTEM_PILLARS.map((pillar) => (
-              <div key={pillar.title} className="space-y-1">
-                <div className="text-sm font-semibold text-foreground">{pillar.title}</div>
+        {/* System Pillars Strip */}
+        <section className="border-b border-border/80 bg-muted/20">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0 lg:divide-x divide-border/70">
+            {SYSTEM_PILLARS.map((pillar, idx) => (
+              <div
+                key={pillar.label}
+                className={`space-y-1.5 ${idx === 0 ? "lg:pr-8" : idx === SYSTEM_PILLARS.length - 1 ? "lg:pl-8" : "lg:px-8"}`}
+              >
+                <div className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                  {pillar.metric}
+                </div>
+                <div className="text-sm font-medium text-foreground">{pillar.label}</div>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{pillar.desc}</p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* Interactive Real Components */}
-        <section id="preview" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20 space-y-6">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-1.5 max-w-xl">
-              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">
+        {/* Interactive Real Components Showcase */}
+        <section id="preview" className="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-24 space-y-8">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="space-y-2 max-w-xl">
+              <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Live Preview
+              </div>
+              <h2 className="text-2xl sm:text-4xl font-semibold tracking-[-0.02em]">
                 หน้าจอจริงของระบบ
               </h2>
-              <p className="text-sm sm:text-base text-muted-foreground">
-                เลือกแท็บเพื่อดูการทำงานของแต่ละส่วนและทดลองสลับตัวกรองได้ทันที
+              <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+                เลือกแท็บเพื่อสำรวจแต่ละส่วนของ Kebhom และทดลองสลับโหมดคำนวณหรือกรองธุรกรรมได้ทันที
               </p>
             </div>
 
-            <div className="inline-flex flex-wrap gap-1 p-1 rounded-lg border border-border bg-muted/30 w-fit">
+            <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl border border-border bg-muted/40 w-fit">
               {SHOWCASE_TABS.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors ${
+                  className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
                     activeTab === tab.id
-                      ? "bg-card text-foreground border border-border"
+                      ? "bg-background text-foreground shadow-sm border border-border/80"
                       : "text-muted-foreground border border-transparent hover:text-foreground"
                   }`}
                 >
@@ -315,12 +391,17 @@ export function LandingPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-muted/15 overflow-hidden">
-            <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-border bg-card flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
-              <h3 className="text-sm sm:text-base font-semibold text-foreground">{currentTab.title}</h3>
-              <p className="text-xs sm:text-sm text-muted-foreground">{currentTab.desc}</p>
+          <div className="rounded-2xl border border-border bg-card shadow-[0_18px_50px_-28px_rgba(0,0,0,0.2)] dark:shadow-[0_24px_60px_-28px_rgba(0,0,0,0.6)] overflow-hidden">
+            <div className="px-4 py-3 sm:px-6 border-b border-border/80 bg-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <h3 className="text-sm sm:text-base font-semibold text-foreground">{currentTab.title}</h3>
+                <p className="text-xs sm:text-sm text-muted-foreground">{currentTab.desc}</p>
+              </div>
+              <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border/70 bg-background text-[11px] text-muted-foreground font-mono shrink-0">
+                {currentTab.path}
+              </div>
             </div>
-            <div className="p-4 sm:p-6">
+            <div className="p-4 sm:p-6 bg-background/50">
               {activeTab === "overview" && (
                 <div className="space-y-5">
                   <LandingLiveDemo section="kpi" />
@@ -334,37 +415,52 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Feature Groups */}
-        <section id="features" className="border-t border-border bg-muted/15 py-16 sm:py-20">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
-            <div className="max-w-2xl space-y-1.5">
-              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-                ฟีเจอร์แยกตามหน้าที่การใช้งาน
+        {/* Feature Architecture (Editorial 2-column groups without card soup) */}
+        <section id="features" className="border-t border-border/80 bg-muted/20 py-20 sm:py-24">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-16">
+            <div className="max-w-2xl space-y-2">
+              <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Capabilities
+              </div>
+              <h2 className="text-2xl sm:text-4xl font-semibold tracking-[-0.02em]">
+                ออกแบบมาเพื่อครบทุกมิติของการเงิน
               </h2>
-              <p className="text-sm sm:text-base text-muted-foreground">
-                ครอบคลุมตั้งแต่การบันทึกรายวันไปจนถึงวางแผนหนี้ เกษียณ และภาษี
+              <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+                ครอบคลุมตั้งแต่การบันทึกรายวันไปจนถึงวางแผนหนี้ เงินสำรอง เกษียณ และภาษีเงินได้บุคคลธรรมดา
               </p>
             </div>
 
-            <div className="space-y-10">
+            <div className="divide-y divide-border/80">
               {FEATURE_GROUPS.map((group) => (
-                <div key={group.label} className="space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3 border-b border-border/70 pb-2.5">
-                    <span className="text-xs font-medium text-muted-foreground">{group.label}</span>
-                    <h3 className="text-base sm:text-lg font-semibold text-foreground">{group.title}</h3>
+                <div
+                  key={group.label}
+                  className="py-10 first:pt-0 last:pb-0 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12"
+                >
+                  <div className="lg:col-span-4 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                      <span className="font-mono tabular-nums">{group.num}</span>
+                      <span>·</span>
+                      <span>{group.label}</span>
+                    </div>
+                    <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-foreground">
+                      {group.title}
+                    </h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{group.summary}</p>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="lg:col-span-8 divide-y divide-border/60">
                     {group.items.map((item) => (
                       <div
                         key={item.name}
-                        className="rounded-xl border border-border bg-card p-5 space-y-3 h-full"
+                        className="py-5 first:pt-0 last:pb-0 flex items-start gap-4"
                       >
-                        <div className="w-9 h-9 rounded-lg border border-border bg-muted/40 text-foreground flex items-center justify-center">
+                        <div className="w-9 h-9 rounded-lg border border-border bg-background text-foreground flex items-center justify-center shrink-0 mt-0.5">
                           <item.icon className="w-4 h-4" strokeWidth={1.75} />
                         </div>
                         <div className="space-y-1">
-                          <div className="text-sm sm:text-base font-semibold text-foreground">{item.name}</div>
+                          <div className="text-sm sm:text-base font-semibold text-foreground">
+                            {item.name}
+                          </div>
                           <p className="text-sm text-muted-foreground leading-relaxed">{item.desc}</p>
                         </div>
                       </div>
@@ -377,98 +473,129 @@ export function LandingPage() {
         </section>
 
         {/* How It Works */}
-        <section id="how-it-works" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20 space-y-10">
-          <div className="max-w-2xl space-y-1.5">
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-              ขั้นตอนเริ่มใช้งาน
+        <section id="how-it-works" className="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-24 space-y-14">
+          <div className="max-w-2xl space-y-2">
+            <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Getting Started
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-semibold tracking-[-0.02em]">
+              เริ่มใช้งานได้ใน 3 ขั้นตอน
             </h2>
-            <p className="text-sm sm:text-base text-muted-foreground">
+            <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
               ระบบเปิดให้สมัครได้ทุกคนและตรวจสอบสิทธิ์โดยแอดมินก่อนเข้าใช้งาน
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10">
             {STEPS.map((step) => (
-              <div key={step.num} className="rounded-xl border border-border bg-card p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="w-9 h-9 rounded-lg border border-border bg-muted/40 text-foreground flex items-center justify-center">
-                    <step.icon className="w-4 h-4" strokeWidth={1.75} />
-                  </div>
-                  <span className="text-xs font-medium text-muted-foreground tabular-nums">{step.num}</span>
+              <div key={step.num} className="space-y-4">
+                <div className="flex items-center gap-4">
+                  <span className="text-2xl font-semibold font-mono tabular-nums tracking-tight text-foreground">
+                    {step.num}
+                  </span>
+                  <div className="h-px flex-1 bg-border" />
                 </div>
-                <div className="space-y-1">
-                  <h3 className="text-base font-semibold text-foreground">{step.title}</h3>
+                <div className="space-y-1.5">
+                  <h3 className="text-base sm:text-lg font-semibold text-foreground">{step.title}</h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">{step.desc}</p>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="rounded-xl border border-border bg-muted/20 p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div className="flex items-start gap-3">
-              <Lock className="w-4 h-4 text-foreground shrink-0 mt-1" strokeWidth={1.75} />
-              <div className="space-y-1">
-                <div className="text-sm font-semibold text-foreground">สิทธิ์การเข้าถึงระดับฐานข้อมูล</div>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  คุมสิทธิ์ด้วย Firebase Auth และ Security Rules แยกข้อมูลรายบัญชี
-                </p>
+          <div className="border-t border-border/80 pt-10 grid grid-cols-1 sm:grid-cols-3 gap-8">
+            {TRUST_ITEMS.map((item) => (
+              <div key={item.title} className="flex items-start gap-3.5">
+                <div className="w-8 h-8 rounded-lg border border-border bg-muted/40 text-foreground flex items-center justify-center shrink-0 mt-0.5">
+                  <item.icon className="w-4 h-4" strokeWidth={1.75} />
+                </div>
+                <div className="space-y-1">
+                  <div className="text-sm font-semibold text-foreground">{item.title}</div>
+                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{item.desc}</p>
+                </div>
               </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <Bell className="w-4 h-4 text-foreground shrink-0 mt-1" strokeWidth={1.75} />
-              <div className="space-y-1">
-                <div className="text-sm font-semibold text-foreground">แจ้งเตือนผ่าน LINE</div>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  เตือนเมื่องบใกล้เต็ม พร้อมสรุปบิลประจำและงวดหนี้ก่อนครบกำหนด
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <Smartphone className="w-4 h-4 text-foreground shrink-0 mt-1" strokeWidth={1.75} />
-              <div className="space-y-1">
-                <div className="text-sm font-semibold text-foreground">รองรับหลายอุปกรณ์</div>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  ใช้งานได้ผ่านเว็บ PWA และวิดเจ็ตบน iOS, macOS และ Android
-                </p>
-              </div>
-            </div>
+            ))}
           </div>
         </section>
 
-        {/* FAQ */}
-        <section id="faq" className="border-t border-border bg-muted/15 py-16 sm:py-20">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">คำถามที่พบบ่อย</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {FAQS.map((faq) => (
-                <div key={faq.q} className="rounded-xl border border-border bg-card p-5 space-y-2">
-                  <h3 className="text-sm sm:text-base font-semibold text-foreground">{faq.q}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{faq.a}</p>
-                </div>
-              ))}
+        {/* Interactive FAQ */}
+        <section id="faq" className="border-t border-border/80 bg-muted/20 py-20 sm:py-24">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
+            <div className="lg:col-span-4 space-y-2">
+              <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                FAQ
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em]">
+                คำถามที่พบบ่อย
+              </h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                ข้อมูลสำคัญเกี่ยวกับความเป็นส่วนตัว สิทธิ์การเข้าใช้งาน และอุปกรณ์ที่รองรับ
+              </p>
+            </div>
+
+            <div className="lg:col-span-8 divide-y divide-border/80 border-t border-b border-border/80">
+              {FAQS.map((faq, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div key={faq.q}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                      aria-expanded={isOpen}
+                      className="w-full py-5 flex items-center justify-between gap-4 text-left hover:text-foreground transition-colors"
+                    >
+                      <span className="text-sm sm:text-base font-medium text-foreground">{faq.q}</span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200 ${
+                          isOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+                    {isOpen && (
+                      <p className="pb-5 pr-8 text-sm text-muted-foreground leading-relaxed">
+                        {faq.a}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
 
         {/* Final CTA */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
-          <div className="rounded-xl border border-border bg-card p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-xl">
-              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-24">
+          <div className="rounded-2xl border border-border bg-foreground text-background p-8 sm:p-12 lg:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            <div className="space-y-3 max-w-xl">
+              <div className="inline-flex items-center gap-2 text-xs font-medium text-background/70">
+                <Wallet className="w-3.5 h-3.5" />
+                Kebhom Personal Finance
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] leading-tight">
                 จัดการเงินตามรอบเงินเดือนของคุณได้ในที่เดียว
               </h2>
-              <p className="text-sm sm:text-base text-muted-foreground">
-                สมัครบัญชีเพื่อส่งคำขออนุมัติแล้วเริ่มบันทึกและวางแผนการเงินของคุณ
+              <p className="text-sm sm:text-base text-background/75 leading-relaxed">
+                สมัครบัญชีเพื่อส่งคำขออนุมัติแล้วเริ่มบันทึกและวางแผนการเงินของคุณได้ทันทีเมื่อเปิดสิทธิ์
               </p>
             </div>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-              <Button size="lg" asChild className="h-11 px-6 text-sm font-medium gap-2">
+              <Button
+                size="lg"
+                variant="secondary"
+                asChild
+                className="h-11 px-7 text-sm font-medium gap-2 bg-background text-foreground hover:bg-background/90"
+              >
                 <Link href="/register">
                   สมัครใช้งาน
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </Button>
-              <Button size="lg" variant="outline" asChild className="h-11 px-6 text-sm font-medium">
+              <Button
+                size="lg"
+                variant="outline"
+                asChild
+                className="h-11 px-7 text-sm font-medium border-background/25 bg-transparent text-background hover:bg-background/10 hover:text-background"
+              >
                 <Link href="/login">เข้าสู่ระบบ</Link>
               </Button>
             </div>
@@ -477,17 +604,53 @@ export function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border py-8">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <img src="/icon.svg" alt="Kebhom" className="w-5 h-5" />
-            <span className="font-medium text-foreground">Kebhom</span>
-            <span>ระบบจัดการการเงินส่วนบุคคล</span>
+      <footer className="border-t border-border/80 bg-muted/15 py-12">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8">
+            <div className="col-span-2 space-y-3">
+              <Link href="/" className="flex items-center gap-2.5 w-fit">
+                <img src="/icon.svg" alt="Kebhom" className="w-6 h-6" />
+                <span className="font-semibold text-sm tracking-tight">Kebhom</span>
+              </Link>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-xs">
+                ระบบจัดการการเงินส่วนบุคคลสำหรับรอบเงินเดือนไทย พร้อมรายงานรายปี แผนปลดหนี้ และคำนวณภาษี
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <div className="text-xs font-semibold text-foreground">ผลิตภัณฑ์</div>
+              <ul className="space-y-2 text-xs sm:text-sm text-muted-foreground">
+                <li>
+                  <a href="#preview" className="hover:text-foreground transition-colors">หน้าจอระบบ</a>
+                </li>
+                <li>
+                  <a href="#features" className="hover:text-foreground transition-colors">ฟีเจอร์ทั้งหมด</a>
+                </li>
+                <li>
+                  <a href="#how-it-works" className="hover:text-foreground transition-colors">วิธีเริ่มใช้งาน</a>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <div className="text-xs font-semibold text-foreground">บัญชีผู้ใช้</div>
+              <ul className="space-y-2 text-xs sm:text-sm text-muted-foreground">
+                <li>
+                  <Link href="/login" className="hover:text-foreground transition-colors">เข้าสู่ระบบ</Link>
+                </li>
+                <li>
+                  <Link href="/register" className="hover:text-foreground transition-colors">สมัครใช้งาน</Link>
+                </li>
+                <li>
+                  <a href="#faq" className="hover:text-foreground transition-colors">คำถามที่พบบ่อย</a>
+                </li>
+              </ul>
+            </div>
           </div>
-          <div className="flex items-center gap-6">
-            <a href="#features" className="hover:text-foreground transition-colors">ฟีเจอร์</a>
-            <Link href="/login" className="hover:text-foreground transition-colors">เข้าสู่ระบบ</Link>
-            <Link href="/register" className="hover:text-foreground transition-colors">สมัครใช้งาน</Link>
+
+          <div className="pt-6 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>© {new Date().getFullYear()} Kebhom. สงวนลิขสิทธิ์</span>
+            <span>รองรับเว็บ PWA · iOS · macOS · Android</span>
           </div>
         </div>
       </footer>
