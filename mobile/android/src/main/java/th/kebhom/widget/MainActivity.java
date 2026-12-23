@@ -75,55 +75,91 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        SharedPreferences prefs = Balance.prefs(this);
-        if (!prefs.contains("site")) {
-            prefs.edit().putString("site", DEFAULT_SITE).apply();
+        try {
+            SharedPreferences prefs = Balance.prefs(this);
+            if (!prefs.contains("site")) {
+                prefs.edit().putString("site", DEFAULT_SITE).apply();
+            }
+            if (!prefs.contains("visible")) {
+                prefs.edit().putBoolean("visible", true).apply();
+            }
+
+            FrameLayout root = new FrameLayout(this);
+            root.setBackgroundColor(Color.parseColor("#171718"));
+            root.setFitsSystemWindows(true);
+
+            webView = new WebView(this);
+            webView.setBackgroundColor(Color.parseColor("#171718"));
+            configureWebView(webView);
+            root.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ));
+
+            topProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            topProgress.setIndeterminate(true);
+            topProgress.setVisibility(View.GONE);
+            FrameLayout.LayoutParams progressLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(3)
+            );
+            progressLp.gravity = Gravity.TOP;
+            root.addView(topProgress, progressLp);
+
+            errorView = buildErrorView();
+            errorView.setVisibility(View.GONE);
+            root.addView(errorView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ));
+
+            splashView = buildSplashView();
+            root.addView(splashView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ));
+
+            setContentView(root);
+            applySystemBarColors(Color.parseColor("#171718"), true);
+
+            mainHandler.postDelayed(this::dismissSplash, 6000);
+
+            handleIntent(getIntent(), true);
+            loadInitialUrl();
+        } catch (Throwable err) {
+            showStartupCrashScreen(err);
         }
-        if (!prefs.contains("visible")) {
-            prefs.edit().putBoolean("visible", true).apply();
-        }
+    }
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#171718"));
-        root.setFitsSystemWindows(true);
+    private void showStartupCrashScreen(Throwable err) {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setGravity(Gravity.CENTER);
+        layout.setBackgroundColor(Color.parseColor("#052820"));
+        layout.setPadding(dp(24), dp(24), dp(24), dp(24));
 
-        webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#171718"));
-        configureWebView(webView);
-        root.addView(webView, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        ));
+        TextView heading = new TextView(this);
+        heading.setText("เปิดแอป Kebhom ไม่สำเร็จ");
+        heading.setTextSize(20);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setTextColor(Color.WHITE);
+        heading.setGravity(Gravity.CENTER);
+        layout.addView(heading);
 
-        topProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        topProgress.setIndeterminate(true);
-        topProgress.setVisibility(View.GONE);
-        FrameLayout.LayoutParams progressLp = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(3)
-        );
-        progressLp.gravity = Gravity.TOP;
-        root.addView(topProgress, progressLp);
+        TextView detail = new TextView(this);
+        String msg = err.getClass().getSimpleName() + ": " + (err.getMessage() != null ? err.getMessage() : "unknown error");
+        detail.setText(msg);
+        detail.setTextSize(13);
+        detail.setTextColor(Color.parseColor("#FFB4B4"));
+        detail.setGravity(Gravity.CENTER);
+        detail.setPadding(0, dp(12), 0, dp(20));
+        layout.addView(detail);
 
-        errorView = buildErrorView();
-        errorView.setVisibility(View.GONE);
-        root.addView(errorView, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        ));
+        Button settings = new Button(this);
+        settings.setText("เปิดหน้าตั้งค่าวิดเจ็ต");
+        settings.setOnClickListener(v -> startActivity(new Intent(this, Setup.class)));
+        layout.addView(settings);
 
-        splashView = buildSplashView();
-        root.addView(splashView, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-
-        setContentView(root);
-        applySystemBarColors(Color.parseColor("#171718"), true);
-
-        mainHandler.postDelayed(this::dismissSplash, 6000);
-
-        handleIntent(getIntent(), true);
-        loadInitialUrl();
+        setContentView(layout);
     }
 
     @Override

@@ -6,10 +6,13 @@ if (keystorePropsFile.exists()) {
     keystorePropsFile.withInputStream { keystoreProps.load(it) }
 }
 
-def releaseStorePath = System.getenv('KEBHOM_KEYSTORE_PATH') ?: keystoreProps.getProperty('storeFile')
-def releaseStorePassword = System.getenv('KEBHOM_KEYSTORE_PASSWORD') ?: keystoreProps.getProperty('storePassword')
-def releaseKeyAlias = System.getenv('KEBHOM_KEY_ALIAS') ?: keystoreProps.getProperty('keyAlias')
-def releaseKeyPassword = System.getenv('KEBHOM_KEY_PASSWORD') ?: keystoreProps.getProperty('keyPassword')
+def defaultKeystoreFile = new File(System.getProperty('user.home'), '.kebhom/android-release.jks')
+def hasDefaultKeystore = defaultKeystoreFile.exists()
+
+def releaseStorePath = System.getenv('KEBHOM_KEYSTORE_PATH') ?: keystoreProps.getProperty('storeFile') ?: (hasDefaultKeystore ? defaultKeystoreFile.absolutePath : null)
+def releaseStorePassword = System.getenv('KEBHOM_KEYSTORE_PASSWORD') ?: keystoreProps.getProperty('storePassword') ?: (hasDefaultKeystore ? 'kebhom-release-store' : null)
+def releaseKeyAlias = System.getenv('KEBHOM_KEY_ALIAS') ?: keystoreProps.getProperty('keyAlias') ?: (hasDefaultKeystore ? 'kebhom' : null)
+def releaseKeyPassword = System.getenv('KEBHOM_KEY_PASSWORD') ?: keystoreProps.getProperty('keyPassword') ?: (hasDefaultKeystore ? 'kebhom-release-store' : null)
 
 android {
     namespace 'th.kebhom.widget'
