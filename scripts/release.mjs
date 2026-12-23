@@ -556,7 +556,6 @@ function main() {
     runStep('Typecheck', 'npm', ['run', 'typecheck'], { dryRun: options.dryRun });
     runStep('Lint', 'npm', ['run', 'lint'], { dryRun: options.dryRun });
     runStep('Unit Tests', 'npm', ['run', 'test'], { dryRun: options.dryRun });
-    runStep('Widget Bundle Test', 'npm', ['run', 'test:bundle'], { dryRun: options.dryRun });
   } else {
     console.log('\n⏭ ข้าม pre-release checks (--skip-checks)');
   }
@@ -565,6 +564,9 @@ function main() {
     runStep('Next.js Production Build', 'npm', ['run', 'build'], { dryRun: options.dryRun });
     if (!options.dryRun) {
       runCapture('git', ['checkout', '--', 'next-env.d.ts'], { allowFail: true });
+    }
+    if (!options.skipChecks) {
+      runStep('Widget Bundle Test', 'npm', ['run', 'test:bundle'], { dryRun: options.dryRun });
     }
   } else {
     console.log('\n⏭ ข้าม Next.js build (--skip-build)');
