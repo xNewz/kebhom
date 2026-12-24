@@ -681,7 +681,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                 </button>
               </div>
               <div className="flex items-center gap-2">
-                <Popover open={dateOpen} onOpenChange={setDateOpen}>
+                <Popover open={dateOpen} onOpenChange={setDateOpen} modal>
                   <PopoverTrigger asChild>
                     <Button
                       id="tx-date"
@@ -695,7 +695,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                       </span>
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
+                  <PopoverContent className="w-auto max-w-[calc(100vw-24px)] p-0" align="start" side="bottom" collisionPadding={12}>
                     <Calendar
                       mode="single"
                       locale={th}
@@ -707,7 +707,6 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                         setDate(`${format(d, "yyyy-MM-dd")}T${timePart}`);
                         setDateOpen(false);
                       }}
-                      autoFocus
                     />
                   </PopoverContent>
                 </Popover>
@@ -738,7 +737,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                     </Button>
                   )}
                 </div>
-                <Popover open={repayDateOpen} onOpenChange={setRepayDateOpen}>
+                <Popover open={repayDateOpen} onOpenChange={setRepayDateOpen} modal>
                   <PopoverTrigger asChild>
                     <Button
                       type="button"
@@ -751,7 +750,7 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                       </span>
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
+                  <PopoverContent className="w-auto max-w-[calc(100vw-24px)] p-0" align="start" side="bottom" collisionPadding={12}>
                     <Calendar
                       mode="single"
                       locale={th}
@@ -763,7 +762,6 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                         setRepayDueDate(d ? format(d, "yyyy-MM-dd") : "");
                         setRepayDateOpen(false);
                       }}
-                      autoFocus
                     />
                   </PopoverContent>
                 </Popover>
