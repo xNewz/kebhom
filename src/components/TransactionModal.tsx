@@ -12,16 +12,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EXPENSE_CATEGORY_GROUPS, INCOME_CATEGORIES, type TransactionType, type Transaction, type Account, EXTENDED_BANK_LISTS } from "@/types";
 import { db, offlineEnabled } from "@/lib/firebase";
 import { collection, doc, setDoc, updateDoc } from "firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { format, addDays } from "date-fns";
+import { th } from "date-fns/locale";
 import { toast } from "sonner";
 import {
   ArrowRightLeft,
   BellRing,
+  CalendarIcon,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -57,6 +61,8 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
   const [tagInput, setTagInput] = useState("");
   const [showTags, setShowTags] = useState(false);
   const [repayDueDate, setRepayDueDate] = useState("");
+  const [dateOpen, setDateOpen] = useState(false);
+  const [repayDateOpen, setRepayDateOpen] = useState(false);
   const [debtId, setDebtId] = useState("");
   const [goalId, setGoalId] = useState("");
   const [loading, setLoading] = useState(false);
@@ -331,6 +337,19 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
   };
 
   const availableQuickTags = existingTags.filter((tg) => !tags.includes(tg)).slice(0, 6);
+
+  const parseLocalDate = (ymd?: string): Date | undefined => {
+    if (!ymd) return undefined;
+    const [y, m, d] = ymd.split("-").map(Number);
+    if (!y || !m || !d) return undefined;
+    return new Date(y, m - 1, d);
+  };
+  const selectedDate = parseLocalDate(date.split("T")[0]);
+  const timePart = date.split("T")[1]?.slice(0, 5) || "00:00";
+  const repayDateObj = parseLocalDate(repayDueDate);
+  const minRepayDate = parseLocalDate(date.slice(0, 10));
+  const formatThaiDate = (d: Date) => `${format(d, "d MMM", { locale: th })} ${d.getFullYear() + 543}`;
+  const formatThaiCaption = (month: Date) => `${format(month, "MMMM", { locale: th })} ${month.getFullYear() + 543}`;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -661,14 +680,49 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                   ตอนนี้
                 </button>
               </div>
-              <Input
-                id="tx-date"
-                type="datetime-local"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                required
-                className="h-10 rounded-xl tabular-nums"
-              />
+              <div className="flex items-center gap-2">
+                <Popover open={dateOpen} onOpenChange={setDateOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      id="tx-date"
+                      type="button"
+                      variant="outline"
+                      className="flex-1 h-10 justify-start gap-2 rounded-xl font-normal tabular-nums"
+                    >
+                      <CalendarIcon className="w-4 h-4 text-muted-foreground shrink-0" />
+                      <span className={selectedDate ? "text-foreground" : "text-muted-foreground"}>
+                        {selectedDate ? formatThaiDate(selectedDate) : "เลือกวันที่"}
+                      </span>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      locale={th}
+                      selected={selectedDate}
+                      defaultMonth={selectedDate}
+                      formatters={{ formatCaption: formatThaiCaption }}
+                      onSelect={(d) => {
+                        if (!d) return;
+                        setDate(`${format(d, "yyyy-MM-dd")}T${timePart}`);
+                        setDateOpen(false);
+                      }}
+                      autoFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+                <Input
+                  type="time"
+                  aria-label="เวลา"
+                  value={timePart}
+                  onChange={(e) => {
+                    const dPart = date.split("T")[0] || format(new Date(), "yyyy-MM-dd");
+                    setDate(`${dPart}T${e.target.value || "00:00"}`);
+                  }}
+                  required
+                  className="w-28 shrink-0 h-10 rounded-xl tabular-nums"
+                />
+              </div>
             </div>
 
             {/* Contextual Lending Due Date */}
@@ -684,13 +738,35 @@ export const TransactionModal: React.FC<Props> = ({ isOpen, onClose, existingTra
                     </Button>
                   )}
                 </div>
-                <Input
-                  type="date"
-                  className="bg-background rounded-xl"
-                  value={repayDueDate}
-                  min={date ? date.slice(0, 10) : undefined}
-                  onChange={(e) => setRepayDueDate(e.target.value)}
-                />
+                <Popover open={repayDateOpen} onOpenChange={setRepayDateOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full h-10 justify-start gap-2 rounded-xl bg-background font-normal tabular-nums"
+                    >
+                      <CalendarIcon className="w-4 h-4 text-muted-foreground shrink-0" />
+                      <span className={repayDateObj ? "text-foreground" : "text-muted-foreground"}>
+                        {repayDateObj ? formatThaiDate(repayDateObj) : "เลือกวันนัดคืน"}
+                      </span>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      locale={th}
+                      selected={repayDateObj}
+                      defaultMonth={repayDateObj || minRepayDate}
+                      disabled={(d) => (minRepayDate ? d < minRepayDate : false)}
+                      formatters={{ formatCaption: formatThaiCaption }}
+                      onSelect={(d) => {
+                        setRepayDueDate(d ? format(d, "yyyy-MM-dd") : "");
+                        setRepayDateOpen(false);
+                      }}
+                      autoFocus
+                    />
+                  </PopoverContent>
+                </Popover>
                 <div className="flex flex-wrap gap-1.5">
                   {[
                     { label: "1 สัปดาห์", days: 7 },
