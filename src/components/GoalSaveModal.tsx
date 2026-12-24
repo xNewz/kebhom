@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -145,11 +146,11 @@ export const GoalSaveModal: React.FC<Props> = ({ isOpen, onClose, goal }) => {
 
           <div className="space-y-2">
             <Label>วันที่</Label>
-            <Input
-              type="date"
+            <DatePicker
               value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
+              onChange={(v) => {
+                if (v) setDate(v);
+              }}
             />
           </div>
 

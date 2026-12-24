@@ -1,6 +1,7 @@
 import { HelpTip } from "@/components/HelpTip";
 import { dateKey, getCurrentCycleRange } from "@/lib/cycle";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { nextMonth, type Draft, type allocate } from "@/lib/installments";
 
@@ -78,13 +79,11 @@ export function ScheduleEditor({
           key={i}
           className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_28px] items-center gap-1"
         >
-          <Input
-            type="date"
-            className="min-w-0 px-1 text-sm"
-            required
-            aria-label={"วันครบกำหนดงวด " + (i + 1)}
+          <DatePicker
+            className="min-w-0 px-2 text-xs sm:text-sm h-9"
+            ariaLabel={"วันครบกำหนดงวด " + (i + 1)}
             value={row.date}
-            onChange={(e) => patch(i, { date: e.target.value })}
+            onChange={(v) => patch(i, { date: v })}
           />
           <Input
             type="number"

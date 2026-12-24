@@ -8,8 +8,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { formatThaiCaption, parseLocalDate } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -21,6 +24,8 @@ import { type Subscription, type Account, EXPENSE_CATEGORIES } from "@/types";
 import { db } from "@/lib/firebase";
 import { collection, addDoc, doc, updateDoc } from "firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
+import { format } from "date-fns";
+import { th } from "date-fns/locale";
 import { toast } from "sonner";
 import { CalendarDays } from "lucide-react";
 import { subscriptionIcons, subscriptionPresets } from "./subscriptionOptions";
@@ -74,6 +79,7 @@ export const SubscriptionModal: React.FC<Props> = ({
       : Number(nextBillingDate.slice(-2));
   const upcoming = billPreview(nextBillingDate, cycle === "yearly", billingDay);
   const [expanded, setExpanded] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
   const [color, setColor] = useState(COLORS[0]);
   const [iconName, setIconName] = useState("MonitorPlay");
   const [isActive, setIsActive] = useState(true);
@@ -338,25 +344,38 @@ export const SubscriptionModal: React.FC<Props> = ({
                 }}
                 required
               />
-              <label className="absolute inset-y-0 right-0 grid w-11 place-items-center overflow-hidden rounded-md focus-within:ring-2 focus-within:ring-primary">
-                <CalendarDays className="size-4" />
-                <input
-                  type="date"
-                  aria-label="เลือกวันที่จากปฏิทิน"
-                  className="absolute inset-0 h-full w-full opacity-0 cursor-pointer"
-                  value={nextBillingDate}
-                  onClick={(e) => {
-                    try {
-                      e.currentTarget.showPicker?.();
-                    } catch {
-                      /* Native picker fallback */
-                    }
-                  }}
-                  onChange={(e) =>
-                    setDateInput(displayBillDate(e.target.value))
-                  }
-                />
-              </label>
+              <Popover open={dateOpen} onOpenChange={setDateOpen} modal>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="เลือกวันที่จากปฏิทิน"
+                    className="absolute inset-y-0 right-0 h-full w-11 rounded-l-none rounded-r-md"
+                  >
+                    <CalendarDays className="size-4" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  className="w-auto max-w-[calc(100vw-24px)] p-0"
+                  align="end"
+                  side="bottom"
+                  collisionPadding={12}
+                >
+                  <Calendar
+                    mode="single"
+                    locale={th}
+                    selected={parseLocalDate(nextBillingDate)}
+                    defaultMonth={parseLocalDate(nextBillingDate)}
+                    formatters={{ formatCaption: formatThaiCaption }}
+                    onSelect={(d) => {
+                      if (!d) return;
+                      setDateInput(displayBillDate(format(d, "yyyy-MM-dd")));
+                      setDateOpen(false);
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
             </div>
             <p className="text-xs text-muted-foreground">
               วัน/เดือน/ปี (ค.ศ. หรือ พ.ศ.) · พิมพ์ 8 หลัก เช่น 31012027

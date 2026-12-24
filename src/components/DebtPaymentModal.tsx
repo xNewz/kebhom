@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -162,12 +163,29 @@ export const DebtPaymentModal: React.FC<Props> = ({ isOpen, onClose, debt, next 
 
           <div className="space-y-2">
             <div className="flex items-center gap-1.5"><Label>วันที่และเวลา</Label><HelpTip title="วันที่และเวลา" content="ใช้วันที่จ่ายเงินจริงเพื่อให้ยอดอยู่ในรอบเงินเดือนและรายงานที่ถูกต้อง" /></div>
-            <Input
-              type="datetime-local"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-            />
+            <div className="flex items-center gap-2">
+              <div className="flex-1 min-w-0">
+                <DatePicker
+                  value={date.split("T")[0] || ""}
+                  onChange={(dPart) => {
+                    if (!dPart) return;
+                    const tPart = date.split("T")[1]?.slice(0, 5) || "00:00";
+                    setDate(`${dPart}T${tPart}`);
+                  }}
+                />
+              </div>
+              <Input
+                type="time"
+                aria-label="เวลา"
+                value={date.split("T")[1]?.slice(0, 5) || "00:00"}
+                onChange={(e) => {
+                  const dPart = date.split("T")[0] || format(new Date(), "yyyy-MM-dd");
+                  setDate(`${dPart}T${e.target.value || "00:00"}`);
+                }}
+                required
+                className="w-28 shrink-0 h-10 tabular-nums"
+              />
+            </div>
           </div>
 
           <div className="space-y-2">

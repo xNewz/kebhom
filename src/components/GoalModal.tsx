@@ -6,6 +6,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type Goal } from "@/types";
@@ -140,11 +141,22 @@ export const GoalModal: React.FC<Props> = ({ isOpen, onClose, existingGoal }) =>
           </div>
 
           <div className="space-y-2">
-            <Label>กำหนดเสร็จสิ้น (ไม่บังคับ)</Label>
-            <Input
-              type="date"
+            <div className="flex items-center justify-between">
+              <Label>กำหนดเสร็จสิ้น (ไม่บังคับ)</Label>
+              {deadline && (
+                <button
+                  type="button"
+                  onClick={() => setDeadline("")}
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                >
+                  ล้าง
+                </button>
+              )}
+            </div>
+            <DatePicker
               value={deadline}
-              onChange={(e) => setDeadline(e.target.value)}
+              onChange={setDeadline}
+              placeholder="เลือกวันที่เป้าหมาย"
             />
           </div>
 
