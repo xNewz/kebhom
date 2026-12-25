@@ -35,6 +35,10 @@ import {
   FileCheck2,
   Receipt,
   Lightbulb,
+  Users,
+  Utensils,
+  ImageDown,
+  Hash,
 } from "lucide-react";
 
 export interface TourStep {
@@ -953,6 +957,116 @@ export const PAGE_TOURS: Record<string, PageTourConfig> = {
         title: "พร้อมวางแผนภาษีแล้ว!",
         description:
           "ลองปรับยอดค่าลดหย่อนเพื่อดูภาษีที่ประหยัดได้ล่วงหน้าก่อนสิ้นปี เพื่อวางแผนซื้อกองทุนหรือประกันให้คุ้มค่าที่สุดครับ",
+        placement: "center",
+        icon: CheckCircle2,
+        accentClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+      },
+    ],
+  },
+
+  "/split-bill": {
+    route: "/split-bill",
+    pageName: "หารบิล & กองกลาง",
+    steps: [
+      {
+        id: "split-welcome",
+        title: "หารบิล & กองกลางทริป",
+        description:
+          "หน้านี้ช่วยแตกบิลที่จ่ายไปก่อนเป็นรายจ่ายจริงส่วนของคุณ และสร้างรายการ 'ให้ยืม' (รอรับคืน) ของเพื่อนแต่ละคนให้อัตโนมัติ พร้อมรูปสรุปบิล PNG และข้อความคัดลอกส่งทวงในแชทได้ทันที",
+        tip: "กดปุ่มเข็มทิศมุมขวาบน หรือเมนู 'แนะนำการใช้งาน' ด้านข้างเพื่อเปิดคู่มือหน้านี้ซ้ำได้ทุกเมื่อ",
+        placement: "center",
+        icon: Receipt,
+        accentClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+      },
+      {
+        id: "split-basics",
+        title: "กรอกข้อมูลบิลหลัก",
+        description:
+          "ใส่ชื่อบิล บัญชีที่ใช้จ่าย หมวดรายจ่ายส่วนของคุณ และวันเวลา หากเลือกโหมด 'แยกตามเมนู' ระบบจะคำนวณยอดรวมทั้งหมดให้อัตโนมัติจากราคาอาหาร",
+        selectors: ['[data-tour="split-basics"]'],
+        placement: "bottom",
+        icon: Wallet,
+        accentClass: "bg-primary/15 text-primary",
+      },
+      {
+        id: "split-mode",
+        title: "เลือกวิธีหารได้ 3 แบบ",
+        description:
+          "สลับได้ตามสถานการณ์: 'แยกตามเมนู' เมื่อแต่ละคนสั่งไม่เหมือนกัน, 'หารเท่ากัน' สำหรับแชร์เท่าๆ กันทั้งโต๊ะ หรือ 'กำหนดเอง' เพื่อกรอกยอดแต่ละคนตรงๆ",
+        selectors: ['[data-tour="split-mode"]'],
+        placement: "bottom",
+        icon: SlidersHorizontal,
+        accentClass: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+      },
+      {
+        id: "split-participants",
+        title: "เพิ่มรายชื่อผู้ร่วมบิล",
+        description:
+          "ติ๊ก 'ส่วนของฉัน' หากคุณร่วมจ่ายด้วย (หรือเอาออกถ้าจ่ายแทนเพื่อนทั้งหมด) แล้วเพิ่มชื่อเพื่อนได้ไม่จำกัด พร้อมปุ่มลัดจากรายชื่อเพื่อนที่เคยยืมล่าสุด",
+        tip: "เมื่อบันทึกแล้ว ชื่อเพื่อนแต่ละคนจะถูกใช้สร้างรายการ 'ให้ยืม' เพื่อให้ตามยอดคืนง่ายขึ้น",
+        selectors: ['[data-tour="split-participants"]'],
+        placement: "top",
+        icon: Users,
+        accentClass: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
+      },
+      {
+        id: "split-items",
+        title: "ใส่ราคาแต่ละเมนู & เลือกคนกิน",
+        description:
+          "เพิ่มรายการอาหารพร้อมราคา แล้วแตะเลือกชื่อคนที่กินในแต่ละเมนู (หรือกด 'ทุกคน') ระบบจะหารเฉพาะคนที่เลือกให้อัตโนมัติ พร้อมช่องใส่ Service Charge และ VAT (%)",
+        tip: "มีปุ่มลัด 10% สำหรับ Service Charge และ 7% สำหรับ VAT ให้กดใช้ได้ทันที",
+        selectors: ['[data-tour="split-items"]'],
+        placement: "top",
+        icon: Utensils,
+        accentClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+        skipIfMissing: true,
+      },
+      {
+        id: "split-meta",
+        title: "ติดแท็กทริป & กำหนดวันนัดคืน",
+        description:
+          "เพิ่ม #แท็กทริป หรือกลุ่มเพื่อค้นหารวมกันภายหลัง (ระบบติด #หารบิล ให้อัตโนมัติ) และตั้งวันนัดคืนเพื่อให้ไปขึ้นเตือนบนปฏิทินการเงิน",
+        selectors: ['[data-tour="split-meta"]'],
+        placement: "top",
+        icon: Hash,
+        accentClass: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
+      },
+      {
+        id: "split-preview",
+        title: "ตัวอย่างรูปบิลสรุป PNG",
+        description:
+          "ระบบจะสร้างรูปสรุปบิลแบบเรียลไทม์พร้อมยอดของแต่ละคน ให้กด 'บันทึกรูป (PNG)' หรือ 'แชร์' ส่งเข้ากลุ่มแชทให้เพื่อนได้ทันทีโดยไม่ต้องแคปหน้าจอ",
+        selectors: ['[data-tour="split-preview"]'],
+        placement: "left",
+        icon: ImageDown,
+        accentClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+      },
+      {
+        id: "split-actions",
+        title: "คัดลอกสรุป & บันทึกเข้าระบบ",
+        description:
+          "กด 'คัดลอกสรุป' เพื่อนำข้อความสรุปยอดไปวางในแชท หรือกด 'บันทึกหารบิลเข้าระบบ' เพื่อตัดรายจ่ายส่วนของคุณและสร้างยอดรอรับคืนของเพื่อนทุกคนพร้อมกันในคลิกเดียว",
+        selectors: ['[data-tour="split-actions"]'],
+        placement: "top",
+        icon: CheckCircle2,
+        accentClass: "bg-primary/15 text-primary",
+      },
+      {
+        id: "split-history",
+        title: "รายการหารบิลล่าสุด",
+        description:
+          "รวมรายการที่ติดแท็ก #หารบิล ล่าสุดไว้ทางขวาเพื่อให้ตรวจสอบย้อนหลังได้รวดเร็วทั้งส่วนของคุณและยอดที่รอรับคืน",
+        selectors: ['[data-tour="split-history"]'],
+        placement: "left",
+        icon: Clock,
+        accentClass: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
+        skipIfMissing: true,
+      },
+      {
+        id: "split-done",
+        title: "พร้อมหารบิลกับเพื่อนแล้ว!",
+        description:
+          "เมื่อเพื่อนโอนคืนมาแล้ว สามารถเข้าไปกดรับคืนได้ที่เมนู 'ประวัติให้ยืม-คืนเงิน' เพื่อปิดยอดรอรับคืนให้ตรงกับความเป็นจริงครับ",
         placement: "center",
         icon: CheckCircle2,
         accentClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",

@@ -27,6 +27,7 @@ import {
   ShieldCheck,
   Compass,
   Users,
+  ReceiptText,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -164,6 +165,18 @@ export function AppSidebar() {
                   >
                     <SlidersHorizontal />
                     <span>ตั้งงบประมาณ</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={pathname === "/split-bill" || pathname.startsWith("/split-bill/")}
+                    tooltip="หารบิล & กองกลาง"
+                  >
+                    <Link href="/split-bill" onClick={closeMobile}>
+                      <ReceiptText />
+                      <span>หารบิล & กองกลาง</span>
+                    </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
