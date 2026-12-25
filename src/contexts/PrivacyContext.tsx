@@ -44,6 +44,30 @@ interface PrivacyContextValue {
   setAutoLockMinutes: (minutes: number) => void;
 }
 
+const sessionUnlockKey = (uid: string) => `kebhom:unlocked:${uid}`;
+
+const markSessionUnlocked = (uid: string | undefined, unlocked: boolean) => {
+  if (!uid || typeof window === "undefined") return;
+  try {
+    if (unlocked) {
+      window.sessionStorage.setItem(sessionUnlockKey(uid), "1");
+    } else {
+      window.sessionStorage.removeItem(sessionUnlockKey(uid));
+    }
+  } catch {
+    // Ignore storage errors in restricted browsing modes
+  }
+};
+
+const isSessionUnlocked = (uid: string): boolean => {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.sessionStorage.getItem(sessionUnlockKey(uid)) === "1";
+  } catch {
+    return false;
+  }
+};
+
 const PrivacyContext = createContext<PrivacyContextValue | null>(null);
 
 export function PrivacyProvider({ children }: { children: React.ReactNode }) {
@@ -108,7 +132,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
     }
     const parsed = parseAppLockConfig(localStorage.getItem(appLockStorageKey(user.uid)));
     setLockConfig(parsed);
-    setIsLocked(Boolean(parsed?.pinEnabled));
+    setIsLocked(Boolean(parsed?.pinEnabled && !isSessionUnlocked(user.uid)));
     setFailedAttempts(0);
     setLockoutUntil(null);
   }, [user?.uid]);
@@ -122,6 +146,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
         hiddenAtRef.current = Date.now();
       } else if (document.visibilityState === "visible") {
         if (shouldAutoLock(hiddenAtRef.current, Date.now(), lockConfig.autoLockMinutes)) {
+          markSessionUnlocked(user?.uid, false);
           setIsLocked(true);
         }
         hiddenAtRef.current = null;
@@ -130,7 +155,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
 
     document.addEventListener("visibilitychange", handleVisibility);
     return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [lockConfig]);
+  }, [lockConfig, user?.uid]);
 
   // Lockout countdown ticker
   useEffect(() => {
@@ -169,9 +194,10 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
 
   const lockNow = useCallback(() => {
     if (lockConfig?.pinEnabled) {
+      markSessionUnlocked(user?.uid, false);
       setIsLocked(true);
     }
-  }, [lockConfig?.pinEnabled]);
+  }, [lockConfig?.pinEnabled, user?.uid]);
 
   const setupPin = useCallback(
     async (pin: string) => {
@@ -185,19 +211,21 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
         updatedAt: Date.now(),
       };
       persistConfig(next);
+      markSessionUnlocked(user?.uid, true);
       setIsLocked(false);
       setFailedAttempts(0);
       setLockoutUntil(null);
     },
-    [lockConfig, persistConfig]
+    [lockConfig, persistConfig, user?.uid]
   );
 
   const disableLock = useCallback(() => {
     persistConfig(null);
+    markSessionUnlocked(user?.uid, false);
     setIsLocked(false);
     setFailedAttempts(0);
     setLockoutUntil(null);
-  }, [persistConfig]);
+  }, [persistConfig, user?.uid]);
 
   const verifyPin = useCallback(
     async (pin: string): Promise<boolean> => {
@@ -206,6 +234,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
 
       const ok = await verifyPinAgainstConfig(pin, lockConfig);
       if (ok) {
+        markSessionUnlocked(user?.uid, true);
         setIsLocked(false);
         setFailedAttempts(0);
         setLockoutUntil(null);
@@ -221,7 +250,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
       });
       return false;
     },
-    [lockConfig, lockoutUntil]
+    [lockConfig, lockoutUntil, user?.uid]
   );
 
   const enableBiometrics = useCallback(async () => {
@@ -256,6 +285,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
     try {
       const ok = await verifyPlatformBiometricCredential(lockConfig.webauthnCredentialId);
       if (ok) {
+        markSessionUnlocked(user?.uid, true);
         setIsLocked(false);
         setFailedAttempts(0);
         setLockoutUntil(null);
@@ -264,7 +294,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
     } catch {
       return false;
     }
-  }, [lockConfig]);
+  }, [lockConfig, user?.uid]);
 
   const setAutoLockMinutes = useCallback(
     (minutes: number) => {
