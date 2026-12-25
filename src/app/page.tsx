@@ -40,6 +40,7 @@ import { QuickTemplatesBar } from "@/components/QuickTemplatesBar";
 import { TransactionModal } from "@/components/TransactionModal";
 import { TransactionDetailsModal } from "@/components/TransactionDetailsModal";
 import { AccountModal } from "@/components/AccountModal";
+import { ReconcileAccountModal } from "@/components/ReconcileAccountModal";
 import { BudgetModal } from "@/components/BudgetModal";
 import { LendingHistoryModal } from "@/components/LendingHistoryModal";
 import { ProfileModal } from "@/components/ProfileModal";
@@ -153,6 +154,7 @@ export default function Dashboard() {
   const [isClearDataModalOpen, setIsClearDataModalOpen] = useState(false);
   const [transactionToView, setTransactionToView] = useState<Transaction | undefined>(undefined);
   const [accountToEdit, setAccountToEdit] = useState<Account | undefined>(undefined);
+  const [accountToReconcile, setAccountToReconcile] = useState<Account | undefined>(undefined);
   const [txIdToDelete, setTxIdToDelete] = useState<string | null>(null);
   const [accountIdToDelete, setAccountIdToDelete] = useState<string | null>(null);
 
@@ -1093,6 +1095,7 @@ export default function Dashboard() {
             setIsAccountModalOpen(true);
           }}
           onEditAccount={handleEditAccount}
+          onReconcileAccount={(acc) => setAccountToReconcile(acc)}
           onDeleteAccount={requestDeleteAccount}
           outstandingLends={outstandingLends}
           totalOutstandingLend={totalOutstandingLend}
@@ -1195,6 +1198,14 @@ export default function Dashboard() {
         existingAccount={accountToEdit}
         currentBalance={accountToEdit ? getAccountBalance(accountToEdit.id) : undefined}
         onDelete={requestDeleteAccount}
+        onReconcile={(acc) => setAccountToReconcile(acc)}
+      />
+
+      <ReconcileAccountModal
+        isOpen={!!accountToReconcile}
+        onClose={() => setAccountToReconcile(undefined)}
+        account={accountToReconcile}
+        appBalance={accountToReconcile ? getAccountBalance(accountToReconcile.id) : 0}
       />
 
       <BudgetModal

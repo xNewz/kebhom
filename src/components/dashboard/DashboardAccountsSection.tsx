@@ -20,6 +20,7 @@ import {
   History,
   MoreVertical,
   Plus,
+  Scale,
   Trash2,
   Users,
 } from "lucide-react";
@@ -45,6 +46,7 @@ interface DashboardAccountsSectionProps {
   getAccountBalance: (accountId: string) => number;
   onAddAccount: () => void;
   onEditAccount: (acc: Account) => void;
+  onReconcileAccount?: (acc: Account) => void;
   onDeleteAccount: (id: string) => void;
   outstandingLends: OutstandingLendItem[];
   totalOutstandingLend: number;
@@ -60,6 +62,7 @@ export function DashboardAccountsSection({
   getAccountBalance,
   onAddAccount,
   onEditAccount,
+  onReconcileAccount,
   onDeleteAccount,
   outstandingLends,
   totalOutstandingLend,
@@ -140,6 +143,17 @@ export function DashboardAccountsSection({
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        {onReconcileAccount && (
+                          <DropdownMenuItem
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onReconcileAccount(acc);
+                            }}
+                            className="cursor-pointer"
+                          >
+                            <Scale className="h-4 w-4 mr-2" /> เช็กยอดจริง
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem
                           onClick={(e) => {
                             e.stopPropagation();

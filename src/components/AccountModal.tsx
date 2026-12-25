@@ -20,6 +20,7 @@ import { db } from "@/lib/firebase";
 import { collection, addDoc, doc, updateDoc } from "firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { Scale } from "lucide-react";
 
 interface Props {
   isOpen: boolean;
@@ -27,6 +28,7 @@ interface Props {
   existingAccount?: Account;
   currentBalance?: number;
   onDelete?: (id: string) => void;
+  onReconcile?: (acc: Account) => void;
 }
 
 const ACCOUNT_COLORS = [
@@ -39,7 +41,7 @@ const ACCOUNT_COLORS = [
   "#64748b", // slate-500
 ];
 
-export const AccountModal: React.FC<Props> = ({ isOpen, onClose, existingAccount, currentBalance, onDelete }) => {
+export const AccountModal: React.FC<Props> = ({ isOpen, onClose, existingAccount, currentBalance, onDelete, onReconcile }) => {
   const { user } = useAuth();
   const [name, setName] = useState("");
   const [balanceInput, setBalanceInput] = useState("0");
@@ -155,7 +157,22 @@ export const AccountModal: React.FC<Props> = ({ isOpen, onClose, existingAccount
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="balanceInput">{existingAccount ? "ยอดเงินคงเหลือปัจจุบัน (แก้ไขเพื่อปรับยอด)" : "ยอดยกมาเริ่มต้น"}</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="balanceInput">{existingAccount ? "ยอดเงินคงเหลือปัจจุบัน (แก้ไขเพื่อปรับยอด)" : "ยอดยกมาเริ่มต้น"}</Label>
+              {existingAccount && onReconcile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onReconcile(existingAccount);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline shrink-0"
+                >
+                  <Scale className="w-3.5 h-3.5" />
+                  เช็กยอดจริง
+                </button>
+              )}
+            </div>
             <Input
               id="balanceInput"
               type="number"

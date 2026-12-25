@@ -8,6 +8,8 @@ export interface Account {
   initialBalance: number;
   color: string;
   createdAt: number;
+  lastReconciledAt?: number;
+  lastReconciledBalance?: number;
 }
 
 export interface Debt {
