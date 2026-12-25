@@ -28,6 +28,7 @@ import {
   Compass,
   Users,
   ReceiptText,
+  Lock,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -58,6 +59,7 @@ import { ProfileModal } from "@/components/ProfileModal";
 import { ClearDataModal } from "@/components/ClearDataModal";
 import { WidgetSetup } from "@/components/WidgetSetup";
 import { LineAlertModal } from "@/components/LineAlertModal";
+import { SecuritySettingsModal } from "@/components/SecuritySettingsModal";
 
 const MAIN_NAV = [
   { title: "หน้าหลัก", href: "/", icon: LayoutDashboard },
@@ -83,6 +85,7 @@ export function AppSidebar() {
   const [isClearDataOpen, setIsClearDataOpen] = useState(false);
   const [isWidgetSetupOpen, setIsWidgetSetupOpen] = useState(false);
   const [isLineAlertOpen, setIsLineAlertOpen] = useState(false);
+  const [isSecurityOpen, setIsSecurityOpen] = useState(false);
 
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false);
@@ -314,6 +317,9 @@ export function AppSidebar() {
                     <UserCircle />
                     <span>แก้ไขโปรไฟล์</span>
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => { closeMobile(); setIsSecurityOpen(true); }}>
+                    <Lock /> ความเป็นส่วนตัว & ล็อกแอป
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => { closeMobile(); setDataOpen(true); }}>
                     <Download /> สำรองข้อมูลและโหมดออฟไลน์
                   </DropdownMenuItem>
@@ -349,6 +355,7 @@ export function AppSidebar() {
       {dataOpen && <DataSettings close={()=>setDataOpen(false)} />}
       {isWidgetSetupOpen && <WidgetSetup close={() => setIsWidgetSetupOpen(false)} />}
       <LineAlertModal isOpen={isLineAlertOpen} onClose={() => setIsLineAlertOpen(false)} />
+      <SecuritySettingsModal isOpen={isSecurityOpen} onClose={() => setIsSecurityOpen(false)} />
       <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
       <ClearDataModal isOpen={isClearDataOpen} onClose={() => setIsClearDataOpen(false)} />
     </>

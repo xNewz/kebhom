@@ -6,6 +6,7 @@ import { Clock, LogOut, ShieldX } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
+import { PrivacyLockScreen } from "@/components/PrivacyLockScreen";
 import { TutorialTour } from "@/components/TutorialTour";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,6 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <AppSidebar />
       <SidebarInset>{children}</SidebarInset>
       <TutorialTour />
+      <PrivacyLockScreen />
     </SidebarProvider>
   );
 }

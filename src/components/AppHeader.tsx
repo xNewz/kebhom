@@ -2,11 +2,12 @@
 
 import React from "react";
 import { HelpTip } from "@/components/HelpTip";
-import { Compass } from "lucide-react";
+import { Compass, Eye, EyeOff, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ModeToggle } from "@/components/ModeToggle";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
+import { usePrivacy } from "@/contexts/PrivacyContext";
 
 interface AppHeaderProps {
   title: string;
@@ -24,6 +25,7 @@ export function AppHeader({
   icon,
   actions,
 }: AppHeaderProps) {
+  const { hideBalance, toggleHideBalance, isLockEnabled, lockNow } = usePrivacy();
   return (
     <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 border-b border-border bg-card sticky top-0 z-40 -mt-3 sm:-mt-4 md:-mt-8 -mx-3 sm:-mx-4 md:-mx-8 px-3 py-2 sm:px-6 sm:py-3 md:px-8">
       <div className="flex items-center justify-between gap-2 min-w-0 w-full sm:w-auto">
@@ -55,6 +57,30 @@ export function AppHeader({
             type="button"
             variant="ghost"
             size="icon"
+            onClick={toggleHideBalance}
+            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+            title={hideBalance ? "แสดงยอดเงิน" : "ซ่อนยอดเงิน"}
+            aria-label={hideBalance ? "แสดงยอดเงิน" : "ซ่อนยอดเงิน"}
+          >
+            {hideBalance ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </Button>
+          {isLockEnabled && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={lockNow}
+              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              title="ล็อกแอปตอนนี้"
+              aria-label="ล็อกแอปตอนนี้"
+            >
+              <Lock className="w-4 h-4" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             onClick={() =>
               window.dispatchEvent(new CustomEvent("kebhom:start-tour"))
             }
@@ -76,6 +102,30 @@ export function AppHeader({
 
       <div className="hidden sm:flex items-center gap-2 shrink-0">
         {actions}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={toggleHideBalance}
+          className="h-9 w-9 text-muted-foreground hover:text-foreground"
+          title={hideBalance ? "แสดงยอดเงิน" : "ซ่อนยอดเงิน"}
+          aria-label={hideBalance ? "แสดงยอดเงิน" : "ซ่อนยอดเงิน"}
+        >
+          {hideBalance ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        </Button>
+        {isLockEnabled && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={lockNow}
+            className="h-9 w-9 text-muted-foreground hover:text-foreground"
+            title="ล็อกแอปตอนนี้"
+            aria-label="ล็อกแอปตอนนี้"
+          >
+            <Lock className="w-4 h-4" />
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"

@@ -211,6 +211,13 @@
   contain-intrinsic-size: auto none auto 64px;
 }
 
+/* Privacy mask utility */
+[data-privacy="masked"] .privacy-blur {
+  filter: blur(7px);
+  user-select: none;
+  pointer-events: none;
+}
+
 /* Lend reminder animations */
 @keyframes wiggle {
   0%, 60%, 100% { transform: rotate(0deg); }

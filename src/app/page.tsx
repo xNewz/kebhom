@@ -7,6 +7,7 @@ import { cycleRange, getCurrentCycleMonthYear } from "@/lib/cycle";
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePrivacy } from "@/contexts/PrivacyContext";
 import { useReserve } from "@/hooks/useReserve";
 import { DebtCalendar } from "@/components/DebtCalendar";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
@@ -33,6 +34,7 @@ import {
   Eye,
   EyeOff,
   SlidersHorizontal,
+  Lock,
 } from "lucide-react";
 import { QuickTemplatesBar } from "@/components/QuickTemplatesBar";
 import { TransactionModal } from "@/components/TransactionModal";
@@ -82,6 +84,7 @@ import { LandingPage } from "@/components/LandingPage";
 
 export default function Dashboard() {
   const { user, loading } = useAuth();
+  const { hideBalance, toggleHideBalance, isLockEnabled, lockNow } = usePrivacy();
   const router = useRouter();
 
   const { transactions, accounts, debts, userSettings, ready } = useFinanceData();
@@ -167,7 +170,6 @@ export default function Dashboard() {
   const [tableTagFilter, setTableTagFilter] = useState<string | "all">("all");
   const [tableSearch, setTableSearch] = useState("");
   const ITEMS_PER_PAGE = 10;
-  const [hideBalance, setHideBalance] = useState<boolean>(false);
   const [mobileChartsOpen, setMobileChartsOpen] = useState(false);
   const [mobileChartTab, setMobileChartTab] = useState<MobileChartTab>("pie");
   const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
@@ -181,8 +183,6 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    const saved = localStorage.getItem("hideBalance");
-    if (saved) setHideBalance(saved === "true");
     const savedMode = localStorage.getItem("viewMode");
     if (savedMode === "calendar" || savedMode === "cycle") {
       setViewMode(savedMode as ViewMode);
@@ -223,12 +223,6 @@ export default function Dashboard() {
       console.error("Error saving budgetQuotaMode:", err);
       toast.error("บันทึกโหมดงบประมาณไม่สำเร็จ");
     });
-  };
-
-  const toggleHideBalance = () => {
-    const newValue = !hideBalance;
-    setHideBalance(newValue);
-    localStorage.setItem("hideBalance", newValue.toString());
   };
 
   useEffect(() => {
@@ -868,6 +862,18 @@ export default function Dashboard() {
                 <Eye className="w-4 h-4 text-muted-foreground" />
               )}
             </Button>
+            {isLockEnabled && (
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={lockNow}
+                className="w-8 h-8 sm:w-9 sm:h-9"
+                title="ล็อกแอปตอนนี้"
+                aria-label="ล็อกแอปตอนนี้"
+              >
+                <Lock className="w-4 h-4 text-muted-foreground" />
+              </Button>
+            )}
             <LendReminderBell
               reminders={lendReminders}
               reminderDays={lendReminderDays}

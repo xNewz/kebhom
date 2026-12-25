@@ -3,6 +3,7 @@ import { Inter, Outfit, Prompt } from "next/font/google";
 import "@/index.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { PrivacyProvider } from "@/contexts/PrivacyContext";
 import { FinanceDataProvider } from "@/contexts/FinanceDataContext";
 import { AppShell } from "@/components/AppShell";
 import { Toaster } from "@/components/ui/sonner";
@@ -60,10 +61,12 @@ export default function RootLayout({
       <body className={`${inter.variable} ${outfit.variable} ${prompt.variable} font-sans`}>
         <ThemeProvider defaultTheme="system" storageKey="money-saving-theme">
           <AuthProvider>
-            <FinanceDataProvider>
-              <AppShell>{children}</AppShell>
-              <Toaster />
-            </FinanceDataProvider>
+            <PrivacyProvider>
+              <FinanceDataProvider>
+                <AppShell>{children}</AppShell>
+                <Toaster />
+              </FinanceDataProvider>
+            </PrivacyProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>
