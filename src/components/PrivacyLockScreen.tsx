@@ -29,6 +29,16 @@ export function PrivacyLockScreen() {
   );
   const isLockedOut = lockoutRemainingSec > 0;
 
+  // Reset PIN input and move focus off background buttons whenever lock state changes
+  useEffect(() => {
+    setPin("");
+    setErrorMsg("");
+    setChecking(false);
+    if (isLocked && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }, [isLocked]);
+
   const submitPin = useCallback(
     async (candidate: string) => {
       if (checking || isLockedOut) return;
@@ -36,8 +46,8 @@ export function PrivacyLockScreen() {
       setErrorMsg("");
       const ok = await verifyPin(candidate);
       setChecking(false);
+      setPin("");
       if (!ok) {
-        setPin("");
         setErrorMsg("รหัส PIN ไม่ถูกต้อง");
       }
     },
@@ -70,6 +80,7 @@ export function PrivacyLockScreen() {
   useEffect(() => {
     if (!isLocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       if (e.key >= "0" && e.key <= "9") {
         handleDigit(e.key);
       } else if (e.key === "Backspace") {
@@ -83,7 +94,9 @@ export function PrivacyLockScreen() {
   const handleBiometricUnlock = async () => {
     setErrorMsg("");
     const ok = await unlockWithBiometrics();
-    if (!ok) {
+    if (ok) {
+      setPin("");
+    } else {
       setErrorMsg("ไม่สามารถยืนยัน Face ID / Touch ID ได้ กรุณาใช้รหัส PIN");
     }
   };
