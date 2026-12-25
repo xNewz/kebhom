@@ -37,6 +37,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ModeToggle } from "@/components/ModeToggle";
 import { LandingLiveDemo } from "@/components/LandingLiveDemo";
+import { HeroFinanceMatrix } from "@/components/HeroFinanceMatrix";
 
 const SHOWCASE_TABS = [
   {
@@ -407,10 +408,7 @@ export function LandingPage() {
       <main>
         {/* Hero */}
         <section className="relative overflow-hidden border-b border-border/80">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(16,185,129,0.12)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_65%_55%_at_50%_0%,#000_35%,transparent_100%)]"
-          />
+          <HeroFinanceMatrix />
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-[460px] bg-[radial-gradient(ellipse_65%_55%_at_50%_0%,rgba(16,185,129,0.14),transparent_70%)] dark:bg-[radial-gradient(ellipse_65%_55%_at_50%_0%,rgba(52,211,153,0.14),transparent_70%)]"
